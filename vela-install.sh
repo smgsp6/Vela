@@ -482,18 +482,19 @@ ensure_pg_client() {
     command -v pg_dump > /dev/null 2>&1 && command -v pg_restore > /dev/null 2>&1
 }
 
-install_acme() {
-    echo -e "${green}Installing acme.sh for SSL certificate management...${plain}"
-    cd ~ || return 1
-    curl -s https://get.acme.sh | sh > /dev/null 2>&1
-    if [ $? -ne 0 ]; then
-        echo -e "${red}Failed to install acme.sh${plain}"
-        return 1
-    else
-        echo -e "${green}acme.sh installed successfully${plain}"
-    fi
-    return 0
-}
+install_acme() (
+    local staging
+    staging=$(mktemp -d) || return 1
+    trap 'rm -rf -- "$staging"' EXIT
+    local archive="$staging/acme.tar.gz"
+    local checksum=a51511ad0e2912be45125cf189401e4ae776ca1a29d5768f020a1e35a9560186
+    curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 2 --max-time 60 \
+        -o "$archive" https://codeload.github.com/acmesh-official/acme.sh/tar.gz/refs/tags/3.1.2 &&
+        printf '%s  %s\n' "$checksum" "$archive" | sha256sum -c - &&
+        tar -xzf "$archive" -C "$staging" &&
+        cd "$staging/acme.sh-3.1.2" &&
+        sh ./acme.sh --install --no-profile --auto-upgrade 0
+)
 
 setup_ssl_certificate() {
     local domain="$1"
@@ -543,7 +544,7 @@ setup_ssl_certificate() {
     fi
 
     # Enable auto-renew
-    ~/.acme.sh/acme.sh --upgrade --auto-upgrade > /dev/null 2>&1
+    ~/.acme.sh/acme.sh --install-cronjob --auto-upgrade 0 > /dev/null 2>&1
     # Secure permissions: private key readable only by owner
     chmod 600 $certPath/privkey.pem 2> /dev/null
     chmod 644 $certPath/fullchain.pem 2> /dev/null
@@ -693,8 +694,8 @@ setup_ip_certificate() {
 
     echo -e "${green}Certificate files installed successfully${plain}"
 
-    # Enable auto-upgrade for acme.sh (ensures cron job runs)
-    ~/.acme.sh/acme.sh --upgrade --auto-upgrade > /dev/null 2>&1
+    # Schedule certificate renewal without upgrading the ACME executable.
+    ~/.acme.sh/acme.sh --install-cronjob --auto-upgrade 0 > /dev/null 2>&1
 
     # Secure permissions: private key readable only by owner
     chmod 600 ${certDir}/privkey.pem 2> /dev/null
@@ -727,8 +728,7 @@ ssl_cert_issue() {
     # check for acme.sh first
     if ! command -v ~/.acme.sh/acme.sh &> /dev/null; then
         echo "acme.sh could not be found. Installing now..."
-        cd ~ || return 1
-        curl -s https://get.acme.sh | sh
+        install_acme
         if [ $? -ne 0 ]; then
             echo -e "${red}Failed to install acme.sh${plain}"
             return 1
@@ -889,7 +889,7 @@ ssl_cert_issue() {
     fi
 
     # enable auto-renew
-    ~/.acme.sh/acme.sh --upgrade --auto-upgrade
+    ~/.acme.sh/acme.sh --install-cronjob --auto-upgrade 0
     if [ $? -ne 0 ]; then
         echo -e "${yellow}Auto renew setup had issues, certificate details:${plain}"
         ls -lah /root/cert/${domain}/
@@ -1775,6 +1775,59 @@ require_repo_files() {
     done
 }
 
+configure_vela_telegram() (
+    # The token is read silently, kept out of the process arguments and stored
+    # in a root-only systemd EnvironmentFile.
+    set +x
+    umask 077
+    local token admin_id app_url reply
+    local config_dir=/etc/vela
+    local env_file="${config_dir}/telegram.env"
+    local dropin_dir="${xui_service}/x-ui.service.d"
+    local dropin="${dropin_dir}/90-vela-telegram.conf"
+    local staging=''
+    [[ ! -e "$env_file" && ! -e "$dropin" ]] || return 0
+
+    read -rp '现在配置 Vela 的 Telegram 入口？[y/N]：' reply || return 0
+    [[ "$reply" == [yY] ]] || return 0
+    read -rsp 'Vela 机器人 Token：' token || return 1
+    printf '\n'
+    read -rp '管理员 Telegram 数字用户 ID：' admin_id || return 1
+    if [[ ! "$token" =~ ^[0-9]+:[A-Za-z0-9_-]+$ || ! "$admin_id" =~ ^[1-9][0-9]*$ ]]; then
+        echo 'Token 或管理员 ID 格式不正确。' >&2
+        return 1
+    fi
+
+    install -d -m 700 "$config_dir" &&
+        install -d -m 755 "$dropin_dir" || return 1
+    staging=$(mktemp -d "$config_dir/.telegram-XXXXXX") || return 1
+    trap 'rm -rf -- "$staging"' EXIT
+    printf 'VELA_TELEGRAM_BOT_TOKEN=%s\nVELA_TELEGRAM_ADMIN_IDS=%s\n' "$token" "$admin_id" > "$staging/telegram.env" &&
+        printf '[Service]\nEnvironmentFile=%s\n' "$env_file" > "$staging/telegram.conf" || return 1
+    ln -- "$staging/telegram.env" "$env_file" || return 1
+    if ! install -m 644 "$staging/telegram.conf" "$dropin"; then
+        rm -f -- "$env_file"
+        return 1
+    fi
+
+    read -rp '输入完整 HTTPS 小程序地址可设置「打开 Vela」按钮（直接回车跳过）：' app_url || return 0
+    [[ -n "$app_url" ]] || return 0
+    local url_pattern='^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/%-]*)?$'
+    if [[ ! "$app_url" =~ $url_pattern ]]; then
+        echo 'HTTPS 地址格式不正确，Telegram 按钮未更新。' >&2
+        return 0
+    fi
+    local button
+    printf -v button '{"type":"web_app","text":"打开 Vela","web_app":{"url":"%s"}}' "$app_url"
+    if reply=$(printf 'url = "https://api.telegram.org/bot%s/setChatMenuButton"\n' "$token" |
+        curl -q -fs --proto '=https' --max-time 12 --config - --data-urlencode "chat_id=$admin_id" --data-urlencode "menu_button=$button") &&
+        grep -Eq '"ok"[[:space:]]*:[[:space:]]*true' <<< "$reply"; then
+        echo 'Telegram 私聊按钮已设置。'
+    else
+        echo 'Telegram 按钮设置失败。已有的 Vela 登录配置已保存，可在 BotFather 设置按钮。' >&2
+    fi
+)
+
 check_local_package() {
     local package="$1" platform="$2" expected actual members
     if [[ ! -s "$package" || ! -r "${package}.sha256" ]]; then
@@ -1790,6 +1843,7 @@ check_local_package() {
     members=$(tar -tzf "$package") || return 1
     if ! grep -Fxq 'x-ui/x-ui' <<< "$members" ||
        ! grep -Fxq 'x-ui/x-ui.sh' <<< "$members" ||
+       ! grep -Fxq 'x-ui/update.sh' <<< "$members" ||
        ! grep -Fxq "x-ui/bin/xray-linux-${platform}" <<< "$members" ||
        ! grep -Fxq "x-ui/${local_service_unit}" <<< "$members"; then
         echo "安装包缺少当前系统或架构所需文件。" >&2
@@ -1863,7 +1917,8 @@ install_x-ui() {
     local archive_members
     if ! archive_members=$(tar -tzf "${xui_folder}-linux-$(arch).tar.gz") ||
         ! grep -Fxq 'x-ui/x-ui' <<< "$archive_members" ||
-        ! grep -Fxq 'x-ui/x-ui.sh' <<< "$archive_members"; then
+        ! grep -Fxq 'x-ui/x-ui.sh' <<< "$archive_members" ||
+        ! grep -Fxq 'x-ui/update.sh' <<< "$archive_members"; then
         rm -f "${xui_folder}-linux-$(arch).tar.gz"
         echo "Vela 安装包无法读取或缺少程序，已中止。" >&2
         exit 1
@@ -1880,11 +1935,7 @@ install_x-ui() {
     [[ $release == "alpine" ]] && require_repo_files "${script_ref}" "x-ui.rc"
     local xui_script_temp
     xui_script_temp=$(mktemp /usr/bin/.vela-cli.XXXXXX) || exit 1
-    if [[ -n "${local_package:-}" ]]; then
-        tar -xOzf "${xui_folder}-linux-$(arch).tar.gz" x-ui/x-ui.sh > "$xui_script_temp"
-    else
-        curl -fLRo "$xui_script_temp" "https://raw.githubusercontent.com/smgsp6/Vela/${script_ref}/x-ui.sh"
-    fi
+    tar -xOzf "${xui_folder}-linux-$(arch).tar.gz" x-ui/x-ui.sh > "$xui_script_temp"
     if [[ $? -ne 0 || ! -s "$xui_script_temp" ]]; then
         rm -f -- "$xui_script_temp"
         echo "无法读取安装包对应的 x-ui 管理脚本。" >&2
@@ -1951,6 +2002,7 @@ install_x-ui() {
     fi
     chmod +x x-ui
     chmod +x x-ui.sh
+    chown root:root update.sh && chmod 644 update.sh || exit 1
 
     # Check the system's architecture and rename the file accordingly.
     # The panel binary maps GOARCH=arm to "arm32" (internal/xray/process.go),
@@ -2016,6 +2068,9 @@ install_x-ui() {
     chmod +x /usr/bin/x-ui
     mkdir -p /var/log/x-ui
     config_after_install
+    # Certificate setup can change directories while installing ACME.
+    # The packaged service units are relative to the application directory.
+    cd -- "$xui_folder" || exit 1
 
     # Etckeeper compatibility
     if [ -d "/etc/.git" ]; then
@@ -2124,6 +2179,9 @@ install_x-ui() {
             echo -e "${green}Setting up systemd unit...${plain}"
             chown root:root ${xui_service}/x-ui.service > /dev/null 2>&1
             chmod 644 ${xui_service}/x-ui.service > /dev/null 2>&1
+            if [[ "${NONINTERACTIVE:-1}" == 0 ]] && ! configure_vela_telegram; then
+                echo "Telegram 配置未完成，继续启动 Vela。" >&2
+            fi
             if ! systemctl daemon-reload || ! systemctl enable x-ui || ! systemctl start x-ui; then
                 echo "Vela 服务启动失败，请用 journalctl -u x-ui 查看日志。" >&2
                 exit 1
