@@ -11,8 +11,8 @@ app=/usr/local/x-ui
 systemctl is-active --quiet x-ui.service
 current=$(sha256sum "$app/x-ui" | cut -d' ' -f1)
 case "$current" in
-    3eb7fdce91cf3a3a6735fdd935dd4004b4b008ab99c499489d3963193d1edcbd) echo '此版本已安装。'; exit 0 ;;
-    2ea5b0d48e94022e743567194900b60ffd8a3af8ed634240a92b992aeb6633e7|83d1c43cc91dae9f676f1d46543052c8512d0b157c2cebabb93945593e00a3e6|3bc75a81118160d3beaffd05e7fbc72d95446f5e0e8a888ec4cf38ebc282ad34) ;;
+    0e580a1b000fd32c17472b9ed490b02b606dbf4d8f57be923db013608cf9a24f) echo '此版本已安装。'; exit 0 ;;
+    3eb7fdce91cf3a3a6735fdd935dd4004b4b008ab99c499489d3963193d1edcbd|2ea5b0d48e94022e743567194900b60ffd8a3af8ed634240a92b992aeb6633e7|83d1c43cc91dae9f676f1d46543052c8512d0b157c2cebabb93945593e00a3e6|3bc75a81118160d3beaffd05e7fbc72d95446f5e0e8a888ec4cf38ebc282ad34) ;;
     *) echo '当前安装版本不在此升级包的支持范围。' >&2; exit 1 ;;
 esac
 
@@ -51,7 +51,7 @@ trap 'exit 143' TERM
 bundle=vela-upgrade-amd64.tar.gz
 curl -fsSL --retry 2 --connect-timeout 15 --max-time 180 \
     "https://raw.githubusercontent.com/smgsp6/Vela/$revision/$bundle" -o "$scratch/$bundle"
-printf '%s  %s\n' '72fa69464911b0250f340cfbd5a705cdc01d975983d09cffd42c5dc2570c6fd7' "$scratch/$bundle" | sha256sum --strict -c -
+printf '%s  %s\n' 'a34105a79af3d6a5f1c001e6692ca986c2d678fb540bed59e45fd07c3d58f5ca' "$scratch/$bundle" | sha256sum --strict -c -
 tar -xzf "$scratch/$bundle" -C "$scratch"
 for index in "${!target_paths[@]}"; do
     path=${target_paths[$index]}
