@@ -35,10 +35,12 @@ path=$(XUI_DB_FOLDER="$db_dir" /usr/local/x-ui/x-ui setting -show true | sed -n 
 [[ $path == /* && $path != *$'\n'* ]] ||
   { echo '未找到 Vela 原访问路径。' >&2; exit 1; }
 
-origin=$(curl --noproxy '*' --proto '=https' -fsS --max-time 8 \
-  --resolve "$origin_host:24535:127.0.0.1" "https://$origin_host:24535$path")
-[[ $origin == *'<title>Vela</title>'* ]] ||
-  { echo '现有本机 HTTPS 证书或面板路径校验失败。' >&2; exit 1; }
+if ! origin=$(curl --noproxy '*' --proto '=https' -fsS --max-time 8 \
+  --resolve "$origin_host:24535:127.0.0.1" -H "Host: $public_host" \
+  "https://$origin_host:24535$path") || [[ $origin != *'<title>Vela</title>'* ]]; then
+  echo '本机校验失败。请核对旧证书域名，并确保 Vela 允许 Cloudflare 上的新域名。' >&2
+  exit 1
+fi
 
 public_url="https://$public_host$path"
 public_ready() {

@@ -7,7 +7,7 @@
 ## Cloudflare Tunnel
 
 1. 在 Cloudflare 创建远程管理的 Tunnel。在「发布的应用程序路由」添加新子域名，服务类型为 HTTPS，地址为 `127.0.0.1:24535`，路径留空。
-2. 在路由的 TLS 设置中，把 Origin Server Name 填为面板现有证书上的旧域名，保留 TLS 校验。Cloudflare 侧需已有可使用的域名和有效边缘证书。
+2. 在路由的 TLS 设置中，把 Origin Server Name 填为面板现有证书上的旧域名，保留 TLS 校验，HTTP Host Header 留空。设过面板访问域名时，请让面板接受 Cloudflare 路由的域名。Cloudflare 侧需已有可使用的域名和有效边缘证书。
 3. 在 VPS 的 root 终端运行经 SHA-256 校验的 `vela-tunnel.sh`，按提示输入新域名、旧证书域名和 Cloudflare Tunnel 连接令牌。使用 GitHub 上的 Cloudflare 官方固定版本 cloudflared，并校验发布页公布的 SHA-256。令牌由 systemd 私下传给服务。
 4. 使用脚本输出的 HTTPS 完整地址更新 Telegram 菜单。确认小程序能打开，再停临时转发并关闭为验收开放的入站端口。Tunnel 自身使用出站连接。
 
