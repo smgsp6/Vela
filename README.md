@@ -12,3 +12,7 @@
 4. 使用脚本输出的 HTTPS 完整地址更新 Telegram 菜单。确认小程序能打开，再停临时转发并关闭为验收开放的入站端口。Tunnel 自身使用出站连接。
 
 `vela-source.tar.gz` 提供此版本的 Vela 源码。Vela 的许可证在 `LICENSE`。cloudflared 版权与许可证见 Cloudflare 官方仓库。
+
+## 全新 VPS 安装
+
+`vela-fresh-amd64-bundle.tar.gz` 用于全新 Linux x86_64、systemd VPS。解包后运行 `fresh-setup.sh`。自动 Cloudflare 接入可选，使用安装者自己的 Cloudflare Token 创建 Tunnel 和 DNS，无需从后台手动创建 Tunnel。可独立运行 `vela-cloudflare.py` 为已安装的 Vela 获得 HTTPS 入口。过程说明见包内 `README.zh-CN.md`。

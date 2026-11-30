@@ -1,3 +1,5 @@
 f024a2eb4dac32dfa688ea0964bd69e269f51db1ed0ded77c246439e6b760e52  vela-upgrade-amd64.tar.gz
 02d9e10f35a40cf9140b5f2c6803295018c61af72eceabed3585ed58e6c60c9b  vela-source.tar.gz
 794c746959848f2710deda3a61a47af8f9dbedc87a23b8ef3aa45a1879208ad5  vela-tunnel.sh
+f51ff66457d3e96c9a1330725fca1013993fd973ff45150c3b42979aac931fda  vela-fresh-amd64-bundle.tar.gz
+09523e075a194fed57b87f77ea1b1f78ddf039633c323a3d2138fca0f859b611  vela-cloudflare.py
