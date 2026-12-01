@@ -208,6 +208,14 @@ try {
     assert.equal(await port.evaluate((input) => input === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await remark.focus();
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    const keyboardDone = editor.locator('.vela-mobile-panel-keyboard-done');
+    await keyboardDone.click();
+    assert.equal(await remark.evaluate((input) => input === document.activeElement), false);
+    assert.equal(await editor.isVisible(), true);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await keyboardDone.waitFor({ state: 'hidden' });
     await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await editor.waitFor({ state: 'hidden' });
@@ -232,12 +240,12 @@ try {
     await importer.waitFor({ state: 'hidden' });
 
     const rowMore = rows.first().getByRole('button', { name: '更多', exact: true });
-    const sheet = page.locator('.vela-action-sheet.ant-drawer-open');
+    const sheet = page.locator('.vela-action-sheet');
     await rowMore.click();
     await sheet.getByRole('button', { name: '克隆', exact: true }).click();
     const clone = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '克隆', exact: true }) });
     await clone.waitFor();
-    await clone.getByRole('button', { name: '取消', exact: true }).click();
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await clone.waitFor({ state: 'hidden' });
 
     await rowMore.click();

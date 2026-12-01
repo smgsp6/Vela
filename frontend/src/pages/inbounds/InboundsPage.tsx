@@ -1,5 +1,5 @@
 import PanelLoading from '@/components/feedback/PanelLoading';
-import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -45,6 +45,7 @@ const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
 
 import { useInbounds } from './useInbounds';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
 import { InboundList } from './list';
 import type { GeneralAction, RowAction } from './list/types';
@@ -60,6 +61,16 @@ const AddClientsToGroupModal = lazy(() => import('./clients/AddClientsToGroupMod
 
 import './InboundEditorDialog.css';
 import './InboundMobile.css';
+
+interface InboundConfirmation {
+  title: ReactNode;
+  content?: ReactNode;
+  okText: ReactNode;
+  cancelText: ReactNode;
+  okType?: 'danger';
+  onOk: () => Promise<void>;
+  onCancel?: () => void;
+}
 
 interface ClientMatchTarget {
   id?: string;
@@ -95,6 +106,35 @@ export default function InboundsPage() {
 
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const [confirmation, setConfirmation] = useState<InboundConfirmation | null>(null);
+  const [confirmSaving, setConfirmSaving] = useState(false);
+  const confirmationInFlight = useRef(false);
+  const confirmInbound = useCallback((options: InboundConfirmation) => {
+    if (isMobile) setConfirmation(options);
+    else modal.confirm(options);
+  }, [isMobile, modal]);
+
+  function cancelConfirmation() {
+    if (confirmationInFlight.current) return;
+    confirmation?.onCancel?.();
+    setConfirmation(null);
+  }
+
+  async function applyConfirmation() {
+    if (!confirmation || confirmationInFlight.current) return;
+    confirmationInFlight.current = true;
+    setConfirmSaving(true);
+    try {
+      await confirmation.onOk();
+      setConfirmation(null);
+    } catch {
+      messageApi.error(t('somethingWentWrong'));
+    } finally {
+      confirmationInFlight.current = false;
+      setConfirmSaving(false);
+    }
+  }
+
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
@@ -469,7 +509,7 @@ export default function InboundsPage() {
 
   const confirmDelete = useCallback(
     (dbInbound: DBInbound) => {
-      modal.confirm({
+      confirmInbound({
         title: t('pages.inbounds.deleteConfirmTitle', { remark: dbInbound.remark }),
         content: t('pages.inbounds.deleteConfirmContent'),
         okText: t('delete'),
@@ -481,7 +521,7 @@ export default function InboundsPage() {
         },
       });
     },
-    [modal, refresh, t],
+    [confirmInbound, refresh, t],
   );
 
   const confirmBulkDelete = useCallback(
@@ -491,7 +531,7 @@ export default function InboundsPage() {
           resolve(false);
           return;
         }
-        modal.confirm({
+        confirmInbound({
           title: t('pages.inbounds.bulkDeleteConfirmTitle', { count: ids.length }),
           content: t('pages.inbounds.bulkDeleteConfirmContent'),
           okText: t('delete'),
@@ -525,12 +565,12 @@ export default function InboundsPage() {
           onCancel: () => resolve(false),
         });
       }),
-    [modal, refresh, t, messageApi],
+    [confirmInbound, refresh, t, messageApi],
   );
 
   const confirmResetTraffic = useCallback(
     (dbInbound: DBInbound) => {
-      modal.confirm({
+      confirmInbound({
         title: t('pages.inbounds.resetConfirmTitle', { remark: dbInbound.remark }),
         content: t('pages.inbounds.resetConfirmContent'),
         okText: t('reset'),
@@ -541,13 +581,13 @@ export default function InboundsPage() {
         },
       });
     },
-    [modal, refresh, t],
+    [confirmInbound, refresh, t],
   );
 
   const confirmDelAllClients = useCallback(
     (dbInbound: DBInbound) => {
       const count = clientCount[dbInbound.id]?.clients || 0;
-      modal.confirm({
+      confirmInbound({
         title: t('pages.inbounds.delAllClientsConfirmTitle', { remark: dbInbound.remark, count }),
         content: t('pages.inbounds.delAllClientsConfirmContent'),
         okText: t('delete'),
@@ -559,7 +599,7 @@ export default function InboundsPage() {
         },
       });
     },
-    [modal, refresh, t, clientCount],
+    [confirmInbound, refresh, t, clientCount],
   );
 
   const confirmClone = useCallback(
@@ -574,7 +614,7 @@ export default function InboundsPage() {
         setCloneOpen(true);
         return;
       }
-      modal.confirm({
+      confirmInbound({
         title: t('pages.inbounds.cloneConfirmTitle', { remark: dbInbound.remark }),
         content: t('pages.inbounds.cloneConfirmContent'),
         okText: t('pages.inbounds.clone'),
@@ -588,7 +628,7 @@ export default function InboundsPage() {
         },
       });
     },
-    [modal, nodesList, refresh, t],
+    [confirmInbound, nodesList, refresh, t],
   );
 
   const onGeneralAction = useCallback(
@@ -604,7 +644,7 @@ export default function InboundsPage() {
           exportAllSubs();
           break;
         case 'resetInbounds':
-          modal.confirm({
+          confirmInbound({
             title: t('pages.inbounds.resetAllTrafficTitle'),
             okText: t('reset'),
             cancelText: t('cancel'),
@@ -618,7 +658,7 @@ export default function InboundsPage() {
           messageApi.info(`General action "${key}" — coming in a later 5f subphase`);
       }
     },
-    [modal, importInbound, exportAllLinks, exportAllSubs, refresh, messageApi, t],
+    [confirmInbound, importInbound, exportAllLinks, exportAllSubs, refresh, messageApi, t],
   );
 
   const onRowAction = useCallback(
@@ -832,6 +872,32 @@ export default function InboundsPage() {
             </Spin>
           </Layout.Content>
         </Layout>
+
+        {confirmation && (
+          <MobilePanelSurface
+            mode="sheet"
+            className="vela-inbound-dialog"
+            title={confirmation.title}
+            onClose={cancelConfirmation}
+            footer={
+              <>
+                <Button disabled={confirmSaving} onClick={cancelConfirmation}>
+                  {confirmation.cancelText}
+                </Button>
+                <Button
+                  type="primary"
+                  danger={confirmation.okType === 'danger'}
+                  loading={confirmSaving}
+                  onClick={applyConfirmation}
+                >
+                  {confirmation.okText}
+                </Button>
+              </>
+            }
+          >
+            {confirmation.content}
+          </MobilePanelSurface>
+        )}
 
         <LazyMount when={formOpen} fallback={isMobile ? null : undefined}>
           <InboundFormModal

@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AutoComplete, Form, Input, Modal, message } from 'antd';
+import { AutoComplete, Button, Form, Input, Modal, message } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import { FormField } from '@/components/form/rhf';
 import FormSelect from '@/components/form/FormSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
-import { registerTelegramBackAction } from '@/utils/telegramViewport';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 
 type GroupFormValues = { group: string };
 
@@ -42,13 +41,6 @@ export default function BulkAddToGroupModal({
     if (open) methods.reset(EMPTY);
   }, [open, methods]);
 
-  useEffect(() => {
-    if (!open || !useMobileDialog) return;
-    return registerTelegramBackAction(() => {
-      if (!dismissMobileKeyboard()) onOpenChange(false);
-    }, 2);
-  }, [open, useMobileDialog, onOpenChange]);
-
   async function submit() {
     const next = (methods.getValues().group ?? '').trim();
     if (!next) return;
@@ -67,52 +59,79 @@ export default function BulkAddToGroupModal({
     }
   }
 
+  const title = t('pages.clients.addToGroupTitle', { count });
+  const close = () => onOpenChange(false);
+  const disabled = !(group ?? '').trim();
+  const fields = (
+    <FormProvider {...methods}>
+      <Form layout="vertical">
+        <FormField
+          name="group"
+          label={t('pages.clients.group')}
+          tooltip={t('pages.clients.addToGroupTooltip')}
+          transform={{ output: (v) => v ?? '' }}
+        >
+          {useMobileDialog ? (
+            <Input placeholder={t('pages.clients.groupName')} allowClear />
+          ) : (
+            <AutoComplete
+              placeholder={t('pages.clients.groupName')}
+              options={groups.map((g) => ({ value: g }))}
+              allowClear
+              autoFocus
+            />
+          )}
+        </FormField>
+        {useMobileDialog && groups.length > 0 && (
+          <FormSelect
+            aria-label={t('pages.clients.group')}
+            placeholder={t('pages.clients.group')}
+            value={groups.includes(group) ? group : undefined}
+            onChange={(value: string) => methods.setValue('group', value)}
+            options={groups.map((value) => ({ value, label: value }))}
+          />
+        )}
+      </Form>
+    </FormProvider>
+  );
+
   return (
     <>
       {messageContextHolder}
-      <Modal
-        open={open}
-        rootClassName={useMobileDialog ? mobileRootClassName : undefined}
-        title={t('pages.clients.addToGroupTitle', { count })}
-        okText={t('add')}
-        cancelText={t('cancel')}
-        confirmLoading={submitting}
-        okButtonProps={{ disabled: !(group ?? '').trim() }}
-        onCancel={() => onOpenChange(false)}
-        onOk={submit}
-        destroyOnHidden
-      >
-        <FormProvider {...methods}>
-          <Form layout="vertical">
-            <FormField
-              name="group"
-              label={t('pages.clients.group')}
-              tooltip={t('pages.clients.addToGroupTooltip')}
-              transform={{ output: (v) => v ?? '' }}
-            >
-              {useMobileDialog ? (
-                <Input placeholder={t('pages.clients.groupName')} allowClear />
-              ) : (
-                <AutoComplete
-                  placeholder={t('pages.clients.groupName')}
-                  options={groups.map((g) => ({ value: g }))}
-                  allowClear
-                  autoFocus
-                />
-              )}
-            </FormField>
-            {useMobileDialog && groups.length > 0 && (
-              <FormSelect
-                aria-label={t('pages.clients.group')}
-                placeholder={t('pages.clients.group')}
-                value={groups.includes(group) ? group : undefined}
-                onChange={(value: string) => methods.setValue('group', value)}
-                options={groups.map((value) => ({ value, label: value }))}
-              />
-            )}
-          </Form>
-        </FormProvider>
-      </Modal>
+      {useMobileDialog ? (
+        open && (
+          <MobilePanelSurface
+            className={mobileRootClassName}
+            mode="sheet"
+            title={title}
+            onClose={close}
+            footer={
+              <>
+                <Button onClick={close}>{t('cancel')}</Button>
+                <Button type="primary" disabled={disabled} loading={submitting} onClick={submit}>
+                  {t('add')}
+                </Button>
+              </>
+            }
+          >
+            {fields}
+          </MobilePanelSurface>
+        )
+      ) : (
+        <Modal
+          open={open}
+          title={title}
+          okText={t('add')}
+          cancelText={t('cancel')}
+          confirmLoading={submitting}
+          okButtonProps={{ disabled }}
+          onCancel={close}
+          onOk={submit}
+          destroyOnHidden
+        >
+          {fields}
+        </Modal>
+      )}
     </>
   );
 }

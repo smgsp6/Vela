@@ -1,53 +1,9 @@
-.vela-action-sheet .ant-drawer-content-wrapper {
-  max-height: min(540px, var(--vela-overlay-height, 85dvh));
-  border-radius: 26px 26px 0 0;
-  overflow: hidden;
-}
-
-.vela-action-sheet .ant-drawer-section {
-  background: var(--vi-page);
-  color: var(--vi-text);
-}
-
-.vela-action-sheet .ant-drawer-body {
-  overscroll-behavior: contain;
-  padding: 0 12px max(12px, var(--vela-overlay-safe-bottom, 0px));
-}
-
-.vela-action-sheet-header {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  min-height: 60px;
-  gap: 12px;
-  padding: 4px 8px 4px 4px;
-  background: var(--vi-page);
-}
-
-.vela-action-sheet-header h2 {
-  margin: 0;
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
-
-.vela-action-sheet-header button,
 .vela-action-sheet-list button {
   border: 0;
   background: transparent;
   color: var(--vi-text);
   font: inherit;
   touch-action: manipulation;
-}
-
-.vela-action-sheet-header button {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--vi-raised);
 }
 
 .vela-action-sheet-list {

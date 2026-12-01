@@ -1,8 +1,6 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { CloseOutlined } from '@ant-design/icons';
-import { Drawer, type MenuProps } from 'antd';
-import { useTranslation } from 'react-i18next';
-import { registerTelegramBackAction } from '@/utils/telegramViewport';
+import type { MenuProps } from 'antd';
+
+import MobilePanelSurface from './MobilePanelSurface';
 import './MobileActionSheet.css';
 
 interface MobileActionSheetProps {
@@ -18,37 +16,8 @@ export default function MobileActionSheet({
   onSelect,
   onClose,
 }: MobileActionSheetProps) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(true);
-  const pending = useRef<string | undefined>(undefined);
-  const close = useEffectEvent(() => setOpen(false));
-  useEffect(() => {
-    if (open) return registerTelegramBackAction(() => close(), 2);
-  }, [open]);
-
   return (
-    <Drawer
-      open={open}
-      aria-label={title}
-      placement="bottom"
-      rootClassName="vela-action-sheet"
-      size="auto"
-      closable={false}
-      onClose={() => setOpen(false)}
-      afterOpenChange={(visible) => {
-        if (visible) return;
-        const key = pending.current;
-        pending.current = undefined;
-        onClose();
-        if (key !== undefined) onSelect(key);
-      }}
-    >
-      <header className="vela-action-sheet-header">
-        <h2>{title}</h2>
-        <button type="button" aria-label={t('close')} onClick={() => setOpen(false)}>
-          <CloseOutlined aria-hidden />
-        </button>
-      </header>
+    <MobilePanelSurface className="vela-action-sheet" mode="sheet" title={title} onClose={onClose}>
       <ul className="vela-action-sheet-list">
         {items?.map((item, index) => {
           if (!item) return null;
@@ -60,11 +29,11 @@ export default function MobileActionSheet({
             <li key={item.key}>
               <button
                 type="button"
-                disabled={item.disabled || !open}
+                disabled={item.disabled}
                 data-danger={item.danger || undefined}
                 onClick={() => {
-                  pending.current = String(item.key);
-                  setOpen(false);
+                  onClose();
+                  onSelect(String(item.key));
                 }}
               >
                 {item.icon && <span aria-hidden="true">{item.icon}</span>}
@@ -74,6 +43,6 @@ export default function MobileActionSheet({
           );
         })}
       </ul>
-    </Drawer>
+    </MobilePanelSurface>
   );
 }
