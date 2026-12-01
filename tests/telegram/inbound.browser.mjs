@@ -203,7 +203,14 @@ try {
     const touchInput = await context.newCDPSession(page);
     const swipeSection = async (dx, dy) => {
       const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
-      const start = { x: 190, y: Math.round(form.y + 16) };
+      // Start inside the card edge and clear of every input and option.
+      const start = { x: 31, y: Math.round(form.y + 2) };
+      if (dx < 0) start.x = 345;
+      const trace = await page.evaluate(({ x, y }) => {
+        const target = document.elementFromPoint(x, y);
+        return target ? [target.tagName, target.className, getComputedStyle(target).touchAction] : [];
+      }, start);
+      assert.ok(trace.length, 'swipe starts on the visible settings page');
       await touchInput.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
       for (const part of [0.2, 0.5, 1]) {
         await touchInput.send('Input.dispatchTouchEvent', {
@@ -212,6 +219,7 @@ try {
         });
       }
       await touchInput.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      console.log('settings swipe', { dx, dy, trace, pathname: new URL(page.url()).pathname });
     };
     const baseHeading = await sections.first().textContent();
     const nextHeading = await sections.nth(1).textContent();
