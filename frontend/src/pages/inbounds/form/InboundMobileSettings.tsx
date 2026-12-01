@@ -173,7 +173,7 @@ export default function InboundMobileSettings({
       <div className="vela-inbound-settings-scroll" ref={scrollRef}>
         <nav className="vela-inbound-settings-directory" aria-label={title} hidden={!!opened}>
           {sections.map(({ key, label }) => (
-            <button key={key} type="button" onClick={() => onSectionChange(key)}>
+            <button key={key} type="button" disabled={saving} onClick={() => onSectionChange(key)}>
               <span>{label}</span>
               <RightOutlined aria-hidden />
             </button>

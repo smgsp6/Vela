@@ -97,7 +97,7 @@ export default function InboundsPage() {
   const taskMatch = useMatch(INBOUND_TASK_ROUTE);
   const formMatch = editMatch ?? newMatch;
   const navigate = useNavigate();
-  const { state: navigationState } = useLocation();
+  const { key: entryKey, state: navigationState } = useLocation();
   const formPage = isMobile && formMatch !== null;
   const taskPage = isMobile && taskMatch !== null;
   const subpageOpen = formPage || taskPage;
@@ -109,6 +109,12 @@ export default function InboundsPage() {
   const editHistory = navigationState as EditNavigation | null;
   const listViewport = useRef<HTMLElement>(null);
   const listOffset = useRef<number | null>(null);
+  const subpageEntry = useRef<string | null>(null);
+
+  useLayoutEffect(() => {
+    subpageEntry.current = subpageOpen ? entryKey : null;
+    return () => { subpageEntry.current = null; };
+  }, [entryKey, subpageOpen]);
 
   useLayoutEffect(() => {
     if (!subpageOpen && listViewport.current && listOffset.current !== null) {
@@ -242,6 +248,8 @@ export default function InboundsPage() {
   }, [editId, formDbInbound?.id, hydrateInbound]);
 
   function closeFormPage() {
+    if (subpageEntry.current !== entryKey) return;
+    subpageEntry.current = null;
     if (editHistory?.fromList) {
       void navigate(editHistory.fromSettings ? -2 : -1);
     } else {
@@ -271,10 +279,11 @@ export default function InboundsPage() {
   }, [isMobile, navigate]);
 
   const closeTaskPage = useCallback(() => {
-    if (!taskPage) return;
+    if (!taskPage || subpageEntry.current !== entryKey) return;
+    subpageEntry.current = null;
     if (editHistory?.fromList) void navigate(-1);
     else void navigate('/inbounds', { replace: true });
-  }, [editHistory?.fromList, navigate, taskPage]);
+  }, [editHistory?.fromList, entryKey, navigate, taskPage]);
 
   const [statsRecord, setStatsRecord] = useState<DBInboundRecord | null>(null);
   const openStats = useCallback((record: DBInboundRecord) => {

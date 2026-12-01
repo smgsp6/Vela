@@ -58,28 +58,6 @@
   border-end-end-radius: 8px;
 }
 
-.inbound-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-top: 4px;
-}
-
-.inbound-card {
-  border: 1px solid var(--ant-color-border-secondary);
-  border-radius: 10px;
-  padding: 12px;
-  background: var(--ant-color-fill-quaternary);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.inbound-card.is-selected {
-  border-color: var(--ant-color-primary);
-  background: color-mix(in srgb, var(--ant-color-primary) 6%, transparent);
-}
-
 .card-bulk-bar {
   display: flex;
   align-items: center;
@@ -210,11 +188,4 @@
 
 .tag-name .inbound-host-remarks {
   font-weight: 400;
-}
-
-@media (max-width: 768px) {
-  .inbound-card .tag-name :is(.inbound-remark, .inbound-host-remarks) {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
 }
