@@ -1,0 +1,15 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router';
+import { useTranslation } from 'react-i18next';
+
+import { PANEL_TITLE_KEYS } from '@/routes/panelRoutes';
+
+export function usePageTitle() {
+  const { pathname } = useLocation();
+  const { t } = useTranslation();
+
+  useEffect(() => {
+    const key = PANEL_TITLE_KEYS[pathname];
+    document.title = key ? `${t(key)} · Vela` : 'Vela';
+  }, [pathname, t]);
+}

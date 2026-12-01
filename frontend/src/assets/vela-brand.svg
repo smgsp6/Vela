@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="160 185 416 438" role="img" aria-label="Vela">
+  <style>
+    .mask-left { opacity: .8; }
+    .compact .brow-mid { stop-color: #710fba; }
+    .compact .brow-inner { stop-color: #8514ce; }
+    .compact .brow-point { stop-color: #a320e9; }
+    .compact .right-mid { stop-color: #8107d9; }
+    .compact .ridge-line { stroke-width: 4; }
+    @media (prefers-color-scheme: light) {
+      .mask-facets { opacity: .84; }
+      .mask-left { fill: url(#mask-light-left); opacity: 1; }
+      .mask-right { fill: url(#mask-light-right); }
+      .light-ridge { opacity: 1; }
+      .brow-outer { stop-color: #b58add; stop-opacity: .30; }
+      .brow-transition { stop-color: #a35cd7; stop-opacity: .66; }
+      .brow-mid { stop-color: #7929b7; stop-opacity: .96; }
+      .compact .brow-mid { stop-color: #7929b7; }
+      .compact .brow-inner { stop-color: #750dbb; }
+      .compact .brow-point { stop-color: #8515cb; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="light-ridge" gradientUnits="userSpaceOnUse" x1="367.5" y1="362" x2="367.5" y2="441">
+      <stop stop-color="#f5edf9" stop-opacity=".12"/>
+      <stop offset=".5" stop-color="#f5edf9" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#f5edf9" stop-opacity=".72"/>
+    </linearGradient>
+    <linearGradient id="mask-light-left" gradientUnits="userSpaceOnUse" x1="0" y1="264" x2="0" y2="441">
+      <stop stop-color="#bb96ce" stop-opacity="0"/>
+      <stop offset=".3" stop-color="#bb96ce" stop-opacity=".04"/>
+      <stop offset=".66" stop-color="#ac83c3" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#a47ab9" stop-opacity=".43"/>
+    </linearGradient>
+    <linearGradient id="mask-light-right" gradientUnits="userSpaceOnUse" x1="0" y1="264" x2="0" y2="441">
+      <stop stop-color="#bb96ce" stop-opacity="0"/>
+      <stop offset=".3" stop-color="#bb96ce" stop-opacity=".05"/>
+      <stop offset=".66" stop-color="#a77abb" stop-opacity=".29"/>
+      <stop offset="1" stop-color="#8b60a5" stop-opacity=".54"/>
+    </linearGradient>
+    <linearGradient id="mask-dark" gradientUnits="userSpaceOnUse" x1="0" y1="248" x2="0" y2="441">
+      <stop stop-color="#210b35" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#301047" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#571a82" stop-opacity=".58"/>
+    </linearGradient>
+    <linearGradient id="brow" gradientUnits="userSpaceOnUse" x1="177" y1="207" x2="340" y2="312">
+      <stop class="brow-outer" stop-color="#290747" stop-opacity="0"/>
+      <stop class="brow-transition" offset=".24" stop-color="#35045f" stop-opacity=".45"/>
+      <stop class="brow-mid" offset=".52" stop-color="#540388" stop-opacity=".88"/>
+      <stop class="brow-inner" offset=".72" stop-color="#6305a3"/>
+      <stop class="brow-point" offset="1" stop-color="#790bbd"/>
+    </linearGradient>
+    <linearGradient id="cheek" x2="0" y2="1">
+      <stop stop-color="#0c0616"/>
+      <stop offset=".55" stop-color="#26073f"/>
+      <stop offset="1" stop-color="#451071"/>
+    </linearGradient>
+    <linearGradient id="left" x2="0" y2="1">
+      <stop stop-color="#8300ed"/>
+      <stop offset=".57" stop-color="#ae04f0"/>
+      <stop offset=".86" stop-color="#c72af3"/>
+      <stop offset="1" stop-color="#d942f5"/>
+    </linearGradient>
+    <linearGradient id="right" x2="0" y2="1">
+      <stop stop-color="#43018b"/>
+      <stop class="right-mid" offset=".62" stop-color="#7804d4"/>
+      <stop offset=".88" stop-color="#aa22ec"/>
+      <stop offset="1" stop-color="#d942f5"/>
+    </linearGradient>
+    <linearGradient id="bevel-left" gradientUnits="userSpaceOnUse" x1="253" y1="307" x2="367.5" y2="542">
+      <stop stop-color="#be56ff" stop-opacity=".46"/>
+      <stop offset=".46" stop-color="#6a00ca" stop-opacity=".48"/>
+      <stop offset=".88" stop-color="#d741f9" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#d741f9" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bevel-right" gradientUnits="userSpaceOnUse" x1="482" y1="307" x2="367.5" y2="542">
+      <stop stop-color="#8c24de" stop-opacity=".23"/>
+      <stop offset=".57" stop-color="#a533f3" stop-opacity=".63"/>
+      <stop offset="1" stop-color="#d741f9" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ridge" x2="0" y2="1">
+      <stop stop-color="#750cc3" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#d242fc" stop-opacity=".82"/>
+      <stop offset=".74" stop-color="#b62af1" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#d942f5"/>
+    </linearGradient>
+  </defs>
+  <g class="mask-facets">
+    <path class="mask-left" fill="url(#mask-dark)" d="M177 208 310 260 339 312 367.5 364V441L302 342 273 286 221 256Z"/>
+    <path class="mask-right" fill="url(#mask-dark)" d="M558 208 425 260 396 312 367.5 364V441L433 342 462 286 514 256Z"/>
+  </g>
+  <path class="light-ridge" opacity="0" fill="url(#light-ridge)" d="M367.5 362 384 420 367.5 441 354 422Z"/>
+  <path fill="url(#cheek)" d="M208 250l59 37 34 50-51-39zM527 250l-59 37-34 50 51-39z"/>
+  <path fill="url(#brow)" d="M176 207 310 254 343 316 Q327 304 305 291Z"/>
+  <path fill="url(#brow)" d="M176 207 310 254 343 316 Q327 304 305 291Z" transform="translate(735) scale(-1 1)"/>
+  <path fill="url(#left)" d="M253 307l49 35 65.5 99v101z"/>
+  <path fill="url(#right)" d="M482 307l-49 35-65.5 99v101z"/>
+  <path fill="url(#bevel-left)" d="M253 307 268 326 367.5 542Z"/>
+  <path fill="url(#bevel-right)" d="M482 307 465 329 367.5 542Z"/>
+  <path class="ridge-line" d="M302 342l65.5 99L433 342M367.5 441v101" fill="none" stroke="url(#ridge)" stroke-linejoin="round" stroke-width="1.35"/>
+</svg>

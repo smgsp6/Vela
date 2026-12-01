@@ -1,0 +1,125 @@
+/* AegisNode 跨项目色彩规范 v1.0
+   2026-11-23 确认的跨项目配色基线。
+   深色为默认。浅色在根元素设置 data-vi-theme="light"。 */
+:root {
+  --vi-logo-upper-start: #476ce8;
+  --vi-logo-upper-end: #4cc4ff;
+  --vi-logo-lower-start: #f5527d;
+  --vi-logo-lower-end: #a26deb;
+  --vi-logo-point: #67caff;
+  /* Vela traffic palette. */
+  --vi-upload: #f5527d;
+  --vi-download: #1677ff;
+
+  /* 月度流量排行，按名次取色，编号使用两位数字。 */
+  --vi-rank-1: #c23863;
+  --vi-rank-2: #f07c31;
+  --vi-rank-3: #f5c340;
+  --vi-rank-4: #7fcc59;
+  --vi-rank-5: #55a8f5;
+  --vi-rank-6: #a47bed;
+  --vi-rank-7: #ec65c8;
+  --vi-rank-ink: #1d171a;
+  --vi-rank-1-ink: #fff6f8;
+
+  /* 绘图区随主题取色。上传和下载的颜色跨主题共用。 */
+  --vi-plot-bg: #252527;
+  --vi-plot-axis: #85858c;
+  --vi-plot-label: #f5f2ed;
+
+  --vi-page: #1e1e20;
+  --vi-surface: #303032;
+  --vi-raised: #373739;
+  --vi-border: #424247;
+  --vi-text: #f5f2ed;
+  --vi-muted: #b8b7bc;
+  --vi-disabled: #89898f;
+
+  --vela-brand-shadow: #35046f;
+  --vela-brand-primary: #8300ed;
+  --vela-brand-sheen: #cc20fe;
+  --vela-brand-highlight: #fabcfd;
+
+  --vi-action: #6c3f9f;
+  --vi-action-ink: #fffdf9;
+  --vi-action-hover: #794bad;
+  --vi-action-pressed: #5e338e;
+  --vi-selected: #b88af5;
+  --vi-focus: var(--vi-selected);
+  --vi-input-border: #87878c;
+  --vi-link: var(--vela-secondary);
+  --vi-scrim: rgb(0 0 0 / 48%);
+
+  --vi-success: var(--vi-text);
+  --vi-online-indicator: var(--vi-icon-health);
+  --vi-offline-indicator: #ef4444;
+  --vi-warning: #f1b47a;
+  --vi-danger: #f5527d;
+  --vi-info: var(--vi-link);
+  --vi-unknown: var(--vi-muted);
+  --vela-violet-detail: #a46beb;
+  --vi-meter: var(--vela-violet-detail);
+  --vela-secondary: #58a6ff;
+  --vi-meter-track: #48484c;
+  --vi-resource-gauge-normal: #1677ff;
+  --vi-resource-gauge-high: #ef4444;
+
+  /* 功能色用于小面积线条。玫红线条在深灰底上稍稍提亮。 */
+  --vi-icon-appearance: #dc7896;
+  --vi-icon-security: var(--vi-rank-6);
+  --vi-icon-network: var(--vi-rank-2);
+  --vi-icon-usage: var(--vi-rank-5);
+  --vi-icon-report: var(--vi-rank-3);
+  --vi-icon-health: var(--vi-rank-4);
+  --vi-icon-display: var(--vi-rank-7);
+
+  --vi-cpu-system: #ff6268;
+  --vi-cpu-user: #43da78;
+  --vi-cpu-steal: #cc78ff;
+  --vi-cpu-wait: #ffcd48;
+  --vi-resource-memory: #59bbff;
+}
+[data-vi-theme='light'] {
+  --vi-page: #f5f2ec;
+  --vi-surface: #fffdf9;
+  --vi-plot-bg: var(--vi-surface);
+  --vi-plot-axis: var(--vi-border);
+  --vi-plot-label: var(--vi-text);
+  --vi-raised: #eee9e2;
+  --vi-border: #dad4cd;
+  --vi-text: #332d2c;
+  --vi-muted: #73665f;
+  --vi-disabled: #817873;
+  --vi-selected: #68418f;
+  --vi-focus: var(--vi-selected);
+  --vi-input-border: #817873;
+  --vi-scrim: rgb(24 19 15 / 32%);
+
+  --vi-success: var(--vi-text);
+  --vi-online-indicator: var(--vi-icon-health);
+  --vi-offline-indicator: #c62828;
+  --vi-warning: #8e4f16;
+  --vi-danger: #a13352;
+  --vi-info: var(--vi-link);
+  --vi-unknown: var(--vi-muted);
+  --vi-meter: var(--vi-selected);
+  --vela-violet-detail: var(--vi-selected);
+  --vela-secondary: #245e94;
+  --vi-meter-track: #dfd9d1;
+  --vi-resource-gauge-normal: #1d64c9;
+  --vi-resource-gauge-high: #c62828;
+
+  --vi-icon-appearance: #a63759;
+  --vi-icon-security: #78559d;
+  --vi-icon-network: #9a541e;
+  --vi-icon-usage: #326d9a;
+  --vi-icon-report: #846414;
+  --vi-icon-health: #547539;
+  --vi-icon-display: #a33586;
+
+  --vi-cpu-system: #bb3446;
+  --vi-cpu-user: #237a40;
+  --vi-cpu-steal: #853eae;
+  --vi-cpu-wait: #8a6100;
+  --vi-resource-memory: #176a9c;
+}

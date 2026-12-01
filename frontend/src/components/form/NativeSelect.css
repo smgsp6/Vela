@@ -1,0 +1,19 @@
+.native-select {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.native-select:disabled {
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  body:has(.vela-panel-surface):not(:has(.api-docs-page)) .native-select {
+    box-sizing: border-box;
+    block-size: var(--vela-field-height);
+    min-block-size: var(--vela-field-height);
+  }
+}

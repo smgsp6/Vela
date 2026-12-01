@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="163 202 410 410" role="img" aria-labelledby="title">
+  <title id="title">Vela</title>
+  <defs>
+    <linearGradient id="eye-left" gradientUnits="userSpaceOnUse" x1="176" y1="208" x2="311" y2="267">
+      <stop stop-color="#1e082f" stop-opacity=".25"/>
+      <stop offset=".3" stop-color="#280747"/>
+      <stop offset=".67" stop-color="#4d0984"/>
+      <stop offset=".93" stop-color="#6403a9"/>
+      <stop offset="1" stop-color="#7309bf"/>
+    </linearGradient>
+    <linearGradient id="eye-right" href="#eye-left" gradientUnits="userSpaceOnUse" x1="558" y1="208" x2="423" y2="267"/>
+    <linearGradient id="shadow-left" gradientUnits="userSpaceOnUse" x1="305" y1="298" x2="363" y2="437">
+      <stop stop-color="#030105"/>
+      <stop offset=".49" stop-color="#07030c"/>
+      <stop offset=".8" stop-color="#13071e"/>
+      <stop offset="1" stop-color="#2d0a44"/>
+    </linearGradient>
+    <linearGradient id="shadow-right" gradientUnits="userSpaceOnUse" x1="400" y1="333" x2="435" y2="380">
+      <stop stop-color="#050208"/>
+      <stop offset=".47" stop-color="#100619"/>
+      <stop offset="1" stop-color="#36104f"/>
+    </linearGradient>
+    <linearGradient id="bevel" gradientUnits="userSpaceOnUse" x1="267" y1="274" x2="251" y2="301">
+      <stop stop-color="#461b65"/>
+      <stop offset=".21" stop-color="#2a113f"/>
+      <stop offset=".62" stop-color="#190a28"/>
+      <stop offset="1" stop-color="#2a0e41"/>
+    </linearGradient>
+    <linearGradient id="bevel-fade" gradientUnits="userSpaceOnUse" x1="206" y1="240" x2="298" y2="335">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".29" stop-color="#fff" stop-opacity=".23"/>
+      <stop offset=".6" stop-color="#fff" stop-opacity=".94"/>
+      <stop offset=".84" stop-color="#fff" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#fff" stop-opacity=".26"/>
+    </linearGradient>
+    <mask id="bevel-visibility" maskUnits="userSpaceOnUse" x="201" y="232" width="103" height="107">
+      <path d="M201 232H304V339H201Z" fill="url(#bevel-fade)"/>
+    </mask>
+    <linearGradient id="violet-left" gradientUnits="userSpaceOnUse" x1="316" y1="332" x2="369" y2="542">
+      <stop stop-color="#7600df"/>
+      <stop offset=".24" stop-color="#8700ee"/>
+      <stop offset=".48" stop-color="#ab00fa"/>
+      <stop offset=".65" stop-color="#c318fc"/>
+      <stop offset=".83" stop-color="#e056fc"/>
+      <stop offset="1" stop-color="#ffd0ff"/>
+    </linearGradient>
+    <linearGradient id="violet-right" gradientUnits="userSpaceOnUse" x1="431" y1="335" x2="368" y2="542">
+      <stop stop-color="#39066b"/>
+      <stop offset=".26" stop-color="#4f039a"/>
+      <stop offset=".52" stop-color="#7600d5"/>
+      <stop offset=".73" stop-color="#a40af7"/>
+      <stop offset=".9" stop-color="#d843fb"/>
+      <stop offset="1" stop-color="#ffc3ff"/>
+    </linearGradient>
+    <linearGradient id="outer-light" gradientUnits="userSpaceOnUse" x1="0" y1="308" x2="0" y2="542">
+      <stop stop-color="#b14aff" stop-opacity=".09"/>
+      <stop offset=".38" stop-color="#be44fb" stop-opacity=".48"/>
+      <stop offset=".67" stop-color="#e643fd" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#fdb1ff" stop-opacity=".37"/>
+    </linearGradient>
+    <linearGradient id="inner-light" gradientUnits="userSpaceOnUse" x1="0" y1="335" x2="0" y2="542">
+      <stop stop-color="#7b1ac9" stop-opacity=".08"/>
+      <stop offset=".31" stop-color="#a635f1" stop-opacity=".46"/>
+      <stop offset=".5" stop-color="#fb73ff" stop-opacity=".91"/>
+      <stop offset=".7" stop-color="#ed56ff" stop-opacity=".53"/>
+      <stop offset="1" stop-color="#ffc0ff" stop-opacity=".92"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#a40ff4" stop-opacity=".86"/>
+      <stop offset=".26" stop-color="#8e06ee" stop-opacity=".47"/>
+      <stop offset=".56" stop-color="#6a04ba" stop-opacity=".19"/>
+      <stop offset="1" stop-color="#4e0085" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="tip">
+      <stop stop-color="#faabff" stop-opacity=".71"/>
+      <stop offset=".28" stop-color="#cf38ff" stop-opacity=".43"/>
+      <stop offset="1" stop-color="#9d10ff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="electric-eye-clip">
+      <path d="M176 207 299 252 324 293Z"/>
+    </clipPath>
+    <linearGradient id="electric-eye-body" gradientUnits="userSpaceOnUse" x1="221" y1="251" x2="253" y2="221">
+      <stop stop-color="#133c9a" stop-opacity=".45"/>
+      <stop offset=".32" stop-color="#299FF4" stop-opacity=".91"/>
+      <stop offset=".60" stop-color="#71c7ff"/>
+      <stop offset=".8" stop-color="#caefff"/>
+      <stop offset="1" stop-color="#247fdf" stop-opacity=".72"/>
+    </linearGradient>
+    <linearGradient id="electric-arc-ink" gradientUnits="userSpaceOnUse" x1="163" y1="207" x2="317" y2="271">
+      <stop stop-color="#164da9" stop-opacity="0"/>
+      <stop offset=".19" stop-color="#207bda" stop-opacity=".43"/>
+      <stop offset=".48" stop-color="#299FF4" stop-opacity=".77"/>
+      <stop offset=".78" stop-color="#a7e2ff" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#1b71cc" stop-opacity=".06"/>
+    </linearGradient>
+    <filter id="electric-eye-halo" x="-.45" y="-.75" width="1.9" height="2.5" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+    <filter id="electric-eye-bloom" x="-.25" y="-.55" width="1.5" height="2.1" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="3.4"/>
+    </filter>
+  </defs>
+  <g id="tip-glow">
+    <ellipse cx="368" cy="550" rx="25" ry="60" fill="url(#glow)"/>
+    <ellipse cx="368" cy="543" rx="8" ry="24" fill="url(#tip)"/>
+  </g>
+  <g id="dark-facets">
+    <path d="M176 207 324 293 368 386V439L285 328 230 276 200 241Z" fill="url(#shadow-left)"/>
+    <path d="M559 207 412 293 368 386V439L452 328 506 276 536 241Z" fill="url(#shadow-right)"/>
+    <g id="left-bevel" mask="url(#bevel-visibility)">
+      <path d="M206 239 266 275Q271 278 274 284L297 334 276 317 247 297 233 275Z" fill="url(#bevel)"/>
+      <path d="M206 239 266 275Q271 278 274 284L292 325" fill="none" stroke="#67358b" stroke-width="1.25" opacity=".34"/>
+    </g>
+    <use href="#left-bevel" transform="translate(735 0) scale(-1 1)"/>
+  </g>
+  <g id="eyes">
+    <path d="M176 207 299 252 324 293Z" fill="url(#eye-left)"/>
+    <path d="M559 207 436 252 412 293Z" fill="url(#eye-right)"/>
+    <path d="M193 213 298 252M542 213 437 252" fill="none" stroke="#692897" stroke-width="1" opacity=".34"/>
+    <g id="electric-eye-left" clip-path="url(#electric-eye-clip)">
+      <path d="M187 214Q216 219 243 231L295 253 321 290Q281 271 247 248Z" fill="#299FF4" opacity=".68" filter="url(#electric-eye-halo)"/>
+      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path id="electric-arc" d="M164 214Q173 214 178 209T190 211Q195 217 202 218L214 222Q219 224 225 220T240 225Q254 236 270 239L288 248Q300 254 311 274" stroke="url(#electric-arc-ink)" stroke-width="2"/>
+        <use href="#electric-arc" stroke-width="5" opacity=".7" filter="url(#electric-eye-bloom)"/>
+        <path d="M179 217Q187 218 193 223L203 224 212 233Q221 238 231 239L242 249Q250 258 266 262L279 270Q286 273 300 275M195 216 205 218 212 215Q218 211 224 215L237 222M244 243 252 250 262 253" stroke="url(#electric-arc-ink)" stroke-width="1.25" opacity=".69"/>
+      </g>
+      <g>
+        <path d="M181 210 299 252 324 293Z" fill="url(#electric-eye-body)" opacity=".93"/>
+        <path d="M201 219Q218 223 233 230L248 234 259 243 275 247 291 259 312 278 295 269 281 264 268 253 255 252 243 242 233 238 225 234Z" fill="#a9e3ff" filter="url(#electric-eye-bloom)" opacity=".83"/>
+        <path d="M202 219 228 229 236 230 248 239 257 241 267 250 282 254 294 265 309 278 290 270 278 261 265 257 251 247 242 246 233 237Z" fill="#c6edff" opacity=".84"/>
+        <path d="M225 230 240 232 252 241 261 242 275 252 288 257 304 273M245 239 247 247 261 250 268 256 280 262M273 250 282 249 292 257 300 260" stroke="#effaff" stroke-width="1.35" stroke-linecap="round" opacity=".76" fill="none"/>
+      </g>
+    </g>
+    <use href="#electric-eye-left" transform="translate(735 0) scale(-1 1)"/>
+  </g>
+  <g id="violet-facets">
+    <path d="M254 307 298 340 368 439V541Z" fill="url(#violet-left)"/>
+    <path d="M482 307 438 340 368 439V541Z" fill="url(#violet-right)"/>
+    <path d="M254 307 273 335 368 541ZM482 307 461 335 368 541Z" fill="url(#outer-light)"/>
+    <path d="M298 340 368 439 438 340M368 439V540" fill="none" stroke="url(#inner-light)" stroke-width="1.65" stroke-linejoin="round"/>
+  </g>
+</svg>

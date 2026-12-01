@@ -1,0 +1,291 @@
+.vela-mobile-editor .ant-drawer-section {
+  background: var(--vi-page);
+  color: var(--vi-text);
+  border-radius: 24px 24px 0 0;
+  overflow: hidden;
+}
+
+.vela-mobile-editor .ant-drawer-footer {
+  border-color: var(--vi-border);
+}
+
+.vela-mobile-editor .ant-drawer-content-wrapper {
+  transition-property: transform;
+}
+
+.vela-mobile-editor .ant-drawer-body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.vela-mobile-editor-sections {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px;
+}
+
+.vela-mobile-editor-sections button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 4px;
+  border: 1px solid var(--vi-border);
+  border-radius: 999px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.vela-mobile-editor-sections button[aria-pressed='true'] {
+  background: var(--vi-raised);
+  border-color: var(--vela-violet-detail);
+  color: var(--vela-violet-detail);
+}
+
+[data-vi-theme='dark'] .vela-mobile-editor-sections button[aria-pressed='true'] {
+  background: var(--vi-page);
+}
+
+.vela-mobile-editor-sections button:focus-visible {
+  outline: 1px solid var(--vi-focus);
+  outline-offset: -3px;
+}
+
+.vela-mobile-editor-scroll {
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  padding: 0 12px 12px;
+}
+
+.vela-mobile-editor-card {
+  padding: 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 20px;
+  background: var(--vi-surface);
+}
+
+.vela-mobile-editor-card h2 {
+  margin: 0 0 12px;
+  color: var(--vi-text);
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.vela-mobile-editor-card .ant-form-item {
+  margin-bottom: 12px;
+}
+
+.vela-mobile-editor-card .ant-form-item:last-child {
+  margin-bottom: 0;
+}
+
+.vela-mobile-editor-card .ant-form-item-label > label {
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+html
+  body
+  .vela-mobile-editor-card
+  .ant-form-item-control-input-content
+  > :is(
+    input.ant-input,
+    .ant-input-affix-wrapper,
+    .ant-input-number,
+    .ant-picker,
+    .native-select,
+    .ant-select
+  ) {
+  width: 100% !important;
+  min-width: 0;
+}
+
+html
+  body
+  .vela-mobile-editor-card
+  :is(
+    input.ant-input:not(.ant-input-affix-wrapper input),
+    .ant-input-affix-wrapper,
+    .ant-input-number,
+    .ant-picker,
+    .native-select,
+    .ant-select.ant-select-outlined.ant-select-single
+  ) {
+  box-sizing: border-box;
+  height: var(--vela-field-height);
+}
+
+html body .vela-mobile-editor-card .ant-select.ant-select-outlined.ant-select-single {
+  padding-block: 0;
+}
+
+.vela-mobile-editor .ant-drawer-footer {
+  padding: 8px 12px max(12px, env(safe-area-inset-bottom), var(--vela-telegram-bottom, 0px));
+  background: var(--vi-page);
+}
+
+.vela-mobile-editor-card + .vela-mobile-editor-card {
+  margin-top: var(--vela-list-spacing);
+}
+
+.vela-mobile-editor-scroll:not(:has(> .vela-mobile-editor-sections)) {
+  padding-top: 12px;
+}
+
+.vela-mobile-editor-card .ant-input-number-handler-wrap {
+  display: none;
+}
+
+.vela-mobile-editor {
+  font-family: var(--vela-list-font-family);
+}
+.vela-mobile-editor .ant-drawer-content-wrapper {
+  inset-inline: 0;
+  bottom: 0;
+  max-height: 100dvh;
+  border-radius: 0;
+  box-shadow: none;
+}
+.vela-mobile-editor .ant-drawer-section {
+  border-radius: 0;
+  background: var(--vi-page);
+}
+.vela-mobile-editor .ant-drawer-footer {
+  background: var(--vi-page);
+  padding: 8px 16px max(12px, env(safe-area-inset-bottom, 0px), var(--vela-telegram-bottom, 0px));
+}
+.vela-editor-header {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 10px;
+  padding: calc(4px + max(8px, env(safe-area-inset-top, 0px), var(--vela-telegram-top, 0px))) 12px 8px;
+}
+.vela-editor-header h1 {
+  margin: 0;
+  color: var(--vi-text);
+  font-size: 22px;
+  line-height: var(--vela-list-line-height);
+  font-weight: 700;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vela-editor-header button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--vi-border);
+  border-radius: 14px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 18px;
+}
+.vela-editor-header button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+}
+.vela-mobile-editor .vela-mobile-editor-sections {
+  margin: 0 12px var(--vela-list-spacing);
+  padding: 4px;
+  gap: 3px;
+  border: 1px solid var(--vi-border);
+  border-radius: 17px;
+  background: var(--vi-raised);
+}
+.vela-mobile-editor .vela-mobile-editor-sections button {
+  border-radius: 12px;
+  border-color: transparent;
+  background: transparent;
+}
+html .vela-mobile-editor .vela-mobile-editor-sections button[aria-pressed='true'] {
+  background: var(--vi-raised);
+  color: var(--vi-text);
+}
+.vela-mobile-editor .vela-mobile-editor-card {
+  padding: 0;
+  background: var(--vi-surface);
+}
+.vela-mobile-editor .vela-mobile-editor-card h2 {
+  margin: 0;
+  padding: 12px 16px;
+}
+.vela-mobile-editor .vela-mobile-editor-card .ant-form-item {
+  margin: 0;
+  min-height: var(--vela-list-detail-row);
+  padding: 10px 16px;
+  border-top: 1px solid var(--vi-border);
+}
+.vela-mobile-editor .vela-mobile-editor-card .ant-form-item:has(.ant-form-item-control-input-content > .ant-switch) {
+  min-height: var(--vela-list-row);
+}
+.vela-mobile-editor-card :is(input, textarea, .ant-input, .ant-select-content) {
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+html body .vela-mobile-editor .vela-dialog-actions > .ant-btn-primary {
+  flex: 1;
+  min-height: var(--vela-action-height);
+  border-radius: 999px;
+  font-size: 17px;
+}
+html[data-vela-keyboard] .vela-mobile-editor .ant-drawer-content-wrapper {
+  max-height: var(--vela-keyboard-content-height);
+}
+html[data-vela-keyboard] .vela-editor-header {
+  padding-top: 8px;
+}
+html[data-vela-keyboard] .vela-mobile-editor .ant-drawer-footer {
+  padding-bottom: 12px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html body .vela-mobile-editor .ant-drawer-section {
+    background: var(--vi-surface);
+    backdrop-filter: none;
+  }
+}
+
+html[data-vi-theme='dark'] .vela-mobile-editor .ant-drawer-mask {
+  background: rgb(15 13 12 / 19%);
+}
+html[data-vi-theme='light'] .vela-mobile-editor .ant-drawer-mask {
+  background: rgb(52 33 23 / 8%);
+}
+
+.vela-mobile-editor-card
+  .ant-form-item:has(.ant-form-item-control-input-content > button.ant-switch)
+  > .ant-form-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+}
+.vela-mobile-editor-card
+  .ant-form-item:has(.ant-form-item-control-input-content > button.ant-switch)
+  :is(.ant-form-item-control, .ant-form-item-label) {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.vela-mobile-editor-card
+  .ant-form-item:has(.ant-form-item-control-input-content > button.ant-switch)
+  .ant-form-item-label {
+  padding: 0;
+}
+
+.vela-mobile-editor .client-form-footer > .vela-dialog-actions {
+  flex: 1 0 100%;
+  width: 100%;
+}

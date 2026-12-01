@@ -1,0 +1,64 @@
+.vela-phone-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 0 9px 0 14px;
+  border: 1px solid var(--vi-border);
+  border-radius: 16px;
+  background: var(--vi-raised);
+  color: var(--vi-muted);
+}
+
+.vela-phone-search:focus-within {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-phone-search input {
+  appearance: none;
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 46px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 17px;
+}
+
+.vela-phone-search input::placeholder {
+  color: var(--vi-muted);
+}
+
+.vela-phone-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.vela-phone-search button {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--vi-text);
+}
+
+.vela-phone-search button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-client-directory .vela-phone-search {
+  flex: 1 0 100%;
+}
+
+.inbound-list-toolbar .ant-space-item:has(> .vela-phone-search) {
+  flex: 1 1 10rem;
+  min-width: 0;
+  order: -1;
+}

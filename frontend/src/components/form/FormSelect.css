@@ -1,0 +1,197 @@
+.vela-form-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--vela-field-border, var(--vi-input-border));
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.3;
+  text-align: start;
+}
+
+.vela-form-choice-value {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
+}
+
+.vela-form-choice-value[data-placeholder],
+.vela-form-choice > .anticon {
+  color: var(--vi-muted);
+}
+
+.vela-form-choice:disabled {
+  color: var(--vi-disabled);
+}
+
+.vela-form-choice:focus-visible,
+.vela-form-picker :is(button, input):focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-form-picker .ant-drawer-content-wrapper {
+  max-height: var(--vela-overlay-height, 100dvh);
+}
+
+.vela-form-picker .ant-drawer-section {
+  border-radius: 20px 20px 0 0;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+}
+
+.vela-form-picker .ant-drawer-body {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  padding: 8px 16px 0;
+  overflow: hidden;
+}
+
+.vela-form-picker .ant-drawer-footer {
+  padding: 8px 16px max(12px, var(--vela-telegram-bottom, 0px), env(safe-area-inset-bottom, 0px));
+}
+
+.vela-form-picker-options {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.vela-form-picker button:not(.ant-drawer-close),
+.vela-form-picker input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.vela-form-picker-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--vi-border) !important;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.vela-form-picker-options button[aria-pressed='true'] {
+  background: var(--vi-raised);
+  color: var(--vi-selected);
+}
+
+.vela-form-picker button:disabled {
+  color: var(--vi-disabled);
+}
+
+.vela-form-picker input {
+  border: 1px solid var(--vi-input-border);
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
+}
+
+.vela-form-picker .ant-drawer-footer button {
+  border-radius: 999px;
+  background: var(--vi-action);
+  color: var(--vi-action-ink);
+  font-weight: 600;
+}
+
+.vela-form-tags {
+  min-width: 0;
+  width: 100%;
+}
+
+.vela-form-tags ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.vela-form-tags li,
+.vela-form-tag-entry {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.vela-form-tags li {
+  max-width: 100%;
+  padding-inline-start: 10px;
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
+  overflow-wrap: anywhere;
+}
+
+.vela-form-tags button,
+.vela-form-tags summary {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+}
+
+.vela-form-tags button:disabled {
+  color: var(--vi-disabled);
+}
+
+.vela-form-tag-entry {
+  border: 1px solid var(--vela-field-border, var(--vi-input-border));
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
+}
+
+.vela-form-tag-entry input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding-inline: 12px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.vela-form-tag-entry:focus-within {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-form-tag-entry input:focus {
+  outline: none;
+}
+
+.vela-form-tag-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vela-form-tag-options button {
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
+}

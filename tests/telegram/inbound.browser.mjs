@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
+
+const origin = 'http://127.0.0.1:5173';
+const records = ['日常使用', '备用线路', '临时测试'].map((remark, index) => ({
+  id: index + 1,
+  remark,
+  protocol: ['vless', 'trojan', 'shadowsocks'][index],
+  port: 4100 + index,
+  enable: index !== 2,
+  tag: 'demo-' + (index + 1),
+  down: 12700000000 * (index + 1),
+  up: 2500000000 * (index + 1),
+  total: 0,
+  expiryTime: 0,
+  listen: '',
+  settings: JSON.stringify({ clients: [], decryption: 'none', encryption: 'none' }),
+  streamSettings: JSON.stringify({ network: 'tcp', security: 'none' }),
+  sniffing: JSON.stringify({ enabled: false, destOverride: ['http', 'tls'] }),
+}));
+const fixtures = {
+  'inbounds/list/slim': records,
+  'inbounds/options': records,
+  'hosts/list': [],
+  'nodes/list': [],
+  'clients/onlines': [],
+  'clients/onlinesByGuid': {},
+  'clients/activeInbounds': {},
+  'clients/lastOnline': {},
+  'setting/all': {},
+  'setting/defaultSettings': {},
+  'inbounds/get/1': records[0],
+  'inbounds/allLinks': [],
+};
+const output = 'test-artifacts/inbound';
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+try {
+  for (const theme of ['light', 'dark']) {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+      locale: 'zh-CN',
+      colorScheme: theme,
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+    });
+    const posts = [];
+    let switchSucceeds = false;
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== origin) return route.abort();
+      const key = url.pathname.split('/panel/api/')[1];
+      if (key) {
+        const isSwitch = key === 'inbounds/setEnable/1';
+        const isImport = key === 'inbounds/import';
+        if (isSwitch || isImport) posts.push({ key, body: request.postData() });
+        const success = isSwitch ? switchSucceeds : !isImport;
+        return route.fulfill({ json: { success, msg: '', obj: fixtures[key] ?? {} } });
+      }
+      if (url.pathname.endsWith('/csrf-token')) {
+        return route.fulfill({ json: { token: 'synthetic-preview-csrf' } });
+      }
+      return route.continue();
+    });
+    await context.routeWebSocket('**/*', (socket) => socket.close());
+    await context.addCookies([{ name: 'lang', value: 'zh-CN', url: origin }]);
+    await context.addInitScript((theme) => {
+      localStorage.setItem('theme-mode', theme);
+      window.TelegramWebviewProxy = {
+        postEvent(event) {
+          const native = window.TelegramGameProxy?.receiveEvent;
+          if (event === 'web_app_request_fullscreen') native?.('fullscreen_changed', { is_fullscreen: true });
+          if (event === 'web_app_request_safe_area') native?.('safe_area_changed', { top: 47, bottom: 34, left: 0, right: 0 });
+          if (event === 'web_app_request_content_safe_area') native?.('content_safe_area_changed', { top: 49, bottom: 0, left: 0, right: 0 });
+          if (event === 'web_app_request_viewport') native?.('viewport_changed', { height: 844, is_expanded: true, is_state_stable: true });
+        },
+      };
+    }, theme);
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(origin + '/panel/inbounds', { waitUntil: 'domcontentloaded' });
+    const rows = page.locator('[data-inbound-id]');
+    await rows.last().waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const boxes = await page.locator('.vela-inbound-summary').evaluate((card) => {
+      const rect = (element) => {
+        const { x, y, width, height, bottom } = element.getBoundingClientRect();
+        return { x, y, width, height, bottom };
+      };
+      return {
+        down: rect(card.querySelector('[data-direction="download"]')),
+        up: rect(card.querySelector('[data-direction="upload"]')),
+        card: rect(card),
+        search: rect(document.querySelector('.vela-inbound-phone-searchbar')),
+        row: rect(document.querySelector('[data-inbound-id]')),
+        slider: rect(document.querySelector('.vela-slide-add[data-variant="inbound"]')),
+      };
+    });
+    assert.equal(boxes.down.y, boxes.up.y);
+    assert.ok(boxes.down.x < boxes.up.x);
+    assert.ok(boxes.down.x + boxes.down.width <= boxes.up.x);
+    assert.equal(boxes.search.y - boxes.card.bottom, 12);
+    assert.equal(boxes.row.height, 68);
+    assert.equal(boxes.slider.height, 80);
+    assert.equal(await rows.count(), 3);
+    console.log(theme, JSON.stringify(boxes));
+    await page.screenshot({ path: output + '/' + theme + '-list.png', animations: 'disabled' });
+    if (theme === 'light') {
+      await context.close();
+      continue;
+    }
+
+    const search = page.locator('.vela-phone-search input');
+    await search.fill('备用');
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /备用线路/);
+    await search.fill('');
+    assert.equal(await rows.count(), 3);
+
+    await page.locator('.vela-inbound-phone-select').click();
+    await rows.first().locator('.vela-inbound-phone-name').click();
+    assert.equal(await rows.first().getByRole('checkbox').isChecked(), true);
+    await page.locator('.vela-inbound-phone-select').click();
+    const firstSwitch = rows.first().getByRole('switch');
+    const isEnabled = () => firstSwitch.getAttribute('aria-checked');
+    assert.equal(await isEnabled(), 'true');
+    const switchRequest = (response) => response.url().endsWith('/inbounds/setEnable/1');
+    await Promise.all([page.waitForResponse(switchRequest), firstSwitch.click()]);
+    await page.waitForFunction(() => document.querySelector('[data-inbound-id="1"] [role="switch"]').getAttribute('aria-checked') === 'true');
+    switchSucceeds = true;
+    await Promise.all([page.waitForResponse(switchRequest), firstSwitch.click()]);
+    await page.waitForFunction(() => document.querySelector('[data-inbound-id="1"] [role="switch"]').getAttribute('aria-checked') === 'false');
+    assert.equal(posts.filter((post) => post.key === 'inbounds/setEnable/1').length, 2);
+
+    await rows.first().locator('.vela-inbound-phone-name').click();
+    const editor = page.locator('.vela-inbound-mobile-editor.ant-drawer-open');
+    await editor.waitFor();
+    const sections = editor.locator('nav button');
+    assert.equal(await sections.count(), 6);
+    const remark = editor.getByRole('textbox', { name: '备注' });
+    await remark.fill('中文草稿');
+    for (const section of await sections.all()) {
+      await section.click();
+      assert.equal(await editor.locator('.vela-mobile-editor-card:visible').count(), 1);
+    }
+    await sections.first().click();
+    assert.equal(await remark.inputValue(), '中文草稿');
+    await page.screenshot({ path: output + '/dark-editor.png', animations: 'disabled' });
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await editor.waitFor({ state: 'hidden' });
+
+    await page.locator('.vela-inbound-phone-searchbar > button').click();
+    await page.getByRole('button', { name: '导入入站规则', exact: true }).click();
+    const importer = page.locator('.vela-inbound-dialog [role="dialog"]');
+    await importer.waitFor();
+    const json = importer.locator('textarea');
+    await json.fill('{"remark":"中文草稿"}');
+    await page.evaluate(() => document.activeElement.blur());
+    await page.screenshot({ path: output + '/dark-import.png', animations: 'disabled' });
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await importer.waitFor({ state: 'hidden' });
+
+    const slider = page.locator('.vela-slide-add[data-variant="inbound"]');
+    await slider.focus();
+    await slider.press('Enter');
+    await editor.waitFor();
+    const protocol = editor.locator('#protocol');
+    await protocol.click();
+    const options = page.locator('.vela-form-picker .vela-form-picker-options button');
+    assert.equal(await options.count(), 14);
+    for (let index = 0; index < 14; index += 1) {
+      await options.nth(index).click();
+      if (index < 13) await protocol.click();
+    }
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await editor.waitFor({ state: 'hidden' });
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

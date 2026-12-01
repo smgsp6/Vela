@@ -22,3 +22,44 @@ jobs:
           package-manager-cache: false
       - name: Verify Telegram event handling with synthetic data
         run: node --test tests/telegram/viewport.test.mjs
+
+  inbound:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '26.10.0'
+          package-manager-cache: false
+      - name: Audit the locked dependencies
+        working-directory: frontend
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high
+      - name: Install the audited lockfile without lifecycle scripts
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the Vela frontend
+        working-directory: frontend
+        run: ./node_modules/.bin/vite build --outDir ../internal/web/dist --emptyOutDir
+      - name: Exercise inbound screens with synthetic data
+        run: |
+          set -euo pipefail
+          google-chrome --version
+          ./frontend/node_modules/.bin/vite frontend --host 127.0.0.1 --port 5173 --strictPort &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:5173/panel/inbounds -o /dev/null; then break; fi
+            sleep 1
+          done
+          node tests/telegram/inbound.browser.mjs
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: vela-inbound-iphone-14
+          path: test-artifacts/inbound/
+          if-no-files-found: error
+          retention-days: 3

@@ -1,0 +1,231 @@
+.vela-mobile-settings {
+  display: grid;
+  gap: var(--vela-list-spacing);
+  min-width: 0;
+  padding-bottom: 12px;
+  color: var(--vi-text);
+}
+
+.vela-settings-sections,
+.vela-settings-content,
+.vela-settings-actions {
+  min-width: 0;
+  border: 1px solid var(--vi-border);
+  border-radius: 20px;
+  background: var(--vi-surface);
+}
+
+.vela-settings-section-links a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: var(--vela-list-row);
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.vela-settings-section-links {
+  padding: 4px;
+  overflow: clip;
+}
+
+.vela-settings-section-links a[aria-current='page'] {
+  background: var(--vi-raised);
+  color: var(--vi-selected);
+}
+
+.vela-settings-sections :is(a, button):focus-visible {
+  outline: 1px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-settings-content,
+.vela-settings-actions {
+  padding: 12px;
+}
+
+.vela-settings-content {
+  --vela-settings-row-inset: var(--vela-form-row-inset);
+  padding-inline: 13px;
+  border-radius: var(--vela-form-frame-radius);
+}
+
+.vela-settings-content .setting-list-item > .ant-row {
+  flex: 1 1 auto;
+}
+
+.vela-settings-content .setting-list-item > .ant-row > .ant-col {
+  min-width: 0;
+}
+
+.vela-settings-content .setting-list-item :is(.ant-space, .ant-space-item, .ant-select) {
+  max-width: 100%;
+}
+
+.vela-settings-content .setting-list-item .ant-space-item {
+  min-width: 0;
+}
+
+.vela-settings-content .setting-list-item {
+  min-height: var(--vela-list-row);
+}
+
+.vela-settings-content .setting-list-item:has(.setting-list-description) {
+  min-height: var(--vela-list-detail-row);
+}
+
+.vela-settings-content .setting-list-title {
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  overflow-wrap: anywhere;
+}
+
+.vela-settings-content .setting-list-description {
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
+  overflow-wrap: anywhere;
+}
+
+.vela-settings-content .setting-list-item .ant-btn:not(.ant-btn-icon-only) {
+  min-height: var(--vela-action-height);
+  height: auto;
+  border-radius: 999px;
+  white-space: normal;
+}
+
+.vela-settings-actions p {
+  margin: 0 0 8px;
+  color: var(--vi-muted);
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.vela-settings-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vela-settings-action-row .ant-btn {
+  flex: 1 1 106px;
+  min-height: var(--vela-action-height);
+  height: auto;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.vela-settings-content .ant-tabs .ant-tabs-nav {
+  margin-bottom: 12px;
+  padding: 3px;
+  border-radius: 16px;
+  background: var(--vi-raised);
+}
+
+.vela-settings-content .ant-tabs .ant-tabs-nav::before {
+  border: 0;
+}
+.vela-settings-content .ant-tabs .ant-tabs-tab-active {
+  background: var(--vi-surface);
+  border-radius: 12px;
+}
+
+.vela-settings-content .ant-tabs .ant-tabs-tab {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.vela-settings-content .ant-tabs .ant-tabs-tab + .ant-tabs-tab {
+  margin-inline-start: 0;
+}
+
+.vela-settings-content .ant-tabs .ant-tabs-tab-btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html body .vela-settings-content .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: var(--vi-text);
+}
+
+.vela-settings-content .ant-tabs .ant-tabs-ink-bar {
+  display: none;
+}
+
+:is(.settings-page, .xray-page) .content-area:has(.vela-mobile-settings) {
+  padding: 12px;
+}
+
+.vela-panel-surface :is(.settings-page, .xray-page) .content-area:has(.vela-settings-content) {
+  padding-inline: var(--vela-form-frame-inset);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .vela-settings-actions {
+    background: var(--vi-surface);
+    backdrop-filter: none;
+  }
+}
+
+.vela-settings-section-links a + a::before {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 16px;
+  border-block-start: 1px solid var(--vi-border);
+  content: '';
+}
+
+.vela-settings-section-links a:is(:hover, :active) {
+  background: var(--vi-raised);
+}
+
+.vela-settings-content .ant-tabs-nav-wrap {
+  min-width: 0;
+}
+
+.vela-settings-content .ant-tabs-nav-list {
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 4px;
+  transform: none !important;
+}
+
+.vela-settings-content .ant-tabs-nav-operations {
+  display: none;
+}
+
+.vela-panel-access {
+  margin-block-end: 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 14px;
+  background: var(--vi-raised);
+}
+
+.vela-panel-access > summary {
+  min-height: 44px;
+  padding: 12px;
+  cursor: pointer;
+}
+
+.vela-panel-access > p {
+  margin: 0;
+  padding: 0 12px 10px;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}

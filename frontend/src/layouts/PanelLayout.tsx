@@ -1,0 +1,66 @@
+import { ConfigProvider } from 'antd';
+import { useEffect } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router';
+
+import { useWebSocketBridge } from '@/api/websocketBridge';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { useMobilePanelGestures } from '@/hooks/useMobilePanelGestures';
+import CommandPalette from '@/components/command-palette/CommandPalette';
+import VelaBrandHeader from '@/components/VelaBrandHeader';
+import { MobilePanelNav } from '@/layouts/AppSidebar';
+import { MOBILE_NAV_PATHS, preloadMobileTab } from '@/routes/panelRoutes';
+import type { PanelBackState } from '@/components/PanelBackLink';
+import { markTelegramReady, registerTelegramBackAction } from '@/utils/telegramViewport';
+
+export default function PanelLayout() {
+  useWebSocketBridge();
+  usePageTitle();
+  const { pathname, state } = useLocation();
+  const navigate = useNavigate();
+  const { isMobile } = useMediaQuery();
+  const pullLabel = useMobilePanelGestures(pathname, navigate);
+
+  useEffect(() => markTelegramReady(), []);
+
+  useEffect(() => {
+    if (!isMobile || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
+    return registerTelegramBackAction(() => {
+      if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
+      if ((state as PanelBackState | null)?.panelBackTo === '/more') {
+        void navigate(-1);
+      } else {
+        void navigate('/more', { replace: true });
+      }
+    });
+  }, [isMobile, navigate, pathname, state]);
+
+  useEffect(() => {
+    if (!window.matchMedia('(max-width: 768px)').matches) return;
+    const load = () => MOBILE_NAV_PATHS.forEach(preloadMobileTab);
+    if (window.requestIdleCallback) {
+      const id = window.requestIdleCallback(load, { timeout: 1000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(load, 300);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  return (
+    <ConfigProvider
+      button={isMobile && pathname !== '/api-docs' ? { autoInsertSpace: false } : undefined}
+    >
+      <div className="vela-panel-surface">
+        {isMobile && <VelaBrandHeader panel />}
+        <Outlet />
+        {isMobile && <MobilePanelNav />}
+        {pullLabel && (
+          <div className="vela-pull-indicator" role="status">
+            {pullLabel}
+          </div>
+        )}
+        <CommandPalette />
+      </div>
+    </ConfigProvider>
+  );
+}

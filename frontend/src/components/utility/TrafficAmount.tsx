@@ -1,0 +1,20 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+interface TrafficAmountProps {
+  direction: 'download' | 'upload';
+  children: ReactNode;
+}
+
+export default function TrafficAmount({ direction, children }: TrafficAmountProps) {
+  const { t } = useTranslation();
+
+  return (
+    <bdi className="traffic-amount" data-direction={direction}>
+      <span role="img" aria-label={t(direction)}>
+        {direction === 'download' ? '↓' : '↑'}
+      </span>{' '}
+      {children}
+    </bdi>
+  );
+}

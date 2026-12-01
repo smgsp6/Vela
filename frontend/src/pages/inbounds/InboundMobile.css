@@ -1,0 +1,208 @@
+.vela-inbound-summary {
+  margin: 0;
+  padding: 12px 14px 0;
+  border: 1px solid var(--vi-border);
+  border-radius: 21px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  font-family: var(--vela-list-font-family);
+}
+
+.vela-inbound-summary :is(dl, dt, dd) {
+  margin: 0;
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-summary-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-block-end: 12px;
+}
+
+.vela-inbound-summary-metric {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-inline-size: 0;
+}
+
+.vela-inbound-summary-metric + .vela-inbound-summary-metric {
+  padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--vi-border);
+}
+
+.vela-inbound-summary dt {
+  color: var(--vi-muted);
+  font-size: 15px;
+}
+
+.vela-inbound-summary-metric dd {
+  font-size: 20px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-summary-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-inbound-summary-meta > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding-block: 10px;
+}
+
+.vela-inbound-summary-meta > div + div {
+  padding-inline-start: 14px;
+}
+
+.vela-inbound-summary-meta dd {
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vela-inbound-phone-list {
+  display: grid;
+  gap: var(--vela-list-spacing);
+  min-inline-size: 0;
+  font-family: var(--vela-list-font-family);
+}
+
+.vela-inbound-phone-searchbar,
+.vela-inbound-phone-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vela-inbound-phone-searchbar > .vela-phone-search {
+  flex: 1;
+}
+
+.vela-inbound-phone-section {
+  justify-content: space-between;
+  min-height: var(--vela-list-row);
+}
+
+.vela-inbound-phone-section h2 {
+  margin: 0;
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-phone-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.vela-inbound-phone-icon,
+.vela-inbound-phone-select,
+.vela-inbound-phone-name {
+  min-block-size: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  touch-action: manipulation;
+}
+
+.vela-inbound-phone-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  inline-size: 44px;
+  border-radius: 14px;
+  font-size: 18px;
+}
+
+.vela-inbound-phone-searchbar > .vela-inbound-phone-icon {
+  min-block-size: 48px;
+  border: 1px solid var(--vi-border);
+  background: var(--vi-surface);
+}
+
+.vela-inbound-phone-select {
+  padding-inline: 5px;
+  border-radius: 10px;
+  color: var(--vi-link);
+  font-size: 15px;
+}
+
+.vela-inbound-phone-icon[data-danger] {
+  color: var(--vi-danger);
+}
+
+.vela-inbound-phone-list button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-inbound-phone-rows {
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 21px;
+  background: var(--vi-surface);
+  list-style: none;
+}
+
+.vela-inbound-phone-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--vela-list-detail-row);
+  border-block-end: 1px solid var(--vi-border);
+}
+
+.vela-inbound-phone-row:last-child {
+  border-block-end: 0;
+}
+
+.vela-inbound-phone-row .ant-switch {
+  flex: none;
+}
+
+.vela-inbound-phone-name {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  flex: 1;
+  min-inline-size: 0;
+  padding: 8px 4px;
+  border-radius: 12px;
+  text-align: start;
+}
+
+.vela-inbound-phone-name:active {
+  background: var(--vi-raised);
+}
+
+.vela-inbound-phone-name strong,
+.vela-inbound-phone-name small {
+  line-height: var(--vela-list-line-height);
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-phone-name strong {
+  font-size: var(--vela-list-font);
+  font-weight: 630;
+}
+
+.vela-inbound-phone-name small {
+  color: var(--vi-muted);
+  font-size: 15px;
+}
+
+.vela-inbound-phone-name .inbound-host-remarks {
+  color: var(--vi-muted);
+  font-size: 15px;
+  font-weight: 400;
+}

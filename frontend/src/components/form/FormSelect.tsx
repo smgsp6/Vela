@@ -1,0 +1,413 @@
+import { CheckOutlined, CloseOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons';
+import { ConfigProvider, Drawer, Select as DesktopSelect } from 'antd';
+import type { DefaultOptionType, RefSelectProps, SelectProps } from 'antd/es/select';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { registerTelegramBackAction } from '@/utils/telegramViewport';
+import './FormSelect.css';
+
+type ChoiceValue = string | number;
+export const MobileChoiceContext = createContext(false);
+type Props<Value, Option extends DefaultOptionType> = SelectProps<Value, Option> & {
+  ref?: Ref<RefSelectProps>;
+};
+
+// Selections with custom rendering or externally managed search use their original
+// control. Flat options can share a mobile picker without changing form values.
+function canUsePicker<Value, Option extends DefaultOptionType>(props: Props<Value, Option>) {
+  const search = typeof props.showSearch === 'object' ? props.showSearch : undefined;
+  return (
+    props.options &&
+    props.options.every(
+      ({ value, children }) =>
+        (typeof value === 'string' || typeof value === 'number') && !children,
+    ) &&
+    !(
+      props.mode === 'tags' ||
+      props.labelInValue ||
+      props.fieldNames ||
+      props.children ||
+      props.open !== undefined ||
+      props.defaultOpen ||
+      props.optionRender ||
+      props.labelRender ||
+      props.popupRender ||
+      props.dropdownRender ||
+      props.optionLabelProp ||
+      props.loading ||
+      props.prefix ||
+      props.onSearch ||
+      props.searchValue !== undefined ||
+      props.filterSort ||
+      search?.onSearch ||
+      search?.searchValue !== undefined ||
+      search?.filterSort
+    )
+  );
+}
+
+function MobilePicker<Value, Option extends DefaultOptionType>({
+  ref,
+  ...props
+}: Props<Value, Option>) {
+  const { t } = useTranslation();
+  const { componentDisabled } = ConfigProvider.useConfig();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [title, setTitle] = useState('');
+  const popupId = useId();
+  const [internal, setInternal] = useState(props.defaultValue);
+  const options = props.options ?? [];
+  const multiple = props.mode === 'multiple';
+  const disabled = props.disabled ?? componentDisabled;
+  const value = 'value' in props ? props.value : internal;
+  const values: ChoiceValue[] = Array.isArray(value)
+    ? value
+    : value == null
+      ? []
+      : [value as ChoiceValue];
+  const search = typeof props.showSearch === 'object' ? props.showSearch : undefined;
+  const filter = search?.filterOption ?? props.filterOption;
+  const searchable =
+    props.showSearch !== false && (Boolean(props.showSearch) || (multiple && options.length > 5));
+  const shown = options.filter(
+    (option) =>
+      !query ||
+      filter === false ||
+      (typeof filter === 'function'
+        ? filter(query, option)
+        : String(option.title ?? (typeof option.label === 'string' ? option.label : option.value))
+            .toLocaleLowerCase()
+            .includes(query.trim().toLocaleLowerCase())),
+  );
+  const openPicker = () => {
+    if (disabled) return;
+    trigger.current?.focus({ preventScroll: true });
+    setTitle(
+      props['aria-label'] ||
+        trigger.current?.labels?.[0]?.textContent?.trim() ||
+        t('commandPalette.select'),
+    );
+    setQuery('');
+    setOpen(true);
+    props.onOpenChange?.(true);
+  };
+  const close = () => {
+    setOpen(false);
+    props.onOpenChange?.(false);
+  };
+
+  const onOpenChange = props.onOpenChange;
+  useEffect(() => {
+    if (!open) return;
+    return registerTelegramBackAction(() => {
+      if (dismissMobileKeyboard()) return;
+      setOpen(false);
+      onOpenChange?.(false);
+    }, 3);
+  }, [open, onOpenChange]);
+  useImperativeHandle(ref, () => ({
+    focus: (options) => trigger.current?.focus(options),
+    blur: () => trigger.current?.blur(),
+    scrollTo: () => {},
+    nativeElement: trigger.current!,
+  }));
+
+  const commit = (next: Value, selected: Option | Option[]) => {
+    if (!('value' in props)) setInternal(next);
+    props.onChange?.(next, selected);
+  };
+  const choose = (item: Option) => {
+    const key = item.value as ChoiceValue;
+    if (multiple) {
+      const selected = values.includes(key);
+      const next = selected ? values.filter((value) => value !== key) : [...values, key];
+      const selectedOptions = next.map(
+        (value) => options.find((option) => option.value === value) ?? ({ value } as Option),
+      );
+      commit(next as Value, selectedOptions);
+      if (selected) props.onDeselect?.(key as never, item);
+      else props.onSelect?.(key as never, item);
+      return;
+    }
+    if (!values.includes(key)) commit(key as Value, item);
+    props.onSelect?.(key as never, item);
+    close();
+  };
+  const clear = () => {
+    commit((multiple ? [] : undefined) as Value, []);
+    props.onClear?.();
+    close();
+  };
+
+  const display = values.map((key, index) => {
+    const option = options.find((item) => item.value === key);
+    return <span key={index}>{option?.label ?? key}</span>;
+  });
+  return (
+    <>
+      <button
+        ref={trigger}
+        id={props.id}
+        type="button"
+        role="combobox"
+        disabled={disabled}
+        className={['vela-form-choice', props.className, props.rootClassName]
+          .filter(Boolean)
+          .join(' ')}
+        style={props.style}
+        aria-label={props['aria-label']}
+        aria-labelledby={props['aria-labelledby']}
+        aria-describedby={props['aria-describedby']}
+        aria-invalid={props['aria-invalid'] ?? (props.status === 'error' || undefined)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? popupId : undefined}
+        onClick={openPicker}
+        onBlur={props.onBlur}
+      >
+        <span className="vela-form-choice-value" data-placeholder={!display.length || undefined}>
+          {display.length ? display : (props.placeholder ?? t('commandPalette.select'))}
+        </span>
+        <DownOutlined aria-hidden />
+      </button>
+      {open && (
+        <Drawer
+          open
+          id={popupId}
+          title={title}
+          placement="bottom"
+          size="min(62dvh, 500px)"
+          rootClassName="vela-form-picker"
+          onClose={close}
+          zIndex={2400}
+          footer={
+            multiple ? (
+              <button type="button" onClick={close}>
+                {t('done')}
+              </button>
+            ) : undefined
+          }
+        >
+          {searchable && (
+            <input
+              type="search"
+              enterKeyHint="search"
+              aria-label={t('search')}
+              placeholder={t('search')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          )}
+          <div className="vela-form-picker-options">
+            {props.allowClear && values.length > 0 && (
+              <button type="button" onClick={clear}>
+                {t('clear')}
+              </button>
+            )}
+            {shown.map((item) => {
+              const selected = values.includes(item.value as ChoiceValue);
+              return (
+                <button
+                  key={String(item.value)}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={
+                    item.disabled ||
+                    (multiple && !selected && values.length >= (props.maxCount ?? Infinity))
+                  }
+                  onClick={() => choose(item)}
+                >
+                  <span>{item.label ?? item.value}</span>
+                  {selected && <CheckOutlined aria-hidden />}
+                </button>
+              );
+            })}
+            {shown.length === 0 && <p>{props.notFoundContent ?? t('noData')}</p>}
+          </div>
+        </Drawer>
+      )}
+    </>
+  );
+}
+
+function MobileTags<Value, Option extends DefaultOptionType>({
+  ref,
+  ...props
+}: Props<Value, Option>) {
+  const { t } = useTranslation();
+  const { componentDisabled } = ConfigProvider.useConfig();
+  const input = useRef<HTMLInputElement>(null);
+  const [draft, setDraft] = useState('');
+  const [internal, setInternal] = useState(props.defaultValue);
+  const value = 'value' in props ? props.value : internal;
+  const tags: ChoiceValue[] = Array.isArray(value) ? value : [];
+  const options = props.options ?? [];
+  const disabled = props.disabled ?? componentDisabled;
+  const maxCount = props.maxCount ?? Infinity;
+  const separators = Array.isArray(props.tokenSeparators) ? props.tokenSeparators : [];
+
+  useImperativeHandle(ref, () => ({
+    focus: (options) => input.current?.focus(options),
+    blur: () => input.current?.blur(),
+    scrollTo: () => {},
+    nativeElement: input.current!,
+  }));
+
+  function update(next: ChoiceValue[]) {
+    if (!('value' in props)) setInternal(next as Value);
+    props.onChange?.(
+      next as Value,
+      next.map(
+        (value) =>
+          options.find((option) => option.value === value) ?? ({ value, label: value } as Option),
+      ),
+    );
+  }
+
+  function add(text: string) {
+    let parts = [text];
+    for (const separator of separators) {
+      if (separator) parts = parts.flatMap((part) => part.split(separator));
+    }
+    const clean = parts.map((part) => part.trim()).filter(Boolean);
+    const next = [...new Set([...tags, ...clean])].slice(0, Math.max(tags.length, maxCount));
+    if (next.length !== tags.length) update(next);
+    setDraft('');
+  }
+
+  return (
+    <div className="vela-form-tags" style={props.style}>
+      {tags.length > 0 && (
+        <ul>
+          {tags.map((tag) => (
+            <li key={String(tag)}>
+              <span>{options.find((option) => option.value === tag)?.label ?? tag}</span>
+              <button
+                type="button"
+                aria-label={`${t('remove')} ${tag}`}
+                disabled={disabled}
+                onClick={() => update(tags.filter((value) => value !== tag))}
+              >
+                <CloseOutlined aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="vela-form-tag-entry">
+        <input
+          ref={input}
+          id={props.id}
+          type="text"
+          enterKeyHint="done"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          disabled={disabled}
+          aria-label={props['aria-label']}
+          aria-describedby={props['aria-describedby']}
+          aria-invalid={props['aria-invalid']}
+          placeholder={typeof props.placeholder === 'string' ? props.placeholder : undefined}
+          value={draft}
+          onChange={(event) => {
+            const text = event.target.value;
+            if (
+              !(event.nativeEvent as InputEvent).isComposing &&
+              separators.some((separator) => separator && text.includes(separator))
+            )
+              add(text);
+            else setDraft(text);
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            add(draft);
+          }}
+          onBlur={(event) => {
+            if (draft.trim()) add(draft);
+            props.onBlur?.(event);
+          }}
+        />
+        <button
+          type="button"
+          disabled={disabled || !draft.trim() || tags.length >= maxCount}
+          aria-label={t('add')}
+          onPointerDown={(event) => event.preventDefault()}
+          onClick={() => add(draft)}
+        >
+          <PlusOutlined aria-hidden />
+        </button>
+      </div>
+      {props.open !== false &&
+        options.some(
+          (option) => !option.disabled && !tags.includes(option.value as ChoiceValue),
+        ) && (
+          <details>
+            <summary>{t('commandPalette.select')}</summary>
+            <div className="vela-form-tag-options">
+              {options.map((option) =>
+                option.disabled || tags.includes(option.value as ChoiceValue) ? null : (
+                  <button
+                    type="button"
+                    key={String(option.value)}
+                    disabled={disabled || tags.length >= maxCount}
+                    onClick={() => update([...tags, option.value as ChoiceValue])}
+                  >
+                    {option.label ?? option.value}
+                  </button>
+                ),
+              )}
+            </div>
+          </details>
+        )}
+      {props.allowClear && tags.length > 0 && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            update([]);
+            props.onClear?.();
+          }}
+        >
+          {t('clear')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function Select<
+  Value = unknown,
+  Option extends DefaultOptionType = DefaultOptionType,
+>(props: Props<Value, Option>) {
+  const { isMobile } = useMediaQuery();
+  if (isMobile && props.mode === 'tags' && typeof props.tokenSeparators !== 'function')
+    return <MobileTags {...props} />;
+  return isMobile && canUsePicker(props) ? (
+    <MobilePicker {...props} />
+  ) : (
+    <DesktopSelect {...props} />
+  );
+}
+
+export function ScopedFormSelect<
+  Value = unknown,
+  Option extends DefaultOptionType = DefaultOptionType,
+>(props: Props<Value, Option>) {
+  const useMobileControls = useContext(MobileChoiceContext);
+  return useMobileControls ? <Select {...props} /> : <DesktopSelect {...props} />;
+}

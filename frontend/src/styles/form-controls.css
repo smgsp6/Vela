@@ -1,0 +1,358 @@
+:root {
+  --vela-field-height: 40px;
+  --vela-field-radius: 12px;
+}
+
+html body :is(
+  .native-select,
+  .ant-input:not(.ant-input-affix-wrapper .ant-input),
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-picker,
+  .ant-select.ant-select-outlined
+) {
+  min-height: var(--vela-field-height);
+  border-radius: var(--vela-field-radius);
+  border: 1px solid var(--vela-field-border, var(--vi-input-border));
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  font-size: 16px;
+  line-height: 1.25;
+  box-shadow: none;
+}
+
+html body :is(.ant-input-affix-wrapper .ant-input, .ant-select-input) {
+  color: inherit;
+  font-size: inherit;
+}
+
+html body :is(.ant-input, .ant-input-number-input, .ant-picker-input > input)::placeholder {
+  color: var(--vi-muted);
+  opacity: 1;
+}
+
+html body :is(
+  .native-select,
+  .ant-input:not(.ant-input-affix-wrapper .ant-input),
+  .ant-input-affix-wrapper,
+  .ant-input-number,
+  .ant-picker,
+  .ant-select.ant-select-outlined
+):focus-within,
+html body .ant-select.ant-select-outlined.ant-select-focused {
+  outline: 1px solid var(--vi-focus);
+  outline-offset: -1px;
+}
+
+html body :is(.ant-form-item-has-error, [aria-invalid="true"], [class*="-status-error"]) {
+  --vela-field-border: var(--vi-danger);
+}
+
+html body :is(
+  .native-select:disabled,
+  .ant-input:disabled,
+  .ant-input-affix-wrapper-disabled,
+  .ant-select.ant-select-outlined.ant-select-disabled,
+  .ant-input-number-disabled,
+  .ant-picker-disabled
+) {
+  color: var(--vi-disabled);
+}
+
+html body .ant-select-dropdown {
+  border: 1px solid var(--vi-border);
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-surface);
+  color: var(--vi-text);
+}
+
+html body .ant-select-dropdown .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background: var(--vi-raised);
+  color: var(--vi-selected);
+}
+
+@media (min-width: 769px) {
+  .native-select[data-size="small"] {
+    --vela-field-height: 32px;
+  }
+
+  .native-select[data-size="large"] {
+    --vela-field-height: 44px;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --vela-field-height: 44px;
+  }
+
+  html body .ant-select-dropdown .ant-select-item {
+    min-height: 44px;
+    align-items: center;
+    font-size: 16px;
+  }
+
+  html body .ant-select.ant-select-outlined.ant-select-single {
+    box-sizing: border-box;
+    height: var(--vela-field-height);
+    padding-block: 0;
+  }
+
+  html body .ant-select.ant-select-outlined.vela-protocol-select {
+    width: 100%;
+  }
+
+  html body .vela-protocol-options .ant-select-item-option {
+    box-sizing: border-box;
+    height: var(--vela-field-height);
+    padding-block: 0;
+    line-height: 1.25;
+  }
+
+  html body .ant-select-dropdown.vela-protocol-options
+    .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+    background: var(--vi-raised);
+  }
+
+  html body .ant-select-dropdown.vela-protocol-options
+    .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+    background: var(--vi-raised);
+    color: var(--vi-selected);
+    box-shadow: inset 0 0 0 1px var(--vi-focus);
+  }
+
+  html body .vela-protocol-options .rc-virtual-list-holder {
+    overscroll-behavior-y: contain;
+  }
+}
+
+html body .ant-select.ant-select-outlined {
+  padding-block: calc((var(--vela-field-height) - 22px) / 2);
+}
+
+html body .ant-select .ant-select-placeholder {
+  color: var(--vi-muted);
+}
+
+html body :is(.ant-input-number-input, .ant-picker-input > input) {
+  font-size: inherit;
+  color: inherit;
+}
+
+html body .ant-input-number-input {
+  min-height: calc(var(--vela-field-height) - 2px);
+}
+
+.vela-dialog-actions {
+  display: flex;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+@media (max-width: 768px) {
+  html body .ant-form-item-control-input-content > :is(.ant-input-number, .ant-picker) {
+    width: 100%;
+  }
+
+  .ant-form .ant-space-compact:not(.ant-space-compact-vertical) {
+    max-width: 100%;
+    align-items: stretch;
+  }
+
+  html body .ant-form .ant-space-compact:not(.ant-space-compact-vertical)
+    > :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select, .native-select) {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  html body .ant-form .ant-space-compact:not(.ant-space-compact-vertical)
+    > :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select, .native-select, .ant-btn, .input-addon) {
+    min-height: var(--vela-field-height);
+  }
+
+  html body .ant-form .ant-space-compact:not(.ant-space-compact-vertical)
+    > :is(.ant-btn, .input-addon) {
+    flex-shrink: 0;
+    height: auto;
+  }
+
+  html body .ant-form .ant-space-compact:not(.ant-space-compact-vertical) > .ant-btn {
+    min-width: var(--vela-field-height);
+  }
+
+  html body .ant-form .ant-space-compact:not(.ant-space-compact-vertical)
+    > :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select, .native-select, .ant-btn, .input-addon):not(:first-child) {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+  }
+
+  html body .ant-form .ant-space-compact:not(.ant-space-compact-vertical)
+    > :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-picker, .ant-select, .native-select, .ant-btn, .input-addon):not(:last-child) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  html body .ant-form .ant-space-compact
+    > :is(.input-addon, .ant-btn-default:not(:disabled):not(.ant-btn-dangerous)) {
+    background: var(--vi-raised);
+    border-color: var(--vi-input-border);
+    color: var(--vi-text);
+  }
+
+  html body .ant-form .ant-space-compact > .ant-btn:focus-visible {
+    outline: 1px solid var(--vi-focus);
+    outline-offset: -2px;
+  }
+
+  html body .ant-form .ant-radio-button-wrapper {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--vela-field-height);
+    height: auto;
+    line-height: 1.25;
+  }
+
+  html body .ant-modal .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+    color: var(--vi-selected);
+  }
+
+  html body .ant-modal .ant-tabs-ink-bar {
+    background: var(--vi-selected);
+  }
+
+  :is(.ant-modal-footer, .ant-drawer-footer, .ant-modal-confirm-btns):has(> .ant-btn) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  html body :is(.ant-modal-footer, .ant-drawer-footer, .ant-modal-confirm-btns) .ant-btn,
+  html body .ant-btn.vela-form-action {
+    min-height: var(--vela-field-height);
+    height: auto;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    :is(.ant-modal-footer, .ant-drawer-footer, .ant-modal-confirm-btns) .ant-btn {
+    min-height: var(--vela-action-height);
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  html body :is(.ant-modal-footer, .ant-drawer-footer, .ant-modal-confirm-btns) > .ant-btn {
+    min-width: 128px;
+    margin-inline-start: 0;
+  }
+
+  .vela-dialog-actions {
+    width: 100%;
+  }
+
+  html body :is(.ant-modal-footer, .ant-drawer-footer, .ant-modal-confirm-btns, .vela-dialog-actions) > .ant-btn:not(:only-child) {
+    flex: 1 1 112px;
+    min-width: 0;
+  }
+
+  html body :is(.ant-modal-footer, .ant-drawer-footer, .ant-modal-confirm-btns)
+    :is(.ant-btn-default, .ant-btn-color-default.ant-btn-variant-outlined):not(:disabled):not(.ant-btn-dangerous),
+  html body .ant-btn.vela-form-action:not(:disabled) {
+    background: var(--vi-raised);
+    border-color: var(--vi-border);
+    color: var(--vi-text);
+  }
+
+  html body :is(.ant-modal-footer, .ant-drawer-footer, .ant-modal-confirm-btns) .ant-btn:focus-visible,
+  html body .ant-btn.vela-form-action:focus-visible {
+    outline: 1px solid var(--vi-focus);
+    outline-offset: -2px;
+  }
+}
+
+@media (max-width: 768px) {
+  html body .ant-input-search :is(.ant-btn, .ant-input-search-button) {
+    min-height: var(--vela-field-height);
+  }
+}
+
+@media (max-width: 768px) {
+  html body .ant-select.ant-select-outlined.ant-select-multiple {
+    padding-block: 7px;
+  }
+}
+
+@media (max-width: 768px) {
+  html body .ant-modal .ant-modal-container {
+    color: var(--vi-text);
+    background: var(--vi-surface);
+    border: 1px solid var(--vi-border);
+    border-radius: 24px;
+  }
+
+  html body .ant-modal .ant-modal-header {
+    background: transparent;
+  }
+
+  html body .ant-modal .ant-modal-title,
+  html body .ant-modal .ant-modal-confirm-title {
+    color: var(--vi-text);
+    font-size: 17px;
+    line-height: 1.25;
+  }
+
+  html body .ant-modal .ant-modal-close {
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+  }
+
+  html body .ant-modal-wrap:has(.ant-modal-confirm) {
+    display: grid;
+    align-items: safe center;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  html body .ant-modal.ant-modal-confirm {
+    top: 0;
+    max-width: min(288px, calc(100% - 48px));
+    margin-block: 24px;
+    padding-bottom: 0;
+  }
+
+  html body .ant-modal-confirm .ant-modal-container {
+    padding: 16px;
+  }
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    @media (prefers-reduced-transparency: no-preference) {
+      html body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-modal-confirm .ant-modal-container {
+        background: color-mix(in srgb, var(--vi-surface) 94%, transparent);
+        -webkit-backdrop-filter: blur(16px);
+        backdrop-filter: blur(16px);
+      }
+    }
+  }
+
+  html body .ant-modal-confirm .ant-modal-confirm-content {
+    color: var(--vi-text);
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  html body .ant-modal-confirm .ant-modal-confirm-btns {
+    margin-top: 16px;
+  }
+
+  html body .ant-modal-confirm .ant-modal-confirm-btns > .ant-btn:not(:only-child) {
+    flex: 1 1 0;
+    overflow-wrap: anywhere;
+  }
+}

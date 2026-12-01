@@ -1,0 +1,787 @@
+:root {
+  --vela-form-frame-inset: 10px;
+  --vela-form-frame-radius: 29px;
+  --vela-form-row-inset: 14px;
+  --vela-list-font: 17px;
+  --vela-list-line-height: 1.25;
+  --vela-list-row: 52px;
+  --vela-list-detail-row: 68px;
+  --vela-list-spacing: 12px;
+  --vela-list-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
+  --vela-nav-inactive-ink: var(--vi-muted);
+  --vela-switch-on: #fff1e0;
+  --vela-switch-on-knob: #51473d;
+  --vela-switch-off: #5b544e;
+  --vela-switch-off-knob: #d7cec3;
+  --vela-bar-edge-color: color-mix(in srgb, var(--vi-page) 65%, black);
+  --vela-bar-edge-opacity: 72%;
+  /* Samples from Telegram iOS EdgeEffectView.generateEdgeGradient. */
+  --vela-bar-edge-mask: black, rgb(0 0 0 / 94%) 20%, rgb(0 0 0 / 69%) 40%,
+    rgb(0 0 0 / 48%) 50%, rgb(0 0 0 / 29%) 60%, rgb(0 0 0 / 5%) 80%, transparent;
+}
+[data-vi-theme='light'] {
+  --vela-switch-on: #633e27;
+  --vela-switch-on-knob: #fff4e6;
+  --vela-switch-off: #d8d0c7;
+  --vela-switch-off-knob: #73665f;
+  --vela-bar-edge-color: var(--vi-page);
+  --vela-bar-edge-opacity: 80%;
+}
+
+@media (max-width: 768px) {
+  .vela-mobile-action-card {
+    box-sizing: border-box;
+    min-height: 80px;
+    padding: 8px 12px;
+    gap: 8px;
+    border: 1px solid var(--vi-border);
+    border-radius: 20px;
+    background: var(--vi-surface);
+  }
+
+  .vela-slide-add {
+    --vela-slide-label-color: var(--vi-download);
+    --vela-slide-inset: 16px;
+    display: flex;
+    align-items: center;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    padding: 8px var(--vela-slide-inset) 8px calc(var(--vela-slide-inset) - 2px);
+    margin-block-end: 12px;
+    gap: 9px;
+    color: var(--vi-text);
+    font: inherit;
+    cursor: grab;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+  }
+
+  .vela-slide-add:disabled {
+    cursor: default;
+  }
+
+  .vela-slide-add[data-variant='user'] {
+    --vela-slide-label-color: var(--vi-upload);
+  }
+
+  .vela-slide-add[data-variant='xray'] {
+    --vela-slide-label-color: var(--vi-text);
+    margin-block-end: 0;
+  }
+
+  .vela-slide-add[data-reversed='true'] {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+  }
+
+  @media (max-width: 359px) {
+    .vela-slide-add { --vela-slide-inset: 12px; }
+  }
+
+  .vela-slide-add-thumb {
+    box-sizing: border-box;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 53px;
+    height: 53px;
+    border: 1px solid color-mix(in srgb, var(--vi-action-ink) 77%, #514b49);
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse at 37% 28%,
+      #fff 18%,
+      var(--vi-action-ink) 62%,
+      #dfdbd5 100%
+    );
+    box-shadow: inset 0 1px 1px #fff, 0 2px 4px rgb(30 24 18 / 17%);
+    transform: translateX(var(--vela-slide-offset, 0px));
+    transition: transform 180ms ease;
+  }
+
+  .vela-slide-add:is([data-dragging], [data-completed]) .vela-slide-add-thumb {
+    transition: none;
+  }
+
+  .vela-slide-add-face {
+    display: block;
+    width: 43.2px;
+    height: 35.2px;
+    overflow: visible;
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 20%));
+  }
+
+  .vela-slide-add-avatar {
+    display: block;
+    width: 55px;
+    height: 45px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 20%));
+  }
+
+  .vela-slide-add[data-variant='xray'] .vela-slide-add-avatar {
+    width: 52px;
+    height: 52px;
+    clip-path: ellipse(33.3% 34.2% at 49.7% 49.7%);
+    transform: translate(0.2px, 0.2px) scale(1.18);
+  }
+
+  .vela-slide-add-label {
+    color: var(--vela-slide-label-color);
+    font-size: 21px;
+    font-weight: 600;
+    line-height: 1.55;
+    text-align: start;
+  }
+
+  .vela-slide-add-copy {
+    display: grid;
+    min-width: 0;
+    text-align: start;
+    opacity: calc(1 - var(--vela-slide-progress, 0) * .9);
+  }
+
+  .vela-slide-add[data-completed] .vela-slide-add-copy {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    .vela-slide-add-label {
+      justify-self: start;
+      background: linear-gradient(
+        105deg,
+        var(--vela-slide-label-color) calc(50% - var(--vela-slide-sheen-width, 6%)),
+        var(--vela-slide-sheen-color, #fff) 50%,
+        var(--vela-slide-label-color) calc(50% + var(--vela-slide-sheen-width, 6%))
+      ) 0 0 / 240% 100%;
+      background-clip: text;
+      color: transparent;
+      animation: vela-slide-add-sheen 6s ease-out .25s infinite both;
+    }
+  }
+
+  @keyframes vela-slide-add-sheen {
+    from { background-position: 100% 0; }
+    14%, to { background-position: 0 0; }
+  }
+
+  .vela-slide-add:focus-visible {
+    outline: 2px solid var(--vi-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vela-slide-add-thumb { transition: none; }
+  }
+
+  [data-vi-theme='dark'] :is(.content-area, .vela-mobile-editor) {
+    --vi-page: #242323;
+    --vi-surface: #302e2d;
+    --vi-raised: #393634;
+    --vi-border: #494541;
+    --vi-muted: #bcb6b0;
+  }
+
+  .vela-directory-section button:focus-visible {
+    outline: 2px solid var(--vi-focus);
+    outline-offset: 2px;
+  }
+
+  html body .vela-panel-surface .summary-card {
+    padding: 0;
+    background-color: var(--vi-surface);
+    border-color: var(--vi-border);
+    border-radius: 23px;
+  }
+
+  html body .vela-panel-surface .summary-card > .ant-card-body {
+    padding: 16px;
+  }
+
+
+  .vela-panel-surface .summary-card .ant-statistic {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+  }
+
+  .vela-panel-surface .summary-card .ant-statistic-title {
+    margin-bottom: 4px;
+    color: var(--vi-muted);
+    font-size: 11px;
+    line-height: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .vela-panel-surface .summary-card .ant-statistic-content {
+    color: var(--vi-text);
+    font-family: inherit;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 680;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .vela-panel-surface .summary-card .traffic-amount {
+    white-space: normal;
+  }
+
+  .vela-directory .vela-directory-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 8px;
+  }
+
+  .vela-directory .vela-directory-stats > .ant-col {
+    max-width: none;
+    width: auto;
+    padding: 0;
+  }
+
+  .vela-directory .vela-directory-stats > :first-child {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--vi-border);
+    padding-bottom: 11px;
+  }
+
+  .vela-directory .vela-directory-stats .summary-stat {
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+  }
+
+  html body .vela-directory .vela-list-region > .ant-card {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  html body .vela-directory .vela-list-region > .ant-card > :is(.ant-card-head, .ant-card-body) {
+    padding: 0;
+    border: 0;
+  }
+
+  .vela-directory .vela-list-region > .ant-card > .ant-card-head .ant-card-head-title {
+    padding: 0;
+  }
+  html body .vela-directory .inbound-list-toolbar {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+  .vela-directory .inbound-list-toolbar .ant-space-item:has(.ant-input-affix-wrapper) {
+    flex: 1 1 9rem;
+    min-width: 0;
+    order: -2;
+  }
+  .vela-directory .inbound-list-toolbar .ant-space-item:has(button) {
+    flex: none;
+  }
+  html
+    body
+    .vela-directory
+    :is(.filter-bar.mobile, .inbound-list-toolbar)
+    .ant-input-affix-wrapper {
+    max-width: none !important;
+    width: 100%;
+    min-height: 46px;
+    padding-inline: 13px;
+    background: var(--vi-raised);
+    border-color: var(--vi-border);
+    border-radius: 999px;
+  }
+  html body .vela-directory .filter-bar.mobile {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  .vela-directory-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding-inline: 3px;
+  }
+  .vela-client-directory .vela-directory-section {
+    padding-block: 12px;
+  }
+  .vela-directory-section h2 {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.25;
+    font-weight: 650;
+  }
+  .vela-directory-section button {
+    min-height: 44px;
+    padding: 0 9px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--vi-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+
+  html body .vela-directory :is(.client-cards, .inbound-cards) {
+    gap: 0;
+    margin: 0;
+    overflow: hidden;
+    border: 1px solid var(--vi-border);
+    border-radius: 21px;
+    background: var(--vi-surface);
+  }
+  html body .vela-directory :is(.client-card, .inbound-card) {
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--vi-border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  html body .vela-directory :is(.client-card, .inbound-card):last-child {
+    border-bottom: 0;
+  }
+  html body .vela-directory :is(.client-card, .inbound-card).is-selected {
+    background: color-mix(in srgb, var(--vi-selected) 8%, var(--vi-surface));
+  }
+  .vela-directory .card-bulk-bar {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--vi-border);
+  }
+  html body .vela-directory .card-head {
+    min-height: 48px;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .vela-directory .vela-directory-row-title {
+    display: grid;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .vela-directory .vela-directory-row-title .tag-name {
+    font-size: 17px;
+    line-height: 1.25;
+  }
+  .vela-directory .vela-directory-subtitle {
+    color: var(--vi-muted);
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  html body .vela-directory .card-head .card-actions {
+    width: auto;
+    margin: 0 0 0 auto;
+    flex: none;
+    gap: 4px;
+    justify-content: flex-end;
+  }
+  .vela-directory .card-actions .row-action-trigger {
+    width: 32px;
+    min-width: 32px;
+    height: 44px;
+    color: var(--vi-muted);
+  }
+  .vela-directory .vela-directory-row-icon {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    border-radius: 11px;
+    color: var(--vi-muted);
+    background: var(--vi-raised);
+  }
+  .vela-directory .online-dot {
+    background: var(--vi-online-indicator);
+  }
+  .vela-directory .dot-blue {
+    background: var(--vi-online-indicator);
+  }
+
+  html
+    body
+    :is(.vela-panel-surface, .vela-mobile-editor)
+    .ant-switch:not(.api-docs-page *, .vela-appearance *) {
+    width: 40px;
+    min-width: 40px;
+    height: 24px;
+    background: var(--vela-switch-off);
+  }
+  html
+    body
+    :is(.vela-panel-surface, .vela-mobile-editor)
+    .ant-switch:not(.api-docs-page *, .vela-appearance *).ant-switch-checked:not(:disabled) {
+    background: var(--vela-switch-on);
+  }
+  html
+    body
+    :is(.vela-panel-surface, .vela-mobile-editor)
+    .ant-switch:not(.api-docs-page *, .vela-appearance *)
+    .ant-switch-handle {
+    inset-block: 4px auto;
+    inset-inline: 4px auto;
+    width: 16px;
+    height: 16px;
+  }
+  html
+    body
+    :is(.vela-panel-surface, .vela-mobile-editor)
+    .ant-switch:not(.api-docs-page *, .vela-appearance *).ant-switch-checked
+    .ant-switch-handle {
+    inset-inline-start: 20px;
+  }
+  html
+    body
+    :is(.vela-panel-surface, .vela-mobile-editor)
+    .ant-switch:not(.api-docs-page *, .vela-appearance *)
+    .ant-switch-handle::before {
+    inset: 0;
+    background: var(--vela-switch-off-knob);
+    box-shadow: none;
+  }
+  html
+    body
+    :is(.vela-panel-surface, .vela-mobile-editor)
+    .ant-switch:not(.api-docs-page *, .vela-appearance *).ant-switch-checked
+    .ant-switch-handle::before {
+    background: var(--vela-switch-on-knob);
+  }
+}
+
+@media (max-width: 768px) {
+  .vela-client-directory .filter-bar.mobile > .ant-input-affix-wrapper {
+    flex: 1 0 100%;
+    min-height: 44px;
+  }
+  .vela-directory .card-toolbar button,
+  .vela-directory .inbound-list-toolbar .ant-space-item:has(button) > button,
+  .vela-directory .filter-bar .ant-badge > button {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 999px;
+  }
+  .vela-directory .client-card-comment {
+    margin-top: 0;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 768px) {
+  .vela-directory .filter-bar .filter-count {
+    flex-basis: 100%;
+  }
+  .vela-directory-section-actions {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+  }
+  .vela-directory-section-actions .ant-btn {
+    min-height: 44px;
+    padding-inline: 12px;
+    border: 1px solid var(--vi-border);
+    border-radius: 999px;
+    color: var(--vi-text);
+    background: var(--vi-surface);
+  }
+}
+
+@media (max-width: 350px) {
+  .vela-directory .card-head .card-actions {
+    gap: 2px;
+  }
+  .vela-directory .vela-directory-row-icon {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  html body .vela-panel-surface .summary-card > .ant-card-body {
+    padding: 12px;
+  }
+}
+
+.vela-panel-loading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+html body:has(.vela-panel-surface):not(:has(.api-docs-page)) :is(.ant-spin, .ant-spin-section),
+html body:has(.vela-panel-surface):not(:has(.api-docs-page))
+  .anticon-loading:not(.ant-btn *) {
+  color: var(--vela-switch-on);
+}
+
+body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
+  --vi-focus: color-mix(in srgb, var(--vi-text) 60%, var(--vi-border));
+}
+
+@media (max-width: 768px) {
+  body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
+    --vela-action-height: 48px;
+    --vela-main-button: var(--vela-switch-on);
+    --vela-main-ink: var(--vela-switch-on-knob);
+    --vela-dropdown-hover-ink: var(--vi-text);
+    --vela-dropdown-hover-bg: var(--vi-raised);
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    :is(.ant-btn-primary, .ant-btn-color-primary.ant-btn-variant-solid):not(.ant-btn-dangerous) {
+    --vi-action: var(--vela-main-button);
+    --vi-action-ink: var(--vela-main-ink);
+    --vi-action-hover: color-mix(in srgb, var(--vela-main-button) 94%, var(--vela-main-ink));
+    --vi-action-pressed: color-mix(in srgb, var(--vela-main-button) 88%, var(--vela-main-ink));
+    min-height: var(--vela-action-height);
+    border-radius: 999px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  html body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-btn-dangerous:not(:disabled) {
+    --vela-danger-tint: color-mix(in srgb, var(--vi-danger) 14%, var(--vi-surface));
+    color: var(--vi-danger);
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-btn-dangerous:is(.ant-btn-variant-outlined, .ant-btn-variant-dashed):not(:disabled) {
+    border-color: var(--vi-danger);
+    background: transparent;
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-btn-dangerous:not(.ant-btn-variant-solid, :disabled):is(:hover, :active) {
+    color: var(--vi-danger);
+    background: var(--vela-danger-tint);
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-btn-dangerous.ant-btn-variant-solid:not(:disabled) {
+    color: var(--vi-surface);
+    background: var(--vi-danger);
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-btn-dangerous.ant-btn-variant-solid:not(:disabled):is(:hover, :active) {
+    background: color-mix(in srgb, var(--vi-danger) 90%, var(--vi-text));
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    :is(.toolbar, .card-toolbar, .vela-settings-action-row, .vela-dialog-actions, .ant-modal-footer)
+    > .ant-btn {
+    min-height: var(--vela-action-height);
+    border-radius: 999px;
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-btn-color-default.ant-dropdown-trigger:not(:disabled, .ant-btn-dangerous):is(
+      :hover,
+      :active,
+      :focus-visible,
+      .ant-dropdown-open
+    ) {
+    background: var(--vi-raised);
+    color: var(--vi-text);
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-btn-color-default.ant-btn-variant-outlined.ant-dropdown-trigger:not(
+      :disabled,
+      .ant-btn-dangerous
+    ):is(:hover, :active, :focus-visible, .ant-dropdown-open) {
+    border-color: var(--vi-border);
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-btn-color-default.ant-dropdown-trigger:focus-visible {
+    outline: 2px solid var(--vi-focus);
+    outline-offset: 2px;
+  }
+
+  .vela-panel-surface .content-area:not(.vela-more-page, .api-docs-page *) {
+    padding-inline: 12px;
+  }
+
+  .vela-panel-surface .content-area .ant-card:not(.api-docs-page *, .summary-card) {
+    border-radius: 22px;
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    :is(.ant-checkbox-checked .ant-checkbox-inner, .ant-radio-checked .ant-radio-inner) {
+    border-color: var(--vela-main-button);
+    background: var(--vela-main-button);
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-checkbox-checked
+    .ant-checkbox-inner::after {
+    border-color: var(--vela-main-ink);
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-radio-checked
+    .ant-radio-inner::after {
+    background: var(--vela-main-ink);
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+    border-color: var(--vi-border);
+    background: var(--vi-raised);
+    color: var(--vi-text);
+  }
+
+  html body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-alert {
+    align-items: flex-start;
+    padding: 12px;
+    border: 1px solid var(--vi-border);
+    border-radius: 14px;
+    background: var(--vi-raised);
+    color: var(--vi-text);
+    font-size: 15px;
+    line-height: 1.4;
+    text-align: start;
+  }
+
+  html body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-alert .ant-alert-icon {
+    flex: none;
+    margin-block-start: 2px;
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-alert-warning .ant-alert-icon {
+    color: var(--vi-warning);
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-alert-error .ant-alert-icon {
+    color: var(--vi-danger);
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-alert-info .ant-alert-icon {
+    color: var(--vi-muted);
+  }
+
+  .vela-panel-surface .setting-list-item:has(> .ant-row > .ant-col > .ant-switch) > .ant-row {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .vela-panel-surface
+    .setting-list-item:has(> .ant-row > .ant-col > .ant-switch)
+    > .ant-row
+    > .ant-col {
+    flex: 0 1 auto;
+    max-width: none;
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    :is(
+      .ant-input:focus,
+      .ant-input-affix-wrapper:focus-within,
+      .ant-input-number:focus-within,
+      .ant-picker:focus-within,
+      .ant-select-focused,
+      .ant-select:focus-within,
+      .native-select:focus
+    ) {
+    outline: 1px solid var(--vi-focus);
+    outline-offset: -1px;
+    box-shadow: none !important;
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .ant-input-affix-wrapper
+    .ant-input:focus {
+    box-shadow: none !important;
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    :is(.ant-select-dropdown, .ant-dropdown-menu)
+    :is(
+      .ant-select-item-option-selected,
+      .ant-select-item-option-active,
+      .ant-dropdown-menu-item-selected
+    ) {
+    color: var(--vi-text) !important;
+    background: var(--vi-raised) !important;
+  }
+
+  html
+    body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    :is(.ant-tabs-tab:hover, .ant-tabs-tab:active, .ant-tabs-tab-active)
+    .ant-tabs-tab-btn {
+    color: var(--vi-text);
+  }
+
+  html body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-tabs-tab-btn:focus-visible {
+    outline: 1px solid var(--vi-focus);
+    outline-offset: 2px;
+    color: var(--vi-text);
+  }
+
+  body:has(.vela-panel-surface):not(:has(.api-docs-page))
+    .command-palette-modal
+    .command-palette-item.active {
+    background: var(--vi-raised);
+    color: var(--vi-text);
+  }
+
+  .vela-panel-surface .ant-switch:focus-visible {
+    outline: 1px solid var(--vi-focus);
+    outline-offset: 2px;
+  }
+}
+
+.vela-settings-title {
+  margin: 0;
+  padding: 5px 2px 3px;
+  color: var(--vi-text);
+  font-size: 30px;
+  font-weight: 760;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.vela-settings-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vela-settings-header > a {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid var(--vi-border);
+  border-radius: 14px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+}
+
+.vela-settings-header > a:focus-visible {
+  outline: 1px solid var(--vi-focus);
+  outline-offset: 2px;
+}
+
+.vela-more-destination {
+  margin-block-end: 12px;
+}

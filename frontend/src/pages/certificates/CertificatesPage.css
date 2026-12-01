@@ -1,0 +1,118 @@
+.certificate-page.ant-layout,
+.certificate-page > .content-shell {
+  background: var(--vi-page);
+}
+
+.certificate-page .content-area {
+  padding: 24px;
+  color: var(--vi-text);
+}
+
+@media (max-width: 768px) {
+  .certificate-page .content-area {
+    padding: 12px;
+  }
+}
+
+.certificate-cards {
+  display: grid;
+  gap: 12px;
+  max-width: 680px;
+}
+
+.certificate-cards .ant-card {
+  background: var(--vi-surface);
+  border-color: var(--vi-border);
+  border-radius: 18px;
+}
+
+.certificate-cards .ant-card-head {
+  color: var(--vi-text);
+  border-color: var(--vi-border);
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.certificate-cards .ant-form-item-label > label {
+  color: var(--vi-text);
+}
+
+.certificate-cards .ant-btn-primary {
+  min-height: 44px;
+  padding-inline: 22px;
+  border-radius: 999px;
+}
+
+.certificate-cards .native-select {
+  display: block;
+  width: 100%;
+  margin-block: 8px 12px;
+}
+
+.certificate-help {
+  color: var(--vi-muted);
+  margin-block: 0 12px;
+}
+
+.certificate-cards .ant-alert {
+  margin-block: 12px;
+}
+
+.certificate-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.certificate-list li {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-height: 68px;
+  padding-block: 8px;
+  border-top: 1px solid var(--vi-border);
+  overflow-wrap: anywhere;
+}
+
+.certificate-list strong {
+  color: var(--vi-text);
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.certificate-list li span {
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+@media (max-width: 768px) {
+  .certificate-cards .ant-card {
+    border-radius: 22px;
+  }
+
+  .certificate-cards .ant-card-head,
+  .certificate-cards .ant-card-body {
+    padding-inline: 16px;
+  }
+
+  .certificate-cards .ant-card-body {
+    padding-block: 16px;
+  }
+
+  .certificate-node-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+
+  .certificate-node-row .native-select {
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .certificate-node-row + .certificate-help {
+    margin-block: 12px 0;
+  }
+}

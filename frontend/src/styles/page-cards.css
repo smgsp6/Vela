@@ -1,0 +1,279 @@
+.index-page .ant-card,
+.clients-page .ant-card,
+.inbounds-page .ant-card,
+.xray-page .ant-card,
+.settings-page .ant-card,
+.nodes-page .ant-card,
+.groups-page .ant-card,
+.api-docs-page .ant-card {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.25s ease,
+    border-color 0.2s ease;
+}
+
+.index-page.is-dark .ant-card,
+.clients-page.is-dark .ant-card,
+.inbounds-page.is-dark .ant-card,
+.xray-page.is-dark .ant-card,
+.settings-page.is-dark .ant-card,
+.nodes-page.is-dark .ant-card,
+.groups-page.is-dark .ant-card,
+.api-docs-page.is-dark .ant-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.index-page.is-dark.is-ultra .ant-card,
+.clients-page.is-dark.is-ultra .ant-card,
+.inbounds-page.is-dark.is-ultra .ant-card,
+.xray-page.is-dark.is-ultra .ant-card,
+.settings-page.is-dark.is-ultra .ant-card,
+.nodes-page.is-dark.is-ultra .ant-card,
+.groups-page.is-dark.is-ultra .ant-card,
+.api-docs-page.is-dark.is-ultra .ant-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.index-page .ant-card.ant-card-hoverable:hover,
+.clients-page .ant-card.ant-card-hoverable:hover,
+.inbounds-page .ant-card.ant-card-hoverable:hover,
+.xray-page .ant-card.ant-card-hoverable:hover,
+.settings-page .ant-card.ant-card-hoverable:hover,
+.nodes-page .ant-card.ant-card-hoverable:hover,
+.groups-page .ant-card.ant-card-hoverable:hover,
+.api-docs-page .ant-card.ant-card-hoverable:hover {
+  cursor: default;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+.index-page.is-dark .ant-card.ant-card-hoverable:hover,
+.clients-page.is-dark .ant-card.ant-card-hoverable:hover,
+.inbounds-page.is-dark .ant-card.ant-card-hoverable:hover,
+.xray-page.is-dark .ant-card.ant-card-hoverable:hover,
+.settings-page.is-dark .ant-card.ant-card-hoverable:hover,
+.nodes-page.is-dark .ant-card.ant-card-hoverable:hover,
+.groups-page.is-dark .ant-card.ant-card-hoverable:hover,
+.api-docs-page.is-dark .ant-card.ant-card-hoverable:hover {
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.index-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover,
+.clients-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover,
+.inbounds-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover,
+.xray-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover,
+.settings-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover,
+.nodes-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover,
+.groups-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover,
+.api-docs-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover {
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.index-page .ant-card .ant-card-actions,
+.clients-page .ant-card .ant-card-actions,
+.inbounds-page .ant-card .ant-card-actions,
+.xray-page .ant-card .ant-card-actions,
+.settings-page .ant-card .ant-card-actions,
+.nodes-page .ant-card .ant-card-actions,
+.groups-page .ant-card .ant-card-actions,
+.api-docs-page .ant-card .ant-card-actions {
+  background: transparent;
+}
+
+/* Hosts page shares the same card styling + hover shadows (without the default
+   antd hoverable pointer/blur), matching Clients/Inbounds/etc. */
+.hosts-page .ant-card {
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.25s ease,
+    border-color 0.2s ease;
+}
+
+.hosts-page.is-dark .ant-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.hosts-page.is-dark.is-ultra .ant-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.hosts-page .ant-card.ant-card-hoverable:hover {
+  cursor: default;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+.hosts-page.is-dark .ant-card.ant-card-hoverable:hover {
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.hosts-page.is-dark.is-ultra .ant-card.ant-card-hoverable:hover {
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.hosts-page .ant-card .ant-card-actions {
+  background: transparent;
+}
+
+/* The management pages share the same surface and touch geometry. */
+:where(.clients-page, .inbounds-page, .nodes-page, .hosts-page, .groups-page, .settings-page, .xray-page, .api-docs-page) .content-area > * {
+  min-width: 0;
+}
+
+:where(.index-page, .clients-page, .inbounds-page, .nodes-page, .hosts-page, .groups-page, .settings-page, .xray-page, .api-docs-page) .ant-card {
+  background: var(--bg-card);
+  border-color: var(--vi-border);
+}
+
+@media (max-width: 768px) {
+  :where(.clients-page, .inbounds-page, .nodes-page, .hosts-page, .groups-page, .settings-page, .xray-page, .api-docs-page) .content-area {
+    padding: 12px;
+  }
+
+  :is(.clients-page, .inbounds-page, .nodes-page, .hosts-page, .groups-page, .settings-page, .xray-page, .api-docs-page) .ant-card {
+    border-radius: 20px;
+  }
+
+  :is(.client-cards, .inbound-cards, .node-cards) {
+    gap: 12px;
+  }
+
+  :is(.client-card, .inbound-card, .node-card) {
+    border-radius: 16px;
+  }
+
+  :is(.client-card, .inbound-card, .node-card) .card-head {
+    min-height: 52px;
+    font-size: 17px;
+    line-height: 1.25;
+  }
+
+  :where(.content-area, .ant-modal, .ant-drawer) .row-action-trigger {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.vela-mobile-records {
+  display: grid;
+  gap: 12px;
+}
+
+.vela-mobile-record {
+  min-width: 0;
+  padding: 0 12px 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 16px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  overflow-wrap: anywhere;
+}
+
+.vela-mobile-record-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.vela-mobile-record dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.vela-mobile-record dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.vela-mobile-record dt {
+  flex-shrink: 0;
+  color: var(--vi-muted);
+}
+
+.vela-mobile-record dd {
+  min-width: 0;
+  margin: 0;
+  text-align: end;
+}
+
+.vela-mobile-record-actions .ant-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+@media (max-width: 768px) {
+  :is(.card-toolbar, .inbound-list-toolbar) .ant-btn {
+    min-height: 44px;
+    min-width: 44px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 768px) {
+  :is(.client-card, .inbound-card, .node-card) .card-head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  :is(.client-card, .inbound-card, .node-card) .card-head :is(.tag-name, .node-name) {
+    flex: 1 1 120px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.client-card, .inbound-card, .node-card) .card-head .card-actions {
+    flex: 1 0 100%;
+    min-height: 44px;
+    justify-content: flex-end;
+  }
+
+  :is(.client-card, .inbound-card, .node-card) .card-head .card-actions .row-action-trigger {
+    padding: 0;
+    border-radius: 999px;
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 768px) {
+  .vela-mobile-record dl {
+    gap: 0;
+  }
+
+  .vela-mobile-record dl > div {
+    min-height: 52px;
+    align-items: center;
+    padding-block: 8px;
+  }
+
+  .vela-mobile-record dl > div + div {
+    border-top: 1px solid var(--vi-border);
+  }
+}

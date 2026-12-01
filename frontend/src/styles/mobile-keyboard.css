@@ -1,0 +1,113 @@
+.vela-fixed-viewport-probe {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@media (max-width: 768px) {
+  html {
+    --vela-overlay-safe-top: max(env(safe-area-inset-top, 0px), var(--vela-telegram-top, 0px));
+    --vela-overlay-safe-bottom: max(
+      env(safe-area-inset-bottom, 0px),
+      var(--vela-telegram-bottom, 0px)
+    );
+    --vela-overlay-height: calc(
+      100dvh - var(--vela-overlay-safe-top) - var(--vela-overlay-safe-bottom)
+    );
+  }
+
+  html body .ant-modal-wrap {
+    top: var(--vela-overlay-safe-top) !important;
+    bottom: var(--vela-overlay-safe-bottom) !important;
+    padding: 8px max(8px, env(safe-area-inset-right, 0px)) 8px
+      max(8px, env(safe-area-inset-left, 0px));
+  }
+
+  html body .ant-modal-wrap .ant-modal {
+    top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  html body .ant-modal .ant-modal-container {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(var(--vela-overlay-height) - 16px);
+  }
+
+  html body .ant-modal .ant-modal-body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  html body .ant-modal :is(.ant-modal-header, .ant-modal-footer) {
+    flex-shrink: 0;
+  }
+
+  html body .ant-modal-confirm .ant-modal-container {
+    max-height: calc(var(--vela-overlay-height) - 64px);
+  }
+
+  html:not([data-vela-keyboard])
+    body
+    .ant-drawer:is(.ant-drawer-left, .ant-drawer-right, .ant-drawer-top) {
+    top: var(--vela-overlay-safe-top);
+    bottom: var(--vela-overlay-safe-bottom);
+  }
+
+  html body :is(.ant-picker input, .ant-input-number-input, .ant-select .ant-select-input) {
+    font-size: max(16px, 1em);
+  }
+
+  html[data-vela-keyboard] {
+    --vela-keyboard-top: max(var(--vela-visible-top), var(--vela-overlay-safe-top));
+    --vela-keyboard-content-height: max(
+      0px,
+      calc(var(--vela-visible-top) + var(--vela-visible-height) - var(--vela-keyboard-top))
+    );
+    --vela-overlay-height: var(--vela-keyboard-content-height);
+  }
+
+  html[data-vela-keyboard]:not([data-vela-keyboard-overlay])
+    #app:has(.vela-panel-surface),
+  html[data-vela-keyboard] .login-app {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--vela-visible-top);
+    height: var(--vela-visible-height);
+  }
+
+  html[data-vela-keyboard] .login-app {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  html[data-vela-keyboard] body :is(.ant-drawer, .ant-modal-wrap, .command-palette-backdrop) {
+    top: var(--vela-keyboard-top) !important;
+    bottom: auto !important;
+    height: var(--vela-keyboard-content-height);
+    overscroll-behavior: contain;
+  }
+
+  html[data-vela-keyboard] .command-palette-backdrop {
+    padding-block-start: 8px;
+  }
+
+  html[data-vela-keyboard] .command-palette-modal {
+    max-height: calc(var(--vela-keyboard-content-height) - 16px);
+  }
+
+  html[data-vela-keyboard] .command-palette-body {
+    min-height: 0;
+  }
+
+  html[data-vela-keyboard] body .ant-drawer-content-wrapper {
+    transition-property: transform;
+  }
+
+  html[data-vela-keyboard] body .vela-mobile-nav {
+    visibility: hidden;
+  }
+}
