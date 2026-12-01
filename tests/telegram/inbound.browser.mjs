@@ -353,6 +353,18 @@ try {
     await editSave.getByText('保存', { exact: true }).waitFor();
     const saveError = page.getByRole('dialog').filter({ hasText: '保存失败，请稍后重试。' });
     await saveError.getByText('保存失败，请稍后重试。', { exact: true }).waitFor();
+    await page.waitForFunction(() => {
+      const card = document.querySelector('.ant-modal-confirm-error .ant-modal-container');
+      if (!card) return false;
+      const modal = card.closest('.ant-modal');
+      const wrap = modal.closest('.ant-modal-wrap');
+      const { left, right, top, bottom } = card.getBoundingClientRect();
+      const topElement = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+      return getComputedStyle(modal).opacity === '1' &&
+        getComputedStyle(wrap).opacity === '1' &&
+        !modal.className.includes('ant-zoom') &&
+        card.contains(topElement);
+    });
     const dialogOffset = await saveError.evaluate((dialog) => {
       const card = dialog.querySelector('.ant-modal-container').getBoundingClientRect();
       const safeArea = dialog.closest('.ant-modal-wrap').getBoundingClientRect();
@@ -361,7 +373,7 @@ try {
     assert.ok(Math.abs(dialogOffset) <= 1, JSON.stringify(dialogOffset));
     assert.deepEqual(await editorPositions(), beforeFailure, 'save errors keep the layout and scroll position');
     assert.equal(await page.locator('.ant-message-notice').count(), 0);
-    await page.screenshot({ path: output + '/' + theme + '-save-error.png', animations: 'disabled' });
+    await page.screenshot({ path: output + '/' + theme + '-save-error.png' });
     await saveError.getByRole('button', { name: '确定' }).click();
     await saveError.waitFor({ state: 'hidden' });
     assert.deepEqual(await editorPositions(), beforeFailure, 'dismissing the save dialog keeps the editor position');
