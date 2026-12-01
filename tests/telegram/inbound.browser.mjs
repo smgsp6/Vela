@@ -184,11 +184,11 @@ try {
     const editSave = editor.locator('.vela-inbound-settings-save');
     const editControls = await editSave.evaluate((button) => {
       const style = getComputedStyle(button);
-      return [style.backgroundColor, style.color, button.getBoundingClientRect().height];
+      const { width, height } = button.getBoundingClientRect();
+      return [style.backgroundColor, style.fontSize, width, height];
     });
-    assert.deepEqual(editControls, theme === 'light'
-      ? ['rgb(99, 62, 39)', 'rgb(255, 244, 230)', 44]
-      : ['rgb(255, 241, 224)', 'rgb(81, 71, 61)', 44]);
+    assert.deepEqual(editControls, ['rgba(0, 0, 0, 0)', '15px', 44, 44]);
+    assert.equal(await editor.locator('header .vela-inbound-settings-save').count(), 0);
     const clearance = await page.evaluate(() => {
       const brand = document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect();
       const header = document.querySelector('.vela-inbound-settings-header').getBoundingClientRect();
@@ -201,6 +201,7 @@ try {
         return top + height / 2;
       })
     ));
+    assert.equal(toolbarCenters.length, 2);
     assert.ok(Math.max(...toolbarCenters) - Math.min(...toolbarCenters) <= 0.5, JSON.stringify(toolbarCenters));
     const backSpacing = await editBack.evaluate((button) => {
       const icon = button.querySelector('svg').getBoundingClientRect();
@@ -299,7 +300,9 @@ try {
       if (!layer || !input?.matches('input')) return false;
       const body = layer.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
       const field = input.getBoundingClientRect();
-      return field.top >= body.top && field.bottom <= body.bottom && body.bottom <= 451;
+      const action = layer.querySelector('.vela-inbound-settings-save').getBoundingClientRect();
+      return field.top >= body.top && field.bottom <= body.bottom &&
+        body.bottom <= action.top && action.bottom <= 451;
     });
     await page.screenshot({ path: output + '/' + theme + '-keyboard.png', animations: 'disabled' });
 
@@ -341,12 +344,17 @@ try {
       const { top, left, width, height } = item.getBoundingClientRect();
       return [selector, [top, left, width, height, item.scrollTop]];
     })));
-    const beforeFailure = await editorPositions();
     await page.screenshot({ path: output + '/' + theme + '-before-save.png', animations: 'disabled' });
+    const scroll = editor.locator('.vela-inbound-settings-scroll');
+    assert.equal(await scroll.evaluate((element) => {
+      element.scrollTop = 72;
+      return element.scrollTop;
+    }), 72);
+    const beforeFailure = await editorPositions();
     const editRequest = (response) => response.url().endsWith('/inbounds/update/1');
     const failedUpdate = page.waitForResponse(editRequest);
     await editSave.click();
-    await editSave.locator('.vela-inbound-settings-save-label').filter({ hasText: '加载' }).waitFor();
+    await editSave.and(page.locator('[aria-busy="true"]')).waitFor();
     assert.equal(await editSave.isDisabled(), true);
     await editSave.evaluate((button) => button.click());
     await failedUpdate;

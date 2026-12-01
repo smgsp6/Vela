@@ -1,4 +1,4 @@
-import { LeftOutlined, RightOutlined } from '@ant-design/icons';
+import { LeftOutlined, LoadingOutlined, RightOutlined } from '@ant-design/icons';
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
@@ -169,16 +169,6 @@ export default function InboundMobileSettings({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          className="vela-inbound-settings-save"
-          disabled={saving}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={save}
-        >
-          <span className="vela-inbound-settings-save-label">{saving ? t('loading') : saveLabel}</span>
-          <span className="vela-inbound-settings-done-label">{t('done')}</span>
-        </button>
       </header>
       <div className="vela-inbound-settings-scroll" ref={scrollRef}>
         <nav className="vela-inbound-settings-directory" aria-label={title} hidden={!!opened}>
@@ -195,6 +185,22 @@ export default function InboundMobileSettings({
           </section>
         ))}
       </div>
+      <footer className="vela-inbound-settings-actions">
+        <button
+          type="button"
+          className="vela-inbound-settings-save"
+          disabled={saving}
+          aria-busy={saving}
+          aria-label={saving ? t('loading') : undefined}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={save}
+        >
+          <span className="vela-inbound-settings-save-label">
+            {saving ? <LoadingOutlined aria-hidden /> : saveLabel}
+          </span>
+          <span className="vela-inbound-settings-done-label">{t('done')}</span>
+        </button>
+      </footer>
     </main>
   );
 }

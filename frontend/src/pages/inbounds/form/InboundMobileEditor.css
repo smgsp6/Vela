@@ -101,7 +101,7 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
 .vela-inbound-settings-header {
   display: grid;
   flex: none;
-  grid-template-columns: 44px minmax(0, 1fr) 68px;
+  grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   column-gap: 2px;
   block-size: 56px;
@@ -168,7 +168,7 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   padding-inline: 0 8px;
 }
 
-.vela-inbound-settings-header button:focus-visible {
+.vela-inbound-settings :is(.vela-inbound-settings-back, .vela-inbound-settings-save):focus-visible {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }
@@ -181,11 +181,7 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   overflow-anchor: none;
   overscroll-behavior: contain;
   scroll-padding-block: 12px;
-  padding: 4px 12px max(12px, var(--vela-overlay-safe-bottom, 0px));
-}
-
-html[data-vela-keyboard] .vela-inbound-settings-scroll {
-  padding-block-end: 12px;
+  padding: 4px 12px 12px;
 }
 
 .vela-inbound-settings .vela-inbound-app-fields {
@@ -235,16 +231,26 @@ html[data-vela-keyboard] .vela-inbound-settings-scroll {
   font-size: 12px;
 }
 
-.vela-inbound-settings-save {
-  background: var(--vela-main-button);
-  color: var(--vela-main-ink);
-  font-weight: 650;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.vela-inbound-settings-actions {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding-inline: 12px;
+  padding-block-end: var(--vela-overlay-safe-bottom, 0px);
 }
 
-.vela-inbound-settings-header button:disabled {
+html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-settings-actions {
+  padding-block-end: 0;
+}
+
+.vela-inbound-settings-save {
+  padding-inline: 6px;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.vela-inbound-settings :is(.vela-inbound-settings-back, .vela-inbound-settings-save):disabled {
   opacity: 0.55;
 }
 
