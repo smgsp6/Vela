@@ -353,8 +353,12 @@ try {
     await editSave.getByText('保存', { exact: true }).waitFor();
     const saveError = page.getByRole('dialog').filter({ hasText: '保存失败，请稍后重试。' });
     await saveError.getByText('保存失败，请稍后重试。', { exact: true }).waitFor();
-    const dialogBox = await saveError.locator('.ant-modal-container').boundingBox();
-    assert.ok(Math.abs(dialogBox.y + dialogBox.height / 2 - 422) < 50, JSON.stringify(dialogBox));
+    const dialogOffset = await saveError.evaluate((dialog) => {
+      const card = dialog.querySelector('.ant-modal-container').getBoundingClientRect();
+      const safeArea = dialog.closest('.ant-modal-wrap').getBoundingClientRect();
+      return card.top + card.height / 2 - (safeArea.top + safeArea.height / 2);
+    });
+    assert.ok(Math.abs(dialogOffset) <= 1, JSON.stringify(dialogOffset));
     assert.deepEqual(await editorPositions(), beforeFailure, 'save errors keep the layout and scroll position');
     assert.equal(await page.locator('.ant-message-notice').count(), 0);
     await page.screenshot({ path: output + '/' + theme + '-save-error.png', animations: 'disabled' });

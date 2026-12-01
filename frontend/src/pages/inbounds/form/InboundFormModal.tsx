@@ -317,7 +317,6 @@ export default function InboundFormModal({
       title: t('somethingWentWrong'),
       content: text,
       okText: t('confirm'),
-      centered: true,
       mask: { closable: false },
     });
   }
