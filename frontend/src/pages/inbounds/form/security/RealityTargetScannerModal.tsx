@@ -90,9 +90,9 @@ export default function RealityTargetScannerModal({
       <article key={row.target} className="vela-inbound-result-card">
         <header>
           <strong>{row.target}</strong>
-          <Tag color={row.feasible ? 'success' : 'warning'}>
+          <span className="vela-inbound-result-state" data-warning={!row.feasible || undefined}>
             {t(row.feasible ? 'pages.inbounds.form.scanFeasible' : 'pages.inbounds.form.scanNotFeasible')}
-          </Tag>
+          </span>
         </header>
         {!!row.reason && <p>{row.reason}</p>}
         <dl>

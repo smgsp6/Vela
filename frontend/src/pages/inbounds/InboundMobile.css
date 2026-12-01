@@ -179,6 +179,16 @@
   font-size: 17px;
 }
 
+.vela-inbound-result-state {
+  flex: none;
+  color: var(--vi-text);
+  font-size: 13px;
+}
+
+.vela-inbound-result-state[data-warning] {
+  color: var(--vi-warning);
+}
+
 .vela-inbound-result-card dl {
   margin: 8px 0;
 }

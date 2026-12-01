@@ -792,6 +792,9 @@ try {
           await result.getByText('preview.example.invalid:443', { exact: true }).waitFor();
           assert.equal(await reviewPage.getAttribute('data-mode'), 'page');
           assert.equal(await result.getByText('Synthetic certificate · Synthetic issuer', { exact: true }).count(), 1);
+          assert.equal(await result.locator('.vela-inbound-result-state').evaluate((state) => (
+            getComputedStyle(state).color === getComputedStyle(state.closest('article')).color
+          )), true);
           const bounds = await result.boundingBox();
           assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390);
           await page.screenshot({ path: output + '/' + theme + '-security-review.png', animations: 'disabled' });
