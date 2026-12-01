@@ -1,5 +1,5 @@
 import { LeftOutlined, RightOutlined } from '@ant-design/icons';
-import { useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
@@ -17,10 +17,10 @@ interface InboundMobileSettingsProps {
 }
 
 interface SectionDrag {
-  pointer: number;
+  surface: HTMLElement;
   startX: number;
   startY: number;
-  horizontal: boolean;
+  offset: number;
 }
 
 const formControl = 'button, a, input, select, textarea, [role="button"], [contenteditable="true"]';
@@ -39,7 +39,6 @@ export default function InboundMobileSettings({
   const scrollRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const savingNow = useRef(false);
-  const drag = useRef<SectionDrag | null>(null);
   const activeIndex = sections.findIndex(({ key }) => key === activeKey);
   const opened = sections[activeIndex];
 
@@ -70,59 +69,74 @@ export default function InboundMobileSettings({
     else onClose();
   }
 
-  function startDrag(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType !== 'touch' || !event.isPrimary || savingNow.current ||
-        document.documentElement.hasAttribute('data-vela-keyboard') ||
-        event.clientX < 24 || event.clientX > window.innerWidth - 24 ||
-        (event.target instanceof Element && event.target.closest(formControl))) return;
+  const sectionAtOffset = useEffectEvent((offset: number) => sections[activeIndex - Math.sign(offset)]);
+  const selectSection = useEffectEvent((key: string) => onSectionChange(key));
 
-    drag.current = {
-      pointer: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      horizontal: false,
-    };
-  }
+  useEffect(() => {
+    const viewport = scrollRef.current;
+    if (!viewport) return;
+    let drag: SectionDrag | undefined;
 
-  function dragSection(event: PointerEvent<HTMLElement>) {
-    const movement = drag.current;
-    if (!movement || movement.pointer !== event.pointerId) return;
-    const delta = event.clientX - movement.startX;
-    if (!movement.horizontal) {
-      const vertical = Math.abs(event.clientY - movement.startY);
-      if (vertical > 10 && vertical >= Math.abs(delta)) {
-        drag.current = null;
+    function start(event: TouchEvent) {
+      drag = undefined;
+      const target = event.target;
+      if (event.touches.length !== 1 || savingNow.current ||
+          document.documentElement.hasAttribute('data-vela-keyboard') ||
+          !(target instanceof Element) || target.closest(formControl)) return;
+      const surface = target.closest<HTMLElement>('.vela-inbound-app-fields');
+      const touch = event.touches[0];
+      if (!surface || touch.clientX < 24 || touch.clientX > window.innerWidth - 24) return;
+      drag = { surface, startX: touch.clientX, startY: touch.clientY, offset: 0 };
+    }
+
+    function move(event: TouchEvent) {
+      if (!drag || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const offset = touch.clientX - drag.startX;
+      const vertical = Math.abs(touch.clientY - drag.startY);
+      if (!drag.offset && vertical > 10 && vertical >= Math.abs(offset)) {
+        drag = undefined;
         return;
       }
-      if (Math.abs(delta) < 12 || Math.abs(delta) < vertical * 1.4) return;
-      movement.horizontal = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
+      if (!drag.offset && (Math.abs(offset) < 12 || Math.abs(offset) < vertical * 1.4)) return;
+      if (!event.cancelable) return;
+      event.preventDefault();
+      drag.offset = offset;
+      const visualOffset = sectionAtOffset(offset) ? offset : offset / 6;
+      drag.surface.style.translate = `${visualOffset}px 0`;
     }
-    const nextSection = sections[activeIndex - Math.sign(delta)];
-    const offset = nextSection ? delta : delta / 6;
-    event.currentTarget.style.translate = `${offset}px 0`;
-  }
 
-  function finishDrag(event: PointerEvent<HTMLElement>, cancelled = false) {
-    const movement = drag.current;
-    if (!movement || movement.pointer !== event.pointerId) return;
-    drag.current = null;
-    const surface = event.currentTarget;
-    const offset = surface.style.translate;
-    surface.style.removeProperty('translate');
-    if (!movement.horizontal) return;
+    function finish(event: TouchEvent) {
+      const ended = drag;
+      drag = undefined;
+      if (!ended?.offset) return;
+      const { surface, offset } = ended;
+      const visualOffset = surface.style.translate;
+      surface.style.removeProperty('translate');
 
-    const delta = event.clientX - movement.startX;
-    const nextSection = sections[activeIndex - Math.sign(delta)];
-    const threshold = Math.min(96, surface.clientWidth * 0.25);
-    if (!cancelled && nextSection && Math.abs(delta) >= threshold) {
-      onSectionChange(nextSection.key);
-    } else if (offset && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      surface.animate([{ translate: offset }, { translate: '0 0' }], {
-        duration: 160, easing: 'ease-out',
-      });
+      const section = sectionAtOffset(offset);
+      const threshold = Math.min(96, surface.clientWidth * 0.25);
+      if (event.type === 'touchend' && section && Math.abs(offset) >= threshold) {
+        selectSection(section.key);
+      } else if (visualOffset && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        surface.animate([{ translate: visualOffset }, { translate: '0 0' }], {
+          duration: 160, easing: 'ease-out',
+        });
+      }
     }
-  }
+
+    viewport.addEventListener('touchstart', start, { passive: true });
+    viewport.addEventListener('touchmove', move, { passive: false });
+    viewport.addEventListener('touchend', finish);
+    viewport.addEventListener('touchcancel', finish);
+    return () => {
+      drag?.surface.style.removeProperty('translate');
+      viewport.removeEventListener('touchstart', start);
+      viewport.removeEventListener('touchmove', move);
+      viewport.removeEventListener('touchend', finish);
+      viewport.removeEventListener('touchcancel', finish);
+    };
+  }, [activeKey]);
 
   return (
     <main
@@ -165,16 +179,7 @@ export default function InboundMobileSettings({
           ))}
         </nav>
         {sections.map(({ key, children }) => (
-          <section
-            className="vela-inbound-app-fields"
-            key={key}
-            hidden={opened?.key !== key}
-            onPointerDown={startDrag}
-            onPointerMove={dragSection}
-            onPointerUp={finishDrag}
-            onPointerCancel={(event) => finishDrag(event, true)}
-            onLostPointerCapture={(event) => finishDrag(event, true)}
-          >
+          <section className="vela-inbound-app-fields" key={key} hidden={opened?.key !== key}>
             {children}
           </section>
         ))}
