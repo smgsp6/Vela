@@ -1,3 +1,13 @@
+.inbounds-page[data-edit-page-open] {
+  display: none;
+}
+
+.vela-inbound-edit-route {
+  height: 100%;
+  min-height: 0;
+  background: var(--vi-page);
+}
+
 .vela-inbound-summary {
   margin: 0;
   padding: 12px 14px 0;

@@ -1,6 +1,6 @@
 import { ConfigProvider } from 'antd';
 import { useEffect } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
 import { useWebSocketBridge } from '@/api/websocketBridge';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -9,7 +9,7 @@ import { useMobilePanelGestures } from '@/hooks/useMobilePanelGestures';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 import VelaBrandHeader from '@/components/VelaBrandHeader';
 import { MobilePanelNav } from '@/layouts/AppSidebar';
-import { MOBILE_NAV_PATHS, preloadMobileTab } from '@/routes/panelRoutes';
+import { INBOUND_EDIT_ROUTE, MOBILE_NAV_PATHS, preloadMobileTab } from '@/routes/panelRoutes';
 import type { PanelBackState } from '@/components/PanelBackLink';
 import { markTelegramReady, registerTelegramBackAction } from '@/utils/telegramViewport';
 
@@ -19,12 +19,13 @@ export default function PanelLayout() {
   const { pathname, state } = useLocation();
   const navigate = useNavigate();
   const { isMobile } = useMediaQuery();
+  const inboundEdit = useMatch(INBOUND_EDIT_ROUTE);
   const pullLabel = useMobilePanelGestures(pathname, navigate);
 
   useEffect(() => markTelegramReady(), []);
 
   useEffect(() => {
-    if (!isMobile || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
+    if (!isMobile || inboundEdit || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
     return registerTelegramBackAction(() => {
       if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
       if ((state as PanelBackState | null)?.panelBackTo === '/more') {
@@ -33,7 +34,7 @@ export default function PanelLayout() {
         void navigate('/more', { replace: true });
       }
     });
-  }, [isMobile, navigate, pathname, state]);
+  }, [inboundEdit, isMobile, navigate, pathname, state]);
 
   useEffect(() => {
     if (!window.matchMedia('(max-width: 768px)').matches) return;
@@ -53,7 +54,7 @@ export default function PanelLayout() {
       <div className="vela-panel-surface">
         {isMobile && <VelaBrandHeader panel />}
         <Outlet />
-        {isMobile && <MobilePanelNav />}
+        {isMobile && !inboundEdit && <MobilePanelNav />}
         {pullLabel && (
           <div className="vela-pull-indicator" role="status">
             {pullLabel}

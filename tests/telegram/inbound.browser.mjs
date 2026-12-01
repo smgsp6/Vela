@@ -85,13 +85,11 @@ try {
         viewport.offsetTop = offsetTop;
         viewport.dispatchEvent(new Event('resize'));
       };
-      window.previewMainButton = { is_visible: false };
+      window.previewNativeEvents = [];
       window.TelegramWebviewProxy = {
         postEvent(event, data) {
           const native = window.TelegramGameProxy?.receiveEvent;
-          if (event === 'web_app_setup_main_button') {
-            window.previewMainButton = JSON.parse(data);
-          }
+          window.previewNativeEvents.push([event, JSON.parse(data)]);
           if (event === 'web_app_request_fullscreen') native?.('fullscreen_changed', { is_fullscreen: true });
           if (event === 'web_app_request_safe_area') native?.('safe_area_changed', { top: 47, bottom: 34, left: 0, right: 0 });
           if (event === 'web_app_request_content_safe_area') native?.('content_safe_area_changed', { top: 49, bottom: 0, left: 0, right: 0 });
@@ -177,22 +175,28 @@ try {
     await editor.waitFor();
     const sections = editor.locator('nav button');
     assert.equal(await sections.count(), 6);
-    assert.equal(await editor.locator('.vela-mobile-panel-back, .vela-mobile-panel-footer, .vela-inbound-app-sections').count(), 0);
-    const nativeBack = () => page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
-    const nativeSave = () => page.evaluate(() => window.TelegramGameProxy.receiveEvent('main_button_pressed'));
-    await page.waitForFunction(() => window.previewMainButton.is_visible);
-    const main = await page.evaluate(() => window.previewMainButton);
-    assert.equal(main.text, '保存更改');
-    assert.deepEqual(
-      [main.color, main.text_color],
-      theme === 'light' ? ['#633e27', '#fff4e6'] : ['#fff1e0', '#51473d'],
-    );
+    await page.waitForURL('**/panel/inbounds/1/edit');
+    assert.equal(await editor.getAttribute('role'), null);
+    assert.equal(await editor.locator('.vela-mobile-panel-footer, .vela-inbound-app-sections').count(), 0);
+    assert.equal(await page.locator('.inbounds-page').isVisible(), false);
+    const editBack = editor.locator('.vela-inbound-settings-back');
+    const editSave = editor.locator('.vela-inbound-settings-save');
+    const editControls = await editSave.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return [style.backgroundColor, style.color, button.getBoundingClientRect().height];
+    });
+    assert.deepEqual(editControls, theme === 'light'
+      ? ['rgb(99, 62, 39)', 'rgb(255, 244, 230)', 44]
+      : ['rgb(255, 241, 224)', 'rgb(81, 71, 61)', 44]);
+    assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
+      ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     const rowSizes = await sections.evaluateAll((buttons) =>
       buttons.map((button) => [button.getBoundingClientRect().height, getComputedStyle(button).fontSize]));
     assert.deepEqual(rowSizes, Array.from({ length: 6 }, () => [52, '17px']));
     await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
 
     await sections.first().click();
+    await page.waitForURL('**/panel/inbounds/1/edit/basic');
     const remark = editor.getByRole('textbox', { name: '备注' });
     await remark.fill('中文草稿');
     await remark.blur();
@@ -215,18 +219,19 @@ try {
     assert.equal(await editor.locator('h1').textContent(), baseHeading);
     await swipeSection(-110, 3);
     await editor.getByRole('heading', { name: nextHeading, exact: true }).waitFor();
+    await page.waitForURL('**/panel/inbounds/1/edit/protocol');
     await swipeSection(110, 3);
     await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
     assert.equal(await remark.inputValue(), '中文草稿');
     await swipeSection(-20, 110);
     assert.equal(await editor.locator('h1').textContent(), baseHeading);
     await touchInput.detach();
-    await nativeBack();
+    await editBack.click();
     for (const section of await sections.all()) {
       await section.click();
       assert.equal(await editor.locator('.vela-inbound-app-fields:visible').count(), 1);
       assert.equal(await editor.locator('nav:visible').count(), 0);
-      await nativeBack();
+      await editBack.click();
       await sections.first().waitFor();
     }
     await sections.first().click();
@@ -235,26 +240,27 @@ try {
     await port.evaluate((input) => input.focus({ preventScroll: true }));
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => {
-      const layer = document.querySelector('.vela-inbound-settings[data-vela-keyboard-target]');
+      const layer = document.querySelector('html[data-vela-keyboard] .vela-inbound-settings');
       const input = document.activeElement;
       if (!layer || !input?.matches('input')) return false;
-      const body = layer.querySelector('.vela-mobile-panel-scroll').getBoundingClientRect();
+      const body = layer.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
       const field = input.getBoundingClientRect();
       return field.top >= body.top && field.bottom <= body.bottom && body.bottom <= 451;
     });
     await page.screenshot({ path: output + '/' + theme + '-keyboard.png', animations: 'disabled' });
 
-    await editor.locator('.vela-mobile-panel-scroll').evaluate((scroll) => {
+    await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => {
       scroll.scrollTop = 0;
       scroll.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
     });
     await page.evaluate(() => window.setPreviewViewport(428, 20));
     await page.waitForTimeout(200);
-    assert.equal(await editor.locator('.vela-mobile-panel-scroll').evaluate((scroll) => scroll.scrollTop), 0);
+    assert.equal(await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => scroll.scrollTop), 0);
 
-    await nativeBack();
-    await nativeBack();
+    await editBack.click();
+    await editBack.click();
     assert.equal(await editor.isVisible(), true);
+    await page.waitForURL('**/panel/inbounds/1/edit/basic');
     assert.equal(await remark.inputValue(), '中文草稿');
     assert.equal(await port.evaluate((input) => input === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
@@ -263,7 +269,7 @@ try {
     await remark.focus();
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
-    await nativeSave();
+    await editSave.click();
     assert.equal(await remark.evaluate((input) => input === document.activeElement), false);
     assert.equal(posts.filter((post) => post.key === 'inbounds/update/1').length, 0);
     await page.evaluate(() => window.setPreviewViewport(844));
@@ -271,20 +277,22 @@ try {
 
     const editRequest = (response) => response.url().endsWith('/inbounds/update/1');
     const failedUpdate = page.waitForResponse(editRequest);
-    await nativeSave();
-    await page.waitForFunction(() => window.previewMainButton.is_progress_visible);
-    assert.equal(await page.evaluate(() => window.previewMainButton.is_active), false);
-    await nativeSave();
+    await editSave.click();
+    await editSave.locator('.vela-inbound-settings-save-label').filter({ hasText: '加载' }).waitFor();
+    assert.equal(await editSave.isDisabled(), true);
+    await editSave.evaluate((button) => button.click());
     await failedUpdate;
-    await page.waitForFunction(() => window.previewMainButton.is_active);
+    await editSave.getByText('保存', { exact: true }).waitFor();
     const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
     assert.equal(rejectedEdits.length, 1);
     assert.equal(new URLSearchParams(rejectedEdits[0].body).get('remark'), '中文草稿');
     assert.equal(await remark.inputValue(), '中文草稿');
     updateSucceeds = true;
-    await Promise.all([page.waitForResponse(editRequest), nativeSave()]);
+    await Promise.all([page.waitForResponse(editRequest), editSave.click()]);
     await editor.waitFor({ state: 'hidden' });
-    assert.equal(await page.evaluate(() => window.previewMainButton.is_visible), false);
+    await page.waitForURL('**/panel/inbounds');
+    assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
+      ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
 
     await page.locator('.vela-inbound-phone-searchbar > button').click();
     await page.getByRole('button', { name: '导入入站规则', exact: true }).click();
@@ -346,6 +354,12 @@ try {
     }
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await addEditor.waitFor({ state: 'hidden' });
+    await page.goto(origin + '/panel/inbounds/1/edit/basic', { waitUntil: 'domcontentloaded' });
+    await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
+    await editBack.click();
+    await page.waitForURL('**/panel/inbounds/1/edit');
+    await editBack.click();
+    await page.waitForURL('**/panel/inbounds');
     assert.deepEqual(errors, []);
     await context.close();
   }

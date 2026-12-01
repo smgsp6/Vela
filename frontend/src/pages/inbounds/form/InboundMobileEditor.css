@@ -72,18 +72,69 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   min-block-size: var(--vela-action-height, 48px);
 }
 
-.vela-inbound-settings[data-mode='screen'] {
-  max-block-size: min(100dvh, var(--vela-telegram-stable-height, 100dvh));
+.vela-inbound-settings {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  block-size: 100%;
+  background: var(--vi-page);
+  color: var(--vi-text);
+  font-family: var(--vela-list-font-family);
 }
 
-.vela-inbound-settings .vela-mobile-panel-heading {
-  border-block-end: 0;
-  padding-inline: 16px;
+.vela-inbound-settings-header {
+  display: grid;
+  flex: none;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 56px;
+  padding-inline: 8px 12px;
 }
 
-.vela-inbound-settings .vela-mobile-panel-scroll {
-  padding-block-start: 4px;
-  padding-block-end: max(12px, var(--vela-overlay-safe-bottom, 0px));
+.vela-inbound-settings-header h1 {
+  margin: 0;
+  color: var(--vi-text);
+  font-size: 21px;
+  line-height: var(--vela-list-line-height);
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-settings-header h1:focus {
+  outline: none;
+}
+
+.vela-inbound-settings-back,
+.vela-inbound-settings-save {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  touch-action: manipulation;
+}
+
+.vela-inbound-settings-header button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-inbound-settings-scroll {
+  flex: 1 1 0%;
+  min-block-size: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  padding: 4px 12px max(12px, var(--vela-overlay-safe-bottom, 0px));
+}
+
+html[data-vela-keyboard] .vela-inbound-settings-scroll {
+  padding-block-end: 12px;
 }
 
 .vela-inbound-settings .vela-inbound-app-fields {
@@ -134,14 +185,20 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
 }
 
 .vela-inbound-settings-save {
-  border: 0;
-  border-radius: 12px;
   background: var(--vela-main-button);
   color: var(--vela-main-ink);
-  font: inherit;
   font-weight: 650;
 }
 
-.vela-inbound-settings-save:disabled {
+.vela-inbound-settings-header button:disabled {
   opacity: 0.55;
+}
+
+.vela-inbound-settings-done-label,
+html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-settings-save-label {
+  display: none;
+}
+
+html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-settings-done-label {
+  display: inline;
 }

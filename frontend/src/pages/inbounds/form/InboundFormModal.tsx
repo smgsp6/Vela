@@ -202,6 +202,8 @@ interface InboundFormModalProps {
   dbInbounds: DBInbound[];
   availableNodes?: NodeRecord[];
   availableNodesFetched?: boolean;
+  editSection?: string;
+  onEditSectionChange?: (section: string) => void;
 }
 
 function buildAddModeValues(): InboundFormValues {
@@ -260,6 +262,8 @@ export default function InboundFormModal({
   dbInbounds,
   availableNodes,
   availableNodesFetched = true,
+  editSection,
+  onEditSectionChange,
 }: InboundFormModalProps) {
   const { t } = useTranslation();
   const uid = useId();
@@ -274,8 +278,10 @@ export default function InboundFormModal({
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<RealityScanResult | null>(null);
   const { isMobile } = useMediaQuery();
-  const useSettingsDirectory = isMobile && mode === 'edit';
-  const [activeTab, setActiveTab] = useState(mode === 'edit' ? '' : 'basic');
+  const useSettingsDirectory = editSection !== undefined && onEditSectionChange !== undefined;
+  const [localTab, setLocalTab] = useState('basic');
+  const activeTab = editSection ?? localTab;
+  const setActiveTab = onEditSectionChange ?? setLocalTab;
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -494,7 +500,7 @@ export default function InboundFormModal({
     realityWatchDraft.current = null;
     savedInboundId.current = null;
     setScanResult(null);
-    setActiveTab(mode === 'edit' ? '' : 'basic');
+    setLocalTab('basic');
     const initialTag = (initial.tag ?? '') as string;
     autoTagRef.current = isAutoInboundTag(initialTag, {
       port: initial.port ?? 0,
@@ -1366,7 +1372,7 @@ export default function InboundFormModal({
                 activeKey={activeTab}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}
-                saveLabel={okText}
+                saveLabel={t('save')}
                 saving={saving}
                 onSave={submit}
               />
@@ -1411,7 +1417,7 @@ export default function InboundFormModal({
               wrapperCol={{ sm: { span: 14 } }}
               labelWrap
             >
-              <Tabs activeKey={activeTab || 'basic'} onChange={setActiveTab} items={sections} />
+              <Tabs activeKey={activeTab} onChange={setActiveTab} items={sections} />
             </Form>
           </FormProvider>
         </Modal>

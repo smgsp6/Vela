@@ -1,4 +1,4 @@
-import { createContext, useEffect, useEffectEvent, useId, useRef, type ReactNode, type Ref } from 'react';
+import { createContext, useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { LeftOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -21,8 +21,6 @@ interface MobilePanelSurfaceProps {
   scrollKey?: string;
   id?: string;
   backPriority?: number;
-  nativeNavigation?: boolean;
-  layerRef?: Ref<HTMLDivElement>;
 }
 
 export default function MobilePanelSurface({
@@ -37,8 +35,6 @@ export default function MobilePanelSurface({
   scrollKey,
   id,
   backPriority = mode === 'sheet' ? 2 : 1,
-  nativeNavigation = false,
-  layerRef,
 }: MobilePanelSurfaceProps) {
   const { t } = useTranslation();
   const headingId = useId();
@@ -95,7 +91,6 @@ export default function MobilePanelSurface({
   return createPortal(
     <MobilePanelScope value>
       <div
-        ref={layerRef}
         className={['vela-mobile-panel-layer', className].filter(Boolean).join(' ')}
         data-mode={mode}
         style={{ zIndex }}
@@ -129,7 +124,7 @@ export default function MobilePanelSurface({
           }}
         >
           <header className="vela-mobile-panel-heading">
-            {onClose && !nativeNavigation && (
+            {onClose && (
               <button
                 type="button"
                 className="vela-mobile-panel-back"
@@ -143,16 +138,14 @@ export default function MobilePanelSurface({
               </button>
             )}
             <h1 id={headingId}>{title}</h1>
-            {!nativeNavigation && (
-              <button
-                type="button"
-                className="vela-mobile-panel-keyboard-done"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={dismissKeyboard}
-              >
-                {t('done')}
-              </button>
-            )}
+            <button
+              type="button"
+              className="vela-mobile-panel-keyboard-done"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={dismissKeyboard}
+            >
+              {t('done')}
+            </button>
           </header>
           {navigation}
           <div ref={scroll} className="vela-mobile-panel-scroll">

@@ -27,6 +27,13 @@ export const routes: RouteObject[] = [
             <route.component />
           </Suspense>
         );
+        if (route.path === '/inbounds') {
+          return {
+            path: 'inbounds',
+            element,
+            children: [{ path: ':inboundId/edit/:section?', element: null }],
+          };
+        }
         return route.path === '/'
           ? { index: true, element }
           : { path: route.path.slice(1), element };

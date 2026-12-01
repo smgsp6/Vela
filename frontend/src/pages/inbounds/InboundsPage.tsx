@@ -1,6 +1,7 @@
 import PanelLoading from '@/components/feedback/PanelLoading';
-import { lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation, useMatch, useNavigate } from 'react-router';
 import {
   Button,
   Card,
@@ -50,6 +51,7 @@ import InboundMobileSummary from './InboundMobileSummary';
 import { InboundList } from './list';
 import type { GeneralAction, RowAction } from './list/types';
 import { LazyMount } from '@/components/utility';
+import { INBOUND_EDIT_ROUTE } from '@/routes/panelRoutes';
 const loadInboundForm = () => import('./form/InboundFormModal');
 const InboundFormModal = lazy(loadInboundForm);
 const CloneInboundModal = lazy(() => import('./CloneInboundModal'));
@@ -78,10 +80,32 @@ interface ClientMatchTarget {
   password?: string;
 }
 
+interface EditNavigation {
+  fromList?: boolean;
+  fromSettings?: boolean;
+}
+
 export default function InboundsPage() {
   const { t } = useTranslation();
   const { isDark, isUltra, antdThemeConfig } = useTheme();
   const { isMobile } = useMediaQuery();
+  const editMatch = useMatch(INBOUND_EDIT_ROUTE);
+  const navigate = useNavigate();
+  const { state: navigationState } = useLocation();
+  const editPage = isMobile && editMatch !== null;
+  const editId = editPage ? Number(editMatch?.params.inboundId) : null;
+  const editSection = editPage ? editMatch?.params.section ?? '' : '';
+  const editBase = `/inbounds/${editId}/edit`;
+  const editHistory = navigationState as EditNavigation | null;
+  const listViewport = useRef<HTMLElement>(null);
+  const listOffset = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (!editPage && listViewport.current && listOffset.current !== null) {
+      listViewport.current.scrollTop = listOffset.current;
+      listOffset.current = null;
+    }
+  }, [editPage]);
 
   const {
     fetched,
@@ -188,6 +212,46 @@ export default function InboundsPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [formDbInbound, setFormDbInbound] = useState<DBInbound | null>(null);
+  const [unavailableEditId, setUnavailableEditId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (editMatch && !isMobile) void navigate('/inbounds', { replace: true });
+  }, [editMatch, isMobile, navigate]);
+
+  useEffect(() => {
+    if (!editId || !Number.isSafeInteger(editId) || editId < 1 || formDbInbound?.id === editId) return;
+    let cancelled = false;
+    setUnavailableEditId(null);
+    void hydrateInbound(editId).then((inbound) => {
+      if (cancelled) return;
+      if (inbound) setFormDbInbound(inbound);
+      else setUnavailableEditId(editId);
+    });
+    return () => { cancelled = true; };
+  }, [editId, formDbInbound?.id, hydrateInbound]);
+
+  function closeEditPage() {
+    if (editHistory?.fromList) {
+      void navigate(editHistory.fromSettings ? -2 : -1);
+    } else {
+      void navigate('/inbounds', { replace: true });
+    }
+  }
+
+  function goToEditSection(section: string) {
+    if (!section) {
+      if (editHistory?.fromSettings) void navigate(-1);
+      else void navigate(editBase, { replace: true, state: { fromList: editHistory?.fromList } });
+      return;
+    }
+    void navigate(`${editBase}/${section}`, {
+      replace: Boolean(editSection),
+      state: {
+        fromList: editHistory?.fromList,
+        fromSettings: !editSection || editHistory?.fromSettings,
+      } satisfies EditNavigation,
+    });
+  }
 
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoDbInbound, setInfoDbInbound] = useState<DBInbound | null>(null);
@@ -502,10 +566,15 @@ export default function InboundsPage() {
   }, []);
 
   const openEdit = useCallback((dbInbound: DBInbound) => {
-    setFormMode('edit');
     setFormDbInbound(dbInbound);
-    setFormOpen(true);
-  }, []);
+    if (isMobile) {
+      listOffset.current = listViewport.current?.scrollTop ?? null;
+      void navigate(`/inbounds/${dbInbound.id}/edit`, { state: { fromList: true } });
+    } else {
+      setFormMode('edit');
+      setFormOpen(true);
+    }
+  }, [isMobile, navigate]);
 
   const confirmDelete = useCallback(
     (dbInbound: DBInbound) => {
@@ -753,12 +822,17 @@ export default function InboundsPage() {
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
-      <Layout className={`inbounds-page${isDark ? ' is-dark' : ''}${isUltra ? ' is-ultra' : ''}`}>
+      <Layout
+        className={`inbounds-page${isDark ? ' is-dark' : ''}${isUltra ? ' is-ultra' : ''}`}
+        inert={editPage}
+        data-edit-page-open={editPage || undefined}
+      >
         <AppSidebar />
 
         <Layout className="content-shell">
           <Layout.Content
             id="content-layout"
+            ref={listViewport}
             className={isMobile ? 'content-area vela-directory' : 'content-area'}
           >
             {isMobile && (
@@ -998,6 +1072,35 @@ export default function InboundsPage() {
           />
         </LazyMount>
       </Layout>
+      {editPage && (
+        <div className="vela-inbound-edit-route">
+          {formDbInbound && formDbInbound.id === editId ? (
+            <LazyMount when fallback={<PanelLoading />}>
+              <InboundFormModal
+                key={editId}
+                open
+                onClose={closeEditPage}
+                onSaved={refresh}
+                mode="edit"
+                dbInbound={formDbInbound}
+                dbInbounds={dbInbounds}
+                availableNodes={nodesList}
+                availableNodesFetched={nodesFetched}
+                editSection={editSection}
+                onEditSectionChange={goToEditSection}
+              />
+            </LazyMount>
+          ) : !editId || !Number.isSafeInteger(editId) || editId < 1 || unavailableEditId === editId ? (
+            <Result
+              status="error"
+              title={t('somethingWentWrong')}
+              extra={<Button onClick={closeEditPage}>{t('menu.inbounds')}</Button>}
+            />
+          ) : (
+            <PanelLoading />
+          )}
+        </div>
+      )}
     </ConfigProvider>
   );
 }

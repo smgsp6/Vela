@@ -14,15 +14,6 @@ let backSyncQueued = false;
 let backVisible = false;
 let initialized = false;
 let ready = false;
-let mainButtonPress: (() => void) | undefined;
-
-interface TelegramMainAction {
-  text: string;
-  color: string;
-  textColor: string;
-  busy: boolean;
-  onPress: () => void;
-}
 
 // Telegram-iOS WebUI dispatches these events within the native WebView.
 // https://github.com/TelegramMessenger/Telegram-iOS/tree/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/submodules/WebUI/Sources
@@ -35,7 +26,6 @@ type ViewportRequest =
   | 'web_app_request_content_safe_area'
   | 'web_app_request_fullscreen'
   | 'web_app_setup_back_button'
-  | 'web_app_setup_main_button'
   | 'web_app_setup_swipe_behavior';
 
 function postViewportRequest(event: ViewportRequest, data: string = '{}'): boolean {
@@ -79,18 +69,6 @@ export function markTelegramReady(): void {
 
 export function requestTelegramHideKeyboard(): void {
   postViewportRequest('web_app_hide_keyboard');
-}
-
-export function setTelegramMainAction(action?: TelegramMainAction): void {
-  mainButtonPress = action?.busy ? undefined : action?.onPress;
-  postViewportRequest('web_app_setup_main_button', JSON.stringify(action ? {
-    is_visible: true,
-    is_active: !action.busy,
-    is_progress_visible: action.busy,
-    text: action.text,
-    color: action.color,
-    text_color: action.textColor,
-  } : { is_visible: false }));
 }
 
 function inset(value: unknown): number {
@@ -173,10 +151,6 @@ export function keepTelegramExpanded(launchVersion?: string | null): void {
   }
 
   function receiveEvent(event: string, data: unknown) {
-    if (event === 'main_button_pressed') {
-      mainButtonPress?.();
-      return;
-    }
     if (event === 'back_button_pressed') {
       if (dismissMobileKeyboard()) {
         requestTelegramHideKeyboard();
