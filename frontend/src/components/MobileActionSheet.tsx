@@ -30,7 +30,7 @@ export default function MobileActionSheet({
               <button
                 type="button"
                 disabled={item.disabled}
-                data-danger={item.danger || undefined}
+                data-danger={('danger' in item && item.danger) || undefined}
                 onClick={() => {
                   onClose();
                   onSelect(String(item.key));
