@@ -168,7 +168,7 @@ export default function RealityForm({
         </span>
       </Form.Item>
       {scanResult && (
-        <Form.Item label=" " colon={false}>
+        <Form.Item className="vela-inbound-inline-actions" label=" " colon={false}>
           <Alert
             type={
               scanResult.feasible && !scanResult.privateTarget && !mldsaChainTooSmall
@@ -319,7 +319,7 @@ export default function RealityForm({
       >
         <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} />
       </FormField>
-      <Form.Item label=" ">
+      <Form.Item className="vela-inbound-inline-actions" label=" ">
         <Space>
           <Button type="primary" loading={saving} onClick={genRealityKeypair}>
             {t('pages.inbounds.form.getNewCert')}
@@ -341,7 +341,7 @@ export default function RealityForm({
       >
         <Input.TextArea autoSize={{ minRows: 2, maxRows: 6 }} />
       </FormField>
-      <Form.Item label=" ">
+      <Form.Item className="vela-inbound-inline-actions" label=" ">
         <Space>
           <Button type="primary" loading={saving} onClick={genMldsa65}>
             {t('pages.inbounds.form.getNewSeed')}

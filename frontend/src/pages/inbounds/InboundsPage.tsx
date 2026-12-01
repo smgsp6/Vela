@@ -46,7 +46,7 @@ const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
 
 import { useInbounds } from './useInbounds';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
-import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
+import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
 import { InboundList } from './list';
 import type { DBInboundRecord, GeneralAction, RowAction } from './list/types';
@@ -86,6 +86,17 @@ type InboundTask = 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 
 interface EditNavigation {
   fromList?: boolean;
   fromSettings?: boolean;
+}
+
+function InboundSubpage({ task, children }: { task?: InboundTask | null; children: ReactNode }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const Page = task ? 'main' : 'div';
+  return (
+    <Page className="vela-inbound-subpage" data-task={task || undefined}>
+      <MobilePanelPageHost value={host}>{children}</MobilePanelPageHost>
+      <div className="vela-inbound-page-host" ref={setHost} />
+    </Page>
+  );
 }
 
 export default function InboundsPage() {
@@ -1203,7 +1214,7 @@ export default function InboundsPage() {
         {!isMobile && taskContent}
       </Layout>
       {formPage && (
-        <div className="vela-inbound-subpage">
+        <InboundSubpage>
           {creating || (formDbInbound && formDbInbound.id === editId) ? (
             <LazyMount when fallback={<PanelLoading />}>
               <InboundFormModal
@@ -1230,10 +1241,10 @@ export default function InboundsPage() {
           ) : (
             <PanelLoading />
           )}
-        </div>
+        </InboundSubpage>
       )}
       {taskPage && (
-        <main className="vela-inbound-subpage" data-task={taskName}>
+        <InboundSubpage task={taskName}>
           {hasRoutedTask ? (
             <MobilePanelPageContext value>{taskContent}</MobilePanelPageContext>
           ) : (
@@ -1243,7 +1254,7 @@ export default function InboundsPage() {
               extra={<Button onClick={closeTaskPage}>{t('appearance.back', { defaultValue: 'Back' })}</Button>}
             />
           )}
-        </main>
+        </InboundSubpage>
       )}
     </ConfigProvider>
   );

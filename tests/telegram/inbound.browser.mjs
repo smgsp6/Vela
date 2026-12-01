@@ -77,7 +77,13 @@ try {
         const isAttach = key === 'clients/bulkAttach';
         const isDetach = key === 'clients/bulkDetach';
         const isGroup = key === 'clients/groups/bulkAdd';
-        if (isSwitch || isImport || isUpdate || isAdd || isAttach || isDetach || isGroup) {
+        const isConfirmedAction = [
+          'inbounds/del/1',
+          'inbounds/1/resetTraffic',
+          'inbounds/1/delAllClients',
+          'inbounds/resetAllTraffics',
+        ].includes(key);
+        if (isSwitch || isImport || isUpdate || isAdd || isAttach || isDetach || isGroup || isConfirmedAction) {
           posts.push({ key, body: request.postData() });
         }
         if (isUpdate) await new Promise((resolve) => setTimeout(resolve, 500));
@@ -492,6 +498,37 @@ try {
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await clone.waitFor({ state: 'hidden' });
 
+    const dismissOrConfirm = async ({ action, label, path, general = false }) => {
+      const openConfirmation = async () => {
+        if (general) {
+          await page.getByRole('button', { name: '通用操作', exact: true }).click();
+          await sheet.getByRole('button', { name: action, exact: true }).click();
+        } else {
+          await selectAction(action);
+        }
+      };
+      await openConfirmation();
+      const dialog = page.getByRole('dialog').filter({
+        has: page.getByRole('button', { name: label, exact: true }),
+      });
+      await dialog.waitFor();
+      assert.equal(posts.some((post) => post.key === path), false);
+      await dialog.getByRole('button', { name: '取消', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(posts.some((post) => post.key === path), false);
+      await openConfirmation();
+      await Promise.all([
+        page.waitForResponse((response) => response.url().endsWith('/' + path)),
+        dialog.getByRole('button', { name: label, exact: true }).click(),
+      ]);
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(posts.filter((post) => post.key === path).length, 1);
+    };
+    await dismissOrConfirm({ action: '重置流量', label: '重置', path: 'inbounds/1/resetTraffic' });
+    await dismissOrConfirm({ action: '重置所有入站流量', label: '重置', path: 'inbounds/resetAllTraffics', general: true });
+    await dismissOrConfirm({ action: '删除所有用户', label: '删除', path: 'inbounds/1/delAllClients' });
+    await dismissOrConfirm({ action: '删除', label: '删除', path: 'inbounds/del/1' });
+
     await rows.first().getByRole('button', { name: '入站信息', exact: true }).click();
     await openTask('stats');
     await taskSurface.getByText('4100', { exact: true }).waitFor();
@@ -549,6 +586,8 @@ try {
     await openTask('attach');
     await taskSurface.getByRole('combobox', { name: '目标入站' }).click();
     const picker = page.locator('.vela-form-picker');
+    assert.equal(await picker.getAttribute('data-mode'), 'page');
+    assert.equal(await picker.getByRole('dialog').count(), 0);
     await picker.getByRole('button', { name: /备用线路/ }).click();
     await picker.getByRole('button', { name: '完成', exact: true }).click();
     attachSucceeds = true;
@@ -632,6 +671,28 @@ try {
       await page.waitForURL('**/panel/inbounds/new');
     };
     await protocol.click();
+    const protocolPage = page.locator('.vela-inbound-page-host .vela-form-picker');
+    const protocolSearch = protocolPage.getByRole('searchbox');
+    const pickerBack = protocolPage.locator('.vela-mobile-panel-back');
+    await protocolPage.waitFor();
+    assert.equal(await protocolPage.getAttribute('data-mode'), 'page');
+    assert.equal(await editor.isVisible(), false);
+    assert.equal(await protocolSearch.evaluate((input) => input === document.activeElement), false);
+    await protocolSearch.fill('VLESS');
+    assert.deepEqual(await protocolPage.locator('.vela-form-picker-options button').allTextContents(), ['vless']);
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await pickerBack.click();
+    await protocolPage.waitFor();
+    assert.equal(await protocolSearch.inputValue(), 'VLESS');
+    assert.equal(await protocolSearch.evaluate((input) => input === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await pickerBack.click();
+    await protocolPage.waitFor({ state: 'hidden' });
+    await page.waitForURL('**/panel/inbounds/new/basic');
+    await protocol.click();
+    await page.screenshot({ path: output + '/' + theme + '-protocol-picker.png', animations: 'disabled' });
     const options = page.locator('.vela-form-picker .vela-form-picker-options button');
     assert.equal(await options.count(), 14);
     const protocolSections = {};
@@ -647,6 +708,24 @@ try {
         const section = await openSection(key);
         const bounds = await section.boundingBox();
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, name + '/' + key);
+        if (name.toLowerCase() === 'http' && key === 'protocol') {
+          await section.getByRole('button', { name: '添加', exact: true }).click();
+          const account = section.locator('.vela-inbound-account');
+          const username = account.getByLabel('用户名', { exact: true });
+          const password = account.getByLabel('密码', { exact: true });
+          await username.fill('合成账户');
+          await password.fill('synthetic-account-value');
+          await password.blur();
+          assert.equal(await password.getAttribute('type'), 'password');
+          assert.ok((await password.boundingBox()).y > (await username.boundingBox()).y);
+          await page.screenshot({ path: output + '/' + theme + '-account.png', animations: 'disabled' });
+          await backToCreate();
+          await openSection(key);
+          assert.equal(await username.inputValue(), '合成账户');
+          assert.equal(await password.inputValue(), 'synthetic-account-value');
+          await account.getByRole('button', { name: '移除', exact: true }).click();
+          assert.equal(await account.count(), 0);
+        }
         await backToCreate();
       }
       protocolSections[name] = keys;
@@ -678,6 +757,17 @@ try {
     await sni.fill('vela.example.invalid');
     await sni.blur();
     await page.screenshot({ path: output + '/' + theme + '-security.png', animations: 'disabled' });
+    await security.getByRole('button', { name: '添加', exact: true }).click();
+    const certificateMode = (label) => security.locator('.ant-radio-button-wrapper').filter({ hasText: label });
+    const certificate = security.getByLabel('公钥', { exact: true });
+    await certificate.fill('/etc/vela-fixture/cert.pem');
+    await certificate.blur();
+    await certificateMode('文件内容').click();
+    assert.equal(await certificate.evaluate((field) => field.tagName), 'TEXTAREA');
+    await certificate.fill('synthetic certificate text');
+    await certificate.blur();
+    await certificateMode('文件路径').click();
+    assert.equal(await certificate.inputValue(), '/etc/vela-fixture/cert.pem');
     await security.locator('.ant-radio-button-wrapper').filter({ hasText: /^无$/ }).click();
     await backToCreate();
     const sniffing = await openSection('sniffing');

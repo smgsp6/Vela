@@ -63,7 +63,7 @@ export default function FallbacksCard({
   return (
     <Card
       size="small"
-      className="mt-12"
+      className="vela-inbound-fallbacks mt-12"
       title={t('pages.inbounds.fallbacks.title') || 'Fallbacks'}
       extra={addButtons}
     >
@@ -78,6 +78,7 @@ export default function FallbacksCard({
         fallbacks.map((record, idx) => (
           <Card
             key={record.rowKey}
+            className="vela-inbound-fallback"
             type="inner"
             size="small"
             style={{ marginBottom: 8 }}

@@ -9,6 +9,7 @@ import './MobilePanelSurface.css';
 const focusable = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
 export const MobilePanelScope = createContext(false);
 export const MobilePanelPageContext = createContext(false);
+export const MobilePanelPageHost = createContext<HTMLElement | null>(null);
 
 interface MobilePanelSurfaceProps {
   title: ReactNode;
@@ -22,6 +23,7 @@ interface MobilePanelSurfaceProps {
   scrollKey?: string;
   id?: string;
   backPriority?: number;
+  nestedPage?: boolean;
 }
 
 export default function MobilePanelSurface({
@@ -36,9 +38,13 @@ export default function MobilePanelSurface({
   scrollKey,
   id,
   backPriority = mode === 'sheet' ? 2 : 1,
+  nestedPage = false,
 }: MobilePanelSurfaceProps) {
   const { t } = useTranslation();
-  const page = useContext(MobilePanelPageContext);
+  const inlinePage = useContext(MobilePanelPageContext);
+  const pageHost = useContext(MobilePanelPageHost);
+  const nestedHost = nestedPage && !inlinePage ? pageHost : null;
+  const page = inlinePage || !!nestedHost;
   const headingId = useId();
   const pane = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
@@ -63,8 +69,15 @@ export default function MobilePanelSurface({
 
   useEffect(() => {
     if (page) {
+      const previous = document.activeElement;
       pane.current?.focus({ preventScroll: true });
-      return;
+      return () => {
+        if (nestedHost && previous instanceof HTMLElement && previous.isConnected) {
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) previous.focus({ preventScroll: true });
+          });
+        }
+      };
     }
     const panel = document.querySelector<HTMLElement>('.vela-panel-surface');
     const previous = document.activeElement;
@@ -82,7 +95,7 @@ export default function MobilePanelSurface({
         previous.focus({ preventScroll: true });
       }
     };
-  }, [page]);
+  }, [page, nestedHost]);
 
   const isClosable = Boolean(onClose);
   useEffect(() => {
@@ -164,5 +177,6 @@ export default function MobilePanelSurface({
       </MobilePanelScope>
     </MobilePanelPageContext>
   );
+  if (nestedHost) return createPortal(surface, nestedHost);
   return page ? surface : createPortal(surface, document.body);
 }

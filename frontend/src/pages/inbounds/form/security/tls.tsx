@@ -99,7 +99,7 @@ function CertRow({
         </Radio.Group>
       </FormField>
       {total > 1 && (
-        <Form.Item label=" ">
+        <Form.Item className="vela-inbound-inline-actions" label=" ">
           <Button size="small" danger onClick={onRemove}>
             <MinusOutlined aria-hidden /> {t('remove')}
           </Button>
@@ -137,7 +137,7 @@ function CertRow({
               />
             </Form.Item>
           )}
-          <Form.Item label=" ">
+          <Form.Item className="vela-inbound-inline-actions" label=" ">
             <Space>
               <Button type="primary" loading={saving} onClick={() => setCertFromPanel(index)}>
                 {t('pages.inbounds.setDefaultCert')}
@@ -307,7 +307,7 @@ function EchKeySection({ saving, getNewEchCert, clearEchCert }: EchKeySectionPro
       >
         <Input placeholder={t('pages.inbounds.form.echDynamicPlaceholder')} />
       </FormField>
-      <Form.Item label=" " style={{ marginBottom: 8 }}>
+      <Form.Item className="vela-inbound-inline-actions" label=" " style={{ marginBottom: 8 }}>
         {helper}
       </Form.Item>
       <FormField
@@ -324,7 +324,7 @@ function EchKeySection({ saving, getNewEchCert, clearEchCert }: EchKeySectionPro
         title={t('pages.inbounds.form.echCdnWarningTitle')}
         description={t('pages.inbounds.form.echCdnWarningBody')}
       />
-      <Form.Item label=" ">
+      <Form.Item className="vela-inbound-inline-actions" label=" ">
         <Space wrap>
           <Button type="primary" loading={saving} onClick={getNewEchCert}>
             {t('pages.inbounds.form.getNewEchCert')}

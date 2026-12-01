@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useContext } from 'react';
 import { Button, Form, Input, Space } from 'antd';
 import { MinusOutlined, PlusOutlined } from '@ant-design/icons';
 import { useFieldArray, useFormContext } from 'react-hook-form';
@@ -6,14 +7,19 @@ import { useFieldArray, useFormContext } from 'react-hook-form';
 import { RandomUtil } from '@/utils';
 import { InputAddon } from '@/components/ui';
 import { FormField } from '@/components/form/rhf';
+import { MobileChoiceContext } from '@/components/form/FormSelect';
 
 export default function AccountsList() {
   const { t } = useTranslation();
+  const mobile = useContext(MobileChoiceContext);
   const { control } = useFormContext();
   const { fields, append, remove } = useFieldArray({ control, name: 'settings.accounts' });
   return (
     <>
-      <Form.Item label={t('pages.inbounds.form.accounts')}>
+      <Form.Item
+        className={mobile ? 'vela-inbound-accounts-heading' : undefined}
+        label={t('pages.inbounds.form.accounts')}
+      >
         <Button
           size="small"
           onClick={() =>
@@ -26,7 +32,24 @@ export default function AccountsList() {
           <PlusOutlined aria-hidden /> {t('add')}
         </Button>
       </Form.Item>
-      {fields.length > 0 && (
+      {mobile ? fields.map((field, idx) => (
+        <div key={field.id} className="vela-inbound-account">
+          <FormField name={['settings', 'accounts', idx, 'user']} label={t('username')}>
+            <Input autoComplete="off" />
+          </FormField>
+          <FormField name={['settings', 'accounts', idx, 'pass']} label={t('password')}>
+            <Input.Password autoComplete="new-password" />
+          </FormField>
+          <button
+            type="button"
+            className="vela-inbound-remove-account"
+            aria-label={t('remove')}
+            onClick={() => remove(idx)}
+          >
+            <MinusOutlined aria-hidden />
+          </button>
+        </div>
+      )) : fields.length > 0 && (
         <Form.Item wrapperCol={{ span: 24 }}>
           {fields.map((field, idx) => (
             <Space.Compact key={field.id} className="mb-8" block>

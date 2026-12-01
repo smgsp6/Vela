@@ -14,7 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import MobilePanelSurface, { MobilePanelScope } from '@/components/MobilePanelSurface';
+import MobilePanelSurface, { MobilePanelPageHost, MobilePanelScope } from '@/components/MobilePanelSurface';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { registerTelegramBackAction } from '@/utils/telegramViewport';
 import './FormSelect.css';
@@ -65,6 +65,7 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
 }: Props<Value, Option>) {
   const { t } = useTranslation();
   const inMobilePanel = useContext(MobilePanelScope);
+  const inPageHost = useContext(MobilePanelPageHost) !== null;
   const { componentDisabled } = ConfigProvider.useConfig();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -84,7 +85,8 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   const search = typeof props.showSearch === 'object' ? props.showSearch : undefined;
   const filter = search?.filterOption ?? props.filterOption;
   const searchable =
-    props.showSearch !== false && (Boolean(props.showSearch) || (multiple && options.length > 5));
+    props.showSearch !== false &&
+    (Boolean(props.showSearch) || ((inPageHost || multiple) && options.length > 5));
   const shown = options.filter(
     (option) =>
       !query ||
@@ -114,13 +116,13 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
 
   const onOpenChange = props.onOpenChange;
   useEffect(() => {
-    if (!open || inMobilePanel) return;
+    if (!open || inMobilePanel || inPageHost) return;
     return registerTelegramBackAction(() => {
       if (dismissMobileKeyboard()) return;
       setOpen(false);
       onOpenChange?.(false);
     }, 3);
-  }, [open, onOpenChange, inMobilePanel]);
+  }, [open, onOpenChange, inMobilePanel, inPageHost]);
   useImperativeHandle(ref, () => ({
     focus: (options) => trigger.current?.focus(options),
     blur: () => trigger.current?.blur(),
@@ -220,7 +222,7 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
         aria-labelledby={props['aria-labelledby']}
         aria-describedby={props['aria-describedby']}
         aria-invalid={props['aria-invalid'] ?? (props.status === 'error' || undefined)}
-        aria-haspopup="dialog"
+        aria-haspopup={inPageHost ? undefined : 'dialog'}
         aria-expanded={open}
         aria-controls={open ? popupId : undefined}
         onClick={openPicker}
@@ -231,10 +233,11 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
         </span>
         <DownOutlined aria-hidden />
       </button>
-      {open && (inMobilePanel ? (
+      {open && (inMobilePanel || inPageHost ? (
         <MobilePanelSurface
           id={popupId}
           mode="sheet"
+          nestedPage
           className="vela-form-picker"
           title={title}
           onClose={close}

@@ -170,7 +170,7 @@ export default function TuicFields() {
         />
       </Form.Item>
 
-      <Form.Item label=" ">
+      <Form.Item className="vela-inbound-inline-actions" label=" ">
         <Space wrap style={{ display: 'flex', flexWrap: 'wrap', width: '100%' }}>
           <Button
             type="primary"
