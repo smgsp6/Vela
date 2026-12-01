@@ -82,6 +82,22 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   font-family: var(--vela-list-font-family);
 }
 
+.vela-inbound-settings .vela-inbound-app-fields .ant-form-item {
+  padding: 5px 12px;
+}
+
+.vela-inbound-settings .ant-form-item-vertical > .ant-form-item-row > .ant-form-item-label {
+  display: flex;
+  padding-block: 0 4px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.vela-inbound-settings .vela-inbound-app-fields .ant-form-item-label > label {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
 .vela-inbound-settings-header {
   display: grid;
   flex: none;
@@ -95,8 +111,8 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
 .vela-inbound-settings-header h1 {
   margin: 0;
   color: var(--vi-text);
-  font-size: 21px;
-  line-height: 26px;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -114,7 +130,7 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   overflow-x: auto;
   color: var(--vi-danger);
   font-size: 13px;
-  line-height: 17px;
+  line-height: 1.25;
   white-space: nowrap;
   scrollbar-width: none;
 }

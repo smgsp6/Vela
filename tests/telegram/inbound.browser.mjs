@@ -207,6 +207,32 @@ try {
     const remark = editor.getByRole('textbox', { name: '备注' });
     await remark.fill('中文草稿');
     await remark.blur();
+    const fieldMetrics = await editor.locator('.vela-inbound-app-fields:visible').evaluate((form) => (
+      Array.from(form.querySelectorAll('.ant-form-item')).slice(0, 4).map((row) => {
+        const label = row.querySelector('.ant-form-item-label > label');
+        const field = row.querySelector('.ant-input, .vela-form-choice, .native-select');
+        const labelStyle = getComputedStyle(label);
+        const labelRect = label.getBoundingClientRect();
+        const fieldRect = field.getBoundingClientRect();
+        return {
+          labelFont: labelStyle.fontSize,
+          labelLineHeight: labelStyle.lineHeight,
+          rowHeight: row.getBoundingClientRect().height,
+          labelGap: fieldRect.top - labelRect.bottom,
+          controlHeight: fieldRect.height,
+        };
+      })
+    ));
+    assert.equal(fieldMetrics.length, 4);
+    for (const row of fieldMetrics) {
+      assert.equal(row.labelFont, '13px');
+      assert.equal(row.labelLineHeight, '16.25px');
+      assert.ok(row.labelGap >= 4 && row.labelGap <= 5, JSON.stringify(row));
+      assert.ok(row.rowHeight >= 68 && row.rowHeight <= 82, JSON.stringify(row));
+      assert.ok(row.controlHeight >= 44, JSON.stringify(row));
+    }
+    assert.equal(await remark.evaluate((input) => getComputedStyle(input).fontSize), '16px');
+    console.log(theme, 'Vela inbound field measurements', JSON.stringify(fieldMetrics));
     const touchInput = await context.newCDPSession(page);
     const swipeSection = async (dx, dy) => {
       const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
