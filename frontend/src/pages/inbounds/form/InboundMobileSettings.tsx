@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } fr
 import { useTranslation } from 'react-i18next';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
-import './InboundMobileEditor.css';
+import './InboundMobileSettings.css';
 
 interface InboundMobileSettingsProps {
   title: string;

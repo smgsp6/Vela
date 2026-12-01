@@ -1,4 +1,3 @@
-import InboundMobileEditor from './InboundMobileEditor';
 import InboundMobileSettings from './InboundMobileSettings';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -1393,10 +1392,10 @@ export default function InboundFormModal({
     <ConfigProvider virtual={false} getPopupContainer={inboundPopupContainer}>
       {messageContextHolder}
       {modalContextHolder}
-      {isMobile ? (
-        open && <FormProvider {...methods}>
-          <MobileChoiceContext value>
-            {useSettingsDirectory ? (
+      {useSettingsDirectory ? (
+        open && (
+          <FormProvider {...methods}>
+            <MobileChoiceContext value>
               <InboundMobileSettings
                 title={title}
                 onClose={onClose}
@@ -1408,22 +1407,9 @@ export default function InboundFormModal({
                 onSave={submit}
                 error={editError}
               />
-            ) : (
-              <InboundMobileEditor
-                title={title}
-                onClose={onClose}
-                activeKey={activeTab}
-                onSectionChange={setActiveTab}
-                sections={mobileSections}
-                footer={
-                  <Button type="primary" loading={saving} onClick={submit}>
-                    {okText}
-                  </Button>
-                }
-              />
-            )}
-          </MobileChoiceContext>
-        </FormProvider>
+            </MobileChoiceContext>
+          </FormProvider>
+        )
       ) : (
         <Modal
           open={open}

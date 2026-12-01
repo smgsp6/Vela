@@ -1,5 +1,6 @@
+import { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Divider, Space, Tabs, Tag, Tooltip } from 'antd';
 import { CopyOutlined, SyncOutlined, DeleteOutlined, DownloadOutlined } from '@ant-design/icons';
@@ -52,6 +53,7 @@ export default function InboundInfoModal({
   lastOnlineMap = {},
 }: InboundInfoModalProps) {
   const { t } = useTranslation();
+  const page = useContext(MobilePanelPageContext);
   const { datepicker } = useDatepicker();
 
   const [inbound, setInbound] = useState<InboundInfo | null>(null);
@@ -1331,7 +1333,9 @@ export default function InboundInfoModal({
       width={640}
       destroyOnHidden
     >
-      <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
+      {page && tabItems.length === 1
+        ? inboundTab
+        : <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />}
     </InboundEditorDialog>
   );
 }

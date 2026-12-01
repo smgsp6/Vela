@@ -62,6 +62,8 @@ try {
     let updateSucceeds = false;
     let addSucceeds = false;
     let attachSucceeds = false;
+    let exposeCloneTargets = false;
+    let nodeCloneSucceeds = false;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -73,7 +75,9 @@ try {
         const isUpdate = key === 'inbounds/update/1';
         const isAdd = key === 'inbounds/add';
         const isAttach = key === 'clients/bulkAttach';
-        if (isSwitch || isImport || isUpdate || isAdd || isAttach) {
+        const isDetach = key === 'clients/bulkDetach';
+        const isGroup = key === 'clients/groups/bulkAdd';
+        if (isSwitch || isImport || isUpdate || isAdd || isAttach || isDetach || isGroup) {
           posts.push({ key, body: request.postData() });
         }
         if (isUpdate) await new Promise((resolve) => setTimeout(resolve, 500));
@@ -89,14 +93,21 @@ try {
           if (!success) msg = '保存失败，请稍后重试。';
         }
         if (isAdd) {
-          success = addSucceeds;
+          const nodeId = new URLSearchParams(request.postData()).get('nodeId');
+          success = exposeCloneTargets && nodeId === '7' ? nodeCloneSucceeds : addSucceeds;
           if (!success) msg = '创建失败，请稍后重试。';
         }
         if (isAttach) {
           success = attachSucceeds;
           if (!success) msg = '附加失败，请稍后重试。';
         }
-        return route.fulfill({ json: { success, msg, obj: fixtures[key] ?? {} } });
+        const obj = key === 'nodes/list' && exposeCloneTargets
+          ? [
+              { id: 7, name: '演示节点', status: 'online', enable: true },
+              { id: 8, name: '离线样例', status: 'offline', enable: true },
+            ]
+          : fixtures[key] ?? {};
+        return route.fulfill({ json: { success, msg, obj } });
       }
       if (url.pathname.endsWith('/csrf-token')) {
         return route.fulfill({ json: { token: 'synthetic-preview-csrf' } });
@@ -449,7 +460,14 @@ try {
     await openTask('import');
     const json = taskSurface.locator('textarea');
     await json.fill('{"remark":"中文草稿"}');
-    await page.evaluate(() => document.activeElement.blur());
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await taskBack.click();
+    await taskBack.click();
+    assert.equal(await json.inputValue(), '{"remark":"中文草稿"}');
+    assert.equal(await json.evaluate((input) => input === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     await page.screenshot({ path: output + '/' + theme + '-import.png', animations: 'disabled' });
     const importRequest = (response) => response.url().endsWith('/inbounds/import');
     await Promise.all([
@@ -477,11 +495,20 @@ try {
     await rows.first().getByRole('button', { name: '入站信息', exact: true }).click();
     await openTask('stats');
     await taskSurface.getByText('4100', { exact: true }).waitFor();
+    const stats = await taskSurface.locator('.vela-inbound-stats').evaluate((card) => {
+      const down = card.querySelector('[data-direction="download"]').getBoundingClientRect();
+      const up = card.querySelector('[data-direction="upload"]').getBoundingClientRect();
+      const row = card.querySelector('.stat-row').getBoundingClientRect();
+      const label = getComputedStyle(card.querySelector('.stat-label'));
+      return [down.top === up.top, down.right <= up.left, row.height, label.fontSize];
+    });
+    assert.deepEqual(stats, [true, true, 52, '17px']);
     await page.screenshot({ path: output + '/' + theme + '-stats.png', animations: 'disabled' });
     await closeTask();
 
     await selectAction('入站信息', 2);
     await openTask('info');
+    await page.screenshot({ path: output + '/' + theme + '-info.png', animations: 'disabled' });
     await closeTask();
 
     await selectAction('导出入站规则');
@@ -489,16 +516,45 @@ try {
     assert.match(await taskSurface.locator('textarea').inputValue(), /日常使用/);
     await closeTask();
 
+    const attachRequest = (response) => response.url().endsWith('/clients/bulkAttach');
+    const attachAction = taskSurface.locator('.vela-mobile-panel-footer .ant-btn-primary');
     await selectAction('附加用户到…');
     await openTask('attach');
-    await closeTask();
+    await taskSurface.getByRole('combobox', { name: '目标入站' }).click();
+    const picker = page.locator('.vela-form-picker');
+    await picker.getByRole('button', { name: /备用线路/ }).click();
+    await picker.getByRole('button', { name: '完成', exact: true }).click();
+    attachSucceeds = true;
+    await Promise.all([page.waitForResponse(attachRequest), attachAction.click()]);
+    await page.waitForURL('**/panel/inbounds');
+    assert.deepEqual(JSON.parse(posts.find((post) => post.key === 'clients/bulkAttach').body), {
+      emails: ['样例当前用户'], inboundIds: [2],
+    });
+    attachSucceeds = false;
+
     await selectAction('分离用户');
     await openTask('detach');
-    await taskSurface.getByText('样例当前用户', { exact: true }).waitFor();
-    await closeTask();
+    await taskSurface.getByRole('checkbox', { name: /样例当前用户/ }).check();
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/clients/bulkDetach')),
+      taskSurface.getByRole('button', { name: '分离用户', exact: true }).click(),
+    ]);
+    await page.waitForURL('**/panel/inbounds');
+    assert.deepEqual(JSON.parse(posts.find((post) => post.key === 'clients/bulkDetach').body), {
+      emails: ['样例当前用户'], inboundIds: [1],
+    });
+
     await selectAction('将用户添加到分组…');
     await openTask('group');
-    await closeTask();
+    await taskSurface.getByRole('textbox').fill('合成分组');
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/clients/groups/bulkAdd')),
+      taskSurface.getByRole('button', { name: '添加', exact: true }).click(),
+    ]);
+    await page.waitForURL('**/panel/inbounds');
+    assert.deepEqual(JSON.parse(posts.find((post) => post.key === 'clients/groups/bulkAdd').body), {
+      emails: ['样例当前用户'], group: '合成分组',
+    });
 
     await selectAction('附加现有用户…');
     await openTask('attach-existing');
@@ -519,12 +575,10 @@ try {
     });
     assert.deepEqual(attachColors, [{ fill: true, mark: true }, { fill: true, mark: true }]);
     await page.screenshot({ path: output + '/' + theme + '-attach.png', animations: 'disabled' });
-    const attachRequest = (response) => response.url().endsWith('/clients/bulkAttach');
-    const attachAction = taskSurface.locator('.vela-mobile-panel-footer .ant-btn-primary');
     await Promise.all([page.waitForResponse(attachRequest), attachAction.click()]);
     await dismissFailure('附加失败，请稍后重试。');
     assert.equal(await client.isChecked(), true);
-    const attachBody = JSON.parse(posts.find((post) => post.key === 'clients/bulkAttach').body);
+    const attachBody = JSON.parse(posts.findLast((post) => post.key === 'clients/bulkAttach').body);
     assert.deepEqual(attachBody, { emails: ['演示用户'], inboundIds: [1] });
     attachSucceeds = true;
     await Promise.all([page.waitForResponse(attachRequest), attachAction.click()]);
@@ -569,6 +623,32 @@ try {
     await page.waitForURL('**/panel/inbounds/1/edit');
     await editBack.click();
     await page.waitForURL('**/panel/inbounds');
+    exposeCloneTargets = true;
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/nodes/list')),
+      page.reload({ waitUntil: 'domcontentloaded' }),
+    ]);
+    await selectAction('克隆');
+    await openTask('clone');
+    const cloneTarget = taskSurface.getByRole('combobox', { name: '部署到' });
+    await cloneTarget.click();
+    await picker.getByRole('button', { name: '演示节点', exact: true }).click();
+    assert.equal(await picker.getByRole('button', { name: /离线样例/ }).isDisabled(), true);
+    await picker.getByRole('button', { name: '完成', exact: true }).click();
+    const cloneAction = taskSurface.locator('.vela-mobile-panel-footer .ant-btn-primary');
+    const postedClones = () => posts.filter((post) => post.key === 'inbounds/add').slice(2).map(
+      (post) => new URLSearchParams(post.body).get('nodeId'),
+    );
+    await cloneAction.click();
+    await dismissFailure('创建失败，请稍后重试。');
+    await cloneTarget.getByText('演示节点', { exact: true }).waitFor();
+    assert.equal(await cloneTarget.getByText('本地面板', { exact: true }).count(), 0);
+    assert.deepEqual(postedClones().map((id) => id === '' ? null : id), [null, '7']);
+    await page.screenshot({ path: output + '/' + theme + '-clone.png', animations: 'disabled' });
+    nodeCloneSucceeds = true;
+    await Promise.all([page.waitForResponse(createRequest), cloneAction.click()]);
+    await page.waitForURL('**/panel/inbounds');
+    assert.deepEqual(postedClones().map((id) => id === '' ? null : id), [null, '7', '7']);
     assert.deepEqual(errors, []);
     await context.close();
   }

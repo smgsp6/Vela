@@ -1,39 +1,3 @@
-.vela-inbound-app-sections {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  border-block-end: 1px solid var(--vi-border);
-}
-
-.vela-inbound-app-sections button {
-  flex: none;
-  min-block-size: 44px;
-  min-inline-size: 44px;
-  padding-inline: 10px;
-  border: 0;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--vi-muted);
-  font: inherit;
-  font-size: 15px;
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-
-.vela-inbound-app-sections button[aria-pressed='true'] {
-  background: var(--vi-raised);
-  color: var(--vi-text);
-  font-weight: 650;
-}
-
-html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .vela-inbound-app-sections {
-  display: none;
-}
-
 .vela-inbound-app-fields {
   border: 1px solid var(--vi-border);
   border-radius: 18px;
@@ -66,10 +30,6 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
 .vela-inbound-app-fields :is(.ant-input-affix-wrapper, .ant-input-number, .native-select, .vela-form-choice) {
   max-inline-size: 100%;
   min-block-size: 44px;
-}
-
-.vela-inbound-app-editor .vela-mobile-panel-footer .ant-btn-primary {
-  min-block-size: var(--vela-action-height, 48px);
 }
 
 .vela-inbound-settings {

@@ -122,6 +122,72 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   overflow-wrap: anywhere;
 }
 
+.vela-inbound-stats > .vela-inbound-summary-pair {
+  border-block-end: 1px solid var(--vi-border);
+}
+
+.vela-inbound-stats .stat-row {
+  display: flex;
+  min-block-size: var(--vela-list-row);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-block: 8px;
+}
+
+.vela-inbound-stats .stat-row + .stat-row {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-inbound-stats .stat-label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  letter-spacing: normal;
+  text-transform: none;
+  opacity: 1;
+}
+
+.vela-inbound-stats .ant-tag {
+  margin-inline-end: 0;
+  font-size: 15px;
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .info-list {
+  padding-inline: 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .info-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  min-block-size: var(--vela-list-row);
+  padding-block: 8px;
+  border-color: var(--vi-border);
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .info-row dt {
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  opacity: 1;
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .link-panel {
+  border-color: var(--vi-border);
+  border-radius: 16px;
+  background: var(--vi-surface);
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .link-panel-header button,
+.vela-inbound-subpage .vela-mobile-panel-page .value-copy {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
 .vela-inbound-summary-meta {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -1,11 +1,13 @@
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag } from 'antd';
 
 import { SizeFormatter, IntlUtil, ColorUtils } from '@/utils';
 import { InfinityIcon } from '@/components/ui';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
+import { MobilePanelPageContext } from '@/components/MobilePanelSurface';
+import { InboundTrafficPair } from '../InboundMobileSummary';
 
 import {
   readStreamHints,
@@ -42,6 +44,7 @@ export default function InboundStatsModal({
   onClose,
 }: InboundStatsModalProps) {
   const { t } = useTranslation();
+  const page = useContext(MobilePanelPageContext);
   // The expiry tag colours against the current time; a state-backed clock keeps
   // render pure and still refreshes the tag while the modal stays open.
   const [now, setNow] = useState(() => Date.now());
@@ -62,7 +65,8 @@ export default function InboundStatsModal({
       destroyOnHidden
     >
       {record && (
-        <div className="card-stats">
+        <div className={page ? 'vela-inbound-summary vela-inbound-stats' : 'card-stats'}>
+          {page && <InboundTrafficPair down={record.down} up={record.up} />}
           <div className="stat-row">
             <span className="stat-label">{t('pages.inbounds.protocol')}</span>
             <Tag color="purple">{record.protocol}</Tag>

@@ -1,19 +1,19 @@
 @media (max-width: 768px) {
   html body
-    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-app-editor)
+    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-settings)
     .ant-checkbox-checked:not(.ant-checkbox-disabled) {
     border-color: var(--vela-main-button);
     background: var(--vela-main-button);
   }
 
   html body
-    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-app-editor)
+    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-settings)
     .ant-checkbox-checked:not(.ant-checkbox-disabled)::after {
     border-color: var(--vela-main-ink);
   }
 
   html body
-    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-app-editor)
+    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-settings)
     .ant-checkbox-indeterminate:not(.ant-checkbox-disabled)::after {
     background: var(--vela-main-button);
   }

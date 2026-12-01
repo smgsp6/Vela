@@ -406,7 +406,7 @@
 
   html
     body
-    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-app-editor)
+    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-settings)
     .ant-switch:not(.api-docs-page *, .vela-appearance *) {
     width: 40px;
     min-width: 40px;
@@ -415,13 +415,13 @@
   }
   html
     body
-    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-app-editor)
+    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-settings)
     .ant-switch:not(.api-docs-page *, .vela-appearance *).ant-switch-checked:not(:disabled) {
     background: var(--vela-switch-on);
   }
   html
     body
-    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-app-editor)
+    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-settings)
     .ant-switch:not(.api-docs-page *, .vela-appearance *)
     .ant-switch-handle {
     inset-block: 4px auto;
@@ -431,14 +431,14 @@
   }
   html
     body
-    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-app-editor)
+    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-settings)
     .ant-switch:not(.api-docs-page *, .vela-appearance *).ant-switch-checked
     .ant-switch-handle {
     inset-inline-start: 20px;
   }
   html
     body
-    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-app-editor)
+    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-settings)
     .ant-switch:not(.api-docs-page *, .vela-appearance *)
     .ant-switch-handle::before {
     inset: 0;
@@ -447,7 +447,7 @@
   }
   html
     body
-    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-app-editor)
+    :is(.vela-panel-surface, .vela-mobile-editor, .vela-inbound-settings)
     .ant-switch:not(.api-docs-page *, .vela-appearance *).ant-switch-checked
     .ant-switch-handle::before {
     background: var(--vela-switch-on-knob);
