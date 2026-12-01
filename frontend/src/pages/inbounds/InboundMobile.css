@@ -9,6 +9,15 @@
   background: var(--vi-page);
 }
 
+.vela-inbound-edit-notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 12px;
+  background: var(--vi-surface);
+  color: var(--vi-warning);
+}
+
 @media (min-width: 375px) and (max-width: 768px) and (orientation: portrait) {
   [data-vela-telegram-title] .vela-inbound-edit-route {
     padding-block-start: var(--vela-panel-safe-top);

@@ -14,6 +14,7 @@ interface InboundMobileSettingsProps {
   saveLabel: string;
   saving: boolean;
   onSave: () => Promise<void>;
+  error: { text: string; section?: string } | null;
 }
 
 interface SectionDrag {
@@ -34,6 +35,7 @@ export default function InboundMobileSettings({
   saveLabel,
   saving,
   onSave,
+  error,
 }: InboundMobileSettingsProps) {
   const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -41,6 +43,7 @@ export default function InboundMobileSettings({
   const savingNow = useRef(false);
   const activeIndex = sections.findIndex(({ key }) => key === activeKey);
   const opened = sections[activeIndex];
+  const errorSection = sections.find(({ key }) => key === error?.section && key !== activeKey);
 
   useLayoutEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
@@ -157,7 +160,15 @@ export default function InboundMobileSettings({
         >
           <LeftOutlined aria-hidden />
         </button>
-        <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{opened?.label ?? title}</h1>
+        <div className="vela-inbound-settings-title">
+          <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{opened?.label ?? title}</h1>
+          {error && (
+            <div className="vela-inbound-settings-feedback" role="alert" tabIndex={0}>
+              {errorSection && <>{errorSection.label} · </>}
+              {error.text}
+            </div>
+          )}
+        </div>
         <button
           type="button"
           className="vela-inbound-settings-save"

@@ -204,6 +204,7 @@ interface InboundFormModalProps {
   availableNodesFetched?: boolean;
   editSection?: string;
   onEditSectionChange?: (section: string) => void;
+  onEditNotice?: (notice: string) => void;
 }
 
 function buildAddModeValues(): InboundFormValues {
@@ -264,6 +265,7 @@ export default function InboundFormModal({
   availableNodesFetched = true,
   editSection,
   onEditSectionChange,
+  onEditNotice,
 }: InboundFormModalProps) {
   const { t } = useTranslation();
   const uid = useId();
@@ -282,6 +284,7 @@ export default function InboundFormModal({
   const [localTab, setLocalTab] = useState('basic');
   const activeTab = editSection ?? localTab;
   const setActiveTab = onEditSectionChange ?? setLocalTab;
+  const [editError, setEditError] = useState<{ text: string; section?: string } | null>(null);
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -294,7 +297,16 @@ export default function InboundFormModal({
     removeFallback,
     moveFallback,
     addAllFallbacks,
-  } = useInboundFallbacks(dbInbound, dbInbounds);
+  } = useInboundFallbacks(dbInbound, dbInbounds, useSettingsDirectory);
+
+  function reportError(text: string, section?: string) {
+    if (useSettingsDirectory) {
+      setEditError({ text, section });
+    } else {
+      if (section) setLocalTab(section);
+      messageApi.error(text);
+    }
+  }
 
   const selectableNodes = (availableNodes || []).filter((n) => n.enable);
   const protocol = (useWatch({ control, name: 'protocol' }) ?? '') as string;
@@ -461,8 +473,11 @@ export default function InboundFormModal({
     if (!authId) return;
     setSaving(true);
     try {
-      const msg = await HttpUtil.get('/panel/api/server/getNewVlessEnc');
-      if (!msg?.success) return;
+      const msg = await HttpUtil.get('/panel/api/server/getNewVlessEnc', undefined, { silent: useSettingsDirectory });
+      if (!msg?.success) {
+        if (useSettingsDirectory) reportError(msg?.msg || t('somethingWentWrong'));
+        return;
+      }
       const obj = msg.obj as {
         auths?: { decryption: string; encryption: string; label?: string; id?: string }[];
       };
@@ -627,27 +642,22 @@ export default function InboundFormModal({
     const parsed = InboundFormSchema.safeParse(values);
     if (!parsed.success) {
       const issues = parsed.error.issues;
-      setActiveTab(tabForValidationPath(issues[0].path));
-      messageApi.error(formatInboundValidation(issues, values, t));
-      console.error(
-        '[InboundFormModal] schema validation failed:',
-        issues.map((issue) => formatInboundIssue(issue, values, t)),
-      );
+      reportError(formatInboundValidation(issues, values, t), tabForValidationPath(issues[0].path));
       return;
     }
     if (saving) return;
     if (!fallbacksLoaded) {
-      messageApi.error(t('pages.inbounds.fallbacks.saveFailed'));
+      reportError(t('pages.inbounds.fallbacks.saveFailed'));
       return;
     }
     if (!isFallbackHost && fallbacks.length > 0) {
-      setActiveTab('protocol');
-      messageApi.error(
+      reportError(
         t(
           hasVlessDecryption
             ? 'pages.inbounds.fallbacks.decryptionConflict'
             : 'pages.inbounds.fallbacks.needsTls',
         ),
+        'protocol',
       );
       return;
     }
@@ -656,7 +666,7 @@ export default function InboundFormModal({
       // Persist an explicit removal before the backend checks the new decryption setting.
       if (!isFallbackHost && hasStoredFallbacks && dbInbound) {
         if (!(await saveFallbacks(dbInbound.id))) {
-          messageApi.error(t('pages.inbounds.fallbacks.saveFailed'));
+          reportError(t('pages.inbounds.fallbacks.saveFailed'));
           return;
         }
       }
@@ -665,14 +675,15 @@ export default function InboundFormModal({
       const url = existingId
         ? `/panel/api/inbounds/update/${existingId}`
         : '/panel/api/inbounds/add';
-      const msg = await HttpUtil.post(url, payload);
+      const msg = await HttpUtil.post(url, payload, { silent: useSettingsDirectory });
+      if (useSettingsDirectory && !msg?.success) reportError(msg?.msg || t('somethingWentWrong'));
       if (msg?.success) {
-        const obj = msg.obj as { id?: number; Id?: number } | null;
+        const obj = msg.obj as { id?: number; Id?: number; nodePending?: boolean } | null;
         const masterId = existingId ?? obj?.id ?? obj?.Id ?? 0;
         if (isFallbackHost && masterId) {
           savedInboundId.current = masterId;
           if (!(await saveFallbacks(masterId))) {
-            messageApi.error(t('pages.inbounds.fallbacks.saveFailed'));
+            reportError(t('pages.inbounds.fallbacks.saveFailed'));
             return;
           }
         }
@@ -688,6 +699,9 @@ export default function InboundFormModal({
             headers: { 'Content-Type': 'application/json' },
           });
         }
+        if (useSettingsDirectory && obj?.nodePending) {
+          onEditNotice?.(t('pages.inbounds.toasts.savedNodeOfflineWillSync'));
+        }
         onSaved();
         onClose();
       }
@@ -700,12 +714,16 @@ export default function InboundFormModal({
    * Field errors render inline, but every tab is force-rendered, so an error on
    * a hidden tab looks like a dead Save button — jump to it and say what broke.
    */
-  const submit = methods.handleSubmit(saveValues, (errors) => {
+  const submitForm = methods.handleSubmit(saveValues, (errors) => {
     const issue = firstRhfValidationIssue(errors);
     if (!issue) return;
-    setActiveTab(tabForValidationPath(issue.path));
-    messageApi.error(formatInboundIssue(issue, methods.getValues(), t));
+    reportError(formatInboundIssue(issue, methods.getValues(), t), tabForValidationPath(issue.path));
   });
+
+  function submit() {
+    if (useSettingsDirectory) setEditError(null);
+    return submitForm();
+  }
 
   const title =
     mode === 'edit' ? t('pages.inbounds.modifyInbound') : t('pages.inbounds.addInbound');
@@ -1375,6 +1393,7 @@ export default function InboundFormModal({
                 saveLabel={t('save')}
                 saving={saving}
                 onSave={submit}
+                error={editError}
               />
             ) : (
               <InboundMobileEditor

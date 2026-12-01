@@ -213,6 +213,7 @@ export default function InboundsPage() {
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [formDbInbound, setFormDbInbound] = useState<DBInbound | null>(null);
   const [unavailableEditId, setUnavailableEditId] = useState<number | null>(null);
+  const [editNotice, setEditNotice] = useState('');
 
   useEffect(() => {
     if (editMatch && !isMobile) void navigate('/inbounds', { replace: true });
@@ -568,6 +569,7 @@ export default function InboundsPage() {
   const openEdit = useCallback((dbInbound: DBInbound) => {
     setFormDbInbound(dbInbound);
     if (isMobile) {
+      setEditNotice('');
       listOffset.current = listViewport.current?.scrollTop ?? null;
       void navigate(`/inbounds/${dbInbound.id}/edit`, { state: { fromList: true } });
     } else {
@@ -844,6 +846,9 @@ export default function InboundsPage() {
                 onAdd={fetched && hostsFetched && !fetchError && !hostsError ? onAddInbound : undefined}
               />
             )}
+            {isMobile && editNotice && (
+              <p className="vela-inbound-edit-notice" role="status">{editNotice}</p>
+            )}
             <Spin
               aria-live="off"
               spinning={!isMobile && (!fetched || !hostsFetched)}
@@ -1088,6 +1093,7 @@ export default function InboundsPage() {
                 availableNodesFetched={nodesFetched}
                 editSection={editSection}
                 onEditSectionChange={goToEditSection}
+                onEditNotice={setEditNotice}
               />
             </LazyMount>
           ) : !editId || !Number.isSafeInteger(editId) || editId < 1 || unavailableEditId === editId ? (

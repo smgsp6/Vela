@@ -7,7 +7,11 @@ import { coerceInboundJsonField, type DBInbound } from '@/models/dbinbound';
 // Fallback rows for VLESS/Trojan TLS inbounds: state + the load/save/derive
 // and add/update/remove/move handlers, plus the eligible-child option list.
 // Lifted out of InboundFormModal so the modal body stays focused on layout.
-export function useInboundFallbacks(dbInbound: DBInbound | null, dbInbounds: DBInbound[]) {
+export function useInboundFallbacks(
+  dbInbound: DBInbound | null,
+  dbInbounds: DBInbound[],
+  silent = false,
+) {
   const fallbackKeyRef = useRef(0);
   const [fallbacks, setFallbacks] = useState<FallbackRow[]>([]);
   const [hasStoredFallbacks, setHasStoredFallbacks] = useState(false);
@@ -28,7 +32,7 @@ export function useInboundFallbacks(dbInbound: DBInbound | null, dbInbounds: DBI
       setFallbacks([]);
       return;
     }
-    const msg = await HttpUtil.get(`/panel/api/inbounds/${masterId}/fallbacks`);
+    const msg = await HttpUtil.get(`/panel/api/inbounds/${masterId}/fallbacks`, undefined, { silent });
     if (!msg?.success || !Array.isArray(msg.obj)) {
       setFallbacks([]);
       return;
@@ -73,6 +77,7 @@ export function useInboundFallbacks(dbInbound: DBInbound | null, dbInbounds: DBI
         })),
     };
     const msg = await HttpUtil.post(`/panel/api/inbounds/${masterId}/fallbacks`, payload, {
+      silent,
       headers: { 'Content-Type': 'application/json' },
     });
     if (msg?.success) setHasStoredFallbacks(payload.fallbacks.length > 0);

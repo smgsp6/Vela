@@ -65,7 +65,8 @@ try {
         if (isSwitch || isImport || isUpdate) posts.push({ key, body: request.postData() });
         if (isUpdate) await new Promise((resolve) => setTimeout(resolve, 500));
         const success = isSwitch ? switchSucceeds : isUpdate ? updateSucceeds : !isImport;
-        return route.fulfill({ json: { success, msg: '', obj: fixtures[key] ?? {} } });
+        const msg = isUpdate && !success ? '保存失败，请稍后重试。' : '';
+        return route.fulfill({ json: { success, msg, obj: fixtures[key] ?? {} } });
       }
       if (url.pathname.endsWith('/csrf-token')) {
         return route.fulfill({ json: { token: 'synthetic-preview-csrf' } });
@@ -289,6 +290,20 @@ try {
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
 
+    const editorPositions = () => page.evaluate(() => Object.fromEntries([
+      '.vela-brand-header[data-panel]',
+      '.vela-inbound-settings-header',
+      '.vela-inbound-settings-header h1',
+      '.vela-inbound-settings-save',
+      '.vela-inbound-settings-scroll',
+      '.vela-inbound-app-fields:not([hidden]) .ant-form-item',
+    ].map((selector) => {
+      const item = document.querySelector(selector);
+      const { top, left, width, height } = item.getBoundingClientRect();
+      return [selector, [top, left, width, height, item.scrollTop]];
+    })));
+    const beforeFailure = await editorPositions();
+    await page.screenshot({ path: output + '/' + theme + '-before-save.png', animations: 'disabled' });
     const editRequest = (response) => response.url().endsWith('/inbounds/update/1');
     const failedUpdate = page.waitForResponse(editRequest);
     await editSave.click();
@@ -297,6 +312,11 @@ try {
     await editSave.evaluate((button) => button.click());
     await failedUpdate;
     await editSave.getByText('保存', { exact: true }).waitFor();
+    const saveError = editor.getByRole('alert');
+    await saveError.getByText('保存失败，请稍后重试。', { exact: true }).waitFor();
+    assert.deepEqual(await editorPositions(), beforeFailure, 'save errors keep the layout and scroll position');
+    assert.equal(await page.locator('.ant-message-notice').count(), 0);
+    await page.screenshot({ path: output + '/' + theme + '-save-error.png', animations: 'disabled' });
     const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
     assert.equal(rejectedEdits.length, 1);
     assert.equal(new URLSearchParams(rejectedEdits[0].body).get('remark'), '中文草稿');
