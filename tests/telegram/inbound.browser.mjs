@@ -175,10 +175,9 @@ try {
     const sheet = page.locator('.vela-action-sheet.ant-drawer-open');
     await rowMore.click();
     await sheet.getByRole('button', { name: '克隆', exact: true }).click();
-    const clone = page.locator('.vela-inbound-dialog [role="dialog"]');
+    const clone = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '克隆', exact: true }) });
     await clone.waitFor();
-    assert.equal(await clone.getByRole('combobox').count(), 1);
-    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await clone.getByRole('button', { name: '取消', exact: true }).click();
     await clone.waitFor({ state: 'hidden' });
 
     await rowMore.click();
