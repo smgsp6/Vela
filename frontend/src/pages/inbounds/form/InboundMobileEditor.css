@@ -109,6 +109,7 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
 }
 
 .vela-inbound-settings-header h1 {
+  inline-size: 100%;
   margin: 0;
   color: var(--vi-text);
   font-size: var(--vela-list-font);
@@ -120,13 +121,16 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
 
 .vela-inbound-settings-title {
   position: relative;
-  align-self: start;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
   min-inline-size: 0;
-  padding-block-start: 7px;
 }
 
 .vela-inbound-settings-feedback {
-  margin-block-start: 2px;
+  position: absolute;
+  inset-block-start: calc(50% + var(--vela-list-font) * var(--vela-list-line-height) / 2 + 1px);
+  inset-inline: 0;
   overflow-x: auto;
   color: var(--vi-danger);
   font-size: 13px;

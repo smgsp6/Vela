@@ -195,6 +195,13 @@ try {
       return header.top - brand.bottom;
     });
     assert.ok(clearance >= 0 && clearance <= 8, 'the edit header starts below the Vela brand');
+    const toolbarCenters = await editor.locator('.vela-inbound-settings-header').evaluate((header) => (
+      Array.from(header.querySelectorAll('h1, button'), (control) => {
+        const { top, height } = control.getBoundingClientRect();
+        return top + height / 2;
+      })
+    ));
+    assert.ok(Math.max(...toolbarCenters) - Math.min(...toolbarCenters) <= 0.5, JSON.stringify(toolbarCenters));
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     const rowSizes = await sections.evaluateAll((buttons) =>
@@ -340,6 +347,9 @@ try {
     await editSave.getByText('保存', { exact: true }).waitFor();
     const saveError = editor.getByRole('alert');
     await saveError.getByText('保存失败，请稍后重试。', { exact: true }).waitFor();
+    assert.equal(await saveError.evaluate((alert) => (
+      alert.getBoundingClientRect().bottom <= alert.closest('header').getBoundingClientRect().bottom
+    )), true);
     assert.deepEqual(await editorPositions(), beforeFailure, 'save errors keep the layout and scroll position');
     assert.equal(await page.locator('.ant-message-notice').count(), 0);
     await page.screenshot({ path: output + '/' + theme + '-save-error.png', animations: 'disabled' });
