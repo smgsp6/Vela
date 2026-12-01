@@ -187,18 +187,30 @@
 
 .vela-inbound-phone-name strong,
 .vela-inbound-phone-name small {
+  min-inline-size: 0;
   line-height: var(--vela-list-line-height);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .vela-inbound-phone-name strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--vela-list-font);
   font-weight: 630;
 }
 
 .vela-inbound-phone-name small {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  overflow: hidden;
   color: var(--vi-muted);
   font-size: 15px;
+}
+
+.vela-inbound-phone-protocol {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .vela-inbound-phone-name .inbound-host-remarks {

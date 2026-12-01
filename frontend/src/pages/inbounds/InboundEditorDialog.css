@@ -34,10 +34,15 @@
     margin-block-start: 8px;
   }
 
-  .vela-inbound-mobile-editor .vela-mobile-editor-scroll {
+  html .vela-inbound-mobile-editor .vela-mobile-editor-scroll {
     flex: 1;
     padding-block-start: 0;
     scroll-padding-block: 12px;
+  }
+
+  html .vela-inbound-mobile-editor .vela-mobile-editor-sections button[aria-pressed='true'] {
+    border-color: var(--vi-border);
+    background: var(--vi-surface);
   }
 
   html[data-vela-keyboard] .vela-inbound-mobile-editor:focus-within .vela-mobile-editor-sections {

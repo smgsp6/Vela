@@ -45,11 +45,31 @@ jobs:
       - name: Build the Vela frontend
         working-directory: frontend
         run: ./node_modules/.bin/vite build --outDir ../internal/web/dist --emptyOutDir
+      - name: Prepare the reviewed Chinese preview font
+        run: |
+          set -euo pipefail
+          fonts_dir="$RUNNER_TEMP/vela-fonts"
+          mkdir -p "$fonts_dir" "$RUNNER_TEMP/vela-font-cache"
+          font_url="https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf"
+          curl --proto '=https' --fail --location --silent --show-error --retry 2 \
+            "$font_url" -o "$fonts_dir/NotoSansCJKsc-Regular.otf"
+          printf '%s  %s\n' 2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b \
+            "$fonts_dir/NotoSansCJKsc-Regular.otf" | sha256sum --strict -c -
+          cat > "$RUNNER_TEMP/vela-fonts.conf" <<EOF
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <include>/etc/fonts/fonts.conf</include>
+            <dir>$fonts_dir</dir>
+            <cachedir>$RUNNER_TEMP/vela-font-cache</cachedir>
+          </fontconfig>
+          EOF
+          printf 'FONTCONFIG_FILE=%s\n' "$RUNNER_TEMP/vela-fonts.conf" >> "$GITHUB_ENV"
       - name: Exercise inbound screens with synthetic data
         run: |
           set -euo pipefail
           google-chrome --version
-          ./frontend/node_modules/.bin/vite frontend --host 127.0.0.1 --port 5173 --strictPort &
+          ./frontend/node_modules/.bin/vite preview frontend --host 127.0.0.1 --port 5173 --strictPort &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in {1..20}; do

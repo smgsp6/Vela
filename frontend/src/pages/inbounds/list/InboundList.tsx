@@ -324,8 +324,14 @@ export default function InboundList({
                     else onRowAction({ key: 'edit', dbInbound: record });
                   }}
                 >
-                  <strong>{name}<HostRemarksSuffix remarks={remarks} /></strong>
-                  <small>{record.remark ? `#${record.id} · ` : null} {String(record.protocol).toUpperCase()} · {record.port}</small>
+                  <strong title={name}>{name}<HostRemarksSuffix remarks={remarks} /></strong>
+                  <small>
+                    {record.remark && <span>#{record.id} ·</span>}
+                    <span className="vela-inbound-phone-protocol" title={record.protocol}>
+                      {String(record.protocol).toUpperCase()}
+                    </span>
+                    <span>· {record.port}</span>
+                  </small>
                 </button>
                 {!selecting && (
                   <>

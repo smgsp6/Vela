@@ -28,6 +28,7 @@ const fixtures = {
   'clients/onlinesByGuid': {},
   'clients/activeInbounds': {},
   'clients/lastOnline': {},
+  'clients/list': [{ email: '演示用户', enable: true, group: '演示分组', inboundIds: [] }],
   'setting/all': {},
   'setting/defaultSettings': {},
   'inbounds/get/1': records[0],
@@ -98,7 +99,7 @@ try {
         up: rect(card.querySelector('[data-direction="upload"]')),
         card: rect(card),
         search: rect(document.querySelector('.vela-inbound-phone-searchbar')),
-        row: rect(document.querySelector('[data-inbound-id]')),
+        rows: Array.from(document.querySelectorAll('[data-inbound-id]'), rect),
         slider: rect(document.querySelector('.vela-slide-add[data-variant="inbound"]')),
       };
     });
@@ -106,15 +107,11 @@ try {
     assert.ok(boxes.down.x < boxes.up.x);
     assert.ok(boxes.down.x + boxes.down.width <= boxes.up.x);
     assert.equal(boxes.search.y - boxes.card.bottom, 12);
-    assert.equal(boxes.row.height, 68);
+    assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
     assert.equal(boxes.slider.height, 80);
     assert.equal(await rows.count(), 3);
     console.log(theme, JSON.stringify(boxes));
     await page.screenshot({ path: output + '/' + theme + '-list.png', animations: 'disabled' });
-    if (theme === 'light') {
-      await context.close();
-      continue;
-    }
 
     const search = page.locator('.vela-phone-search input');
     await search.fill('备用');
@@ -151,7 +148,7 @@ try {
     }
     await sections.first().click();
     assert.equal(await remark.inputValue(), '中文草稿');
-    await page.screenshot({ path: output + '/dark-editor.png', animations: 'disabled' });
+    await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await editor.waitFor({ state: 'hidden' });
 
@@ -162,9 +159,36 @@ try {
     const json = importer.locator('textarea');
     await json.fill('{"remark":"中文草稿"}');
     await page.evaluate(() => document.activeElement.blur());
-    await page.screenshot({ path: output + '/dark-import.png', animations: 'disabled' });
+    const importRequest = (response) => response.url().endsWith('/inbounds/import');
+    await Promise.all([
+      page.waitForResponse(importRequest),
+      importer.getByRole('button', { name: '导入', exact: true }).click(),
+    ]);
+    const importBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/import').body);
+    assert.equal(importBody.get('data'), '{"remark":"中文草稿"}');
+    assert.equal(await json.inputValue(), '{"remark":"中文草稿"}');
+    await page.screenshot({ path: output + '/' + theme + '-import.png', animations: 'disabled' });
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await importer.waitFor({ state: 'hidden' });
+
+    const rowMore = rows.first().getByRole('button', { name: '更多', exact: true });
+    const sheet = page.locator('.vela-action-sheet.ant-drawer-open');
+    await rowMore.click();
+    await sheet.getByRole('button', { name: '克隆', exact: true }).click();
+    const clone = page.locator('.vela-inbound-dialog [role="dialog"]');
+    await clone.waitFor();
+    assert.equal(await clone.getByRole('combobox').count(), 1);
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await clone.waitFor({ state: 'hidden' });
+
+    await rowMore.click();
+    await sheet.getByRole('button', { name: '附加现有用户…', exact: true }).click();
+    const attach = page.locator('.vela-inbound-dialog [role="dialog"]');
+    await attach.getByText('演示用户', { exact: true }).waitFor();
+    await attach.getByRole('checkbox', { name: /演示用户/ }).check();
+    await page.screenshot({ path: output + '/' + theme + '-attach.png', animations: 'disabled' });
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await attach.waitFor({ state: 'hidden' });
 
     const slider = page.locator('.vela-slide-add[data-variant="inbound"]');
     await slider.focus();
