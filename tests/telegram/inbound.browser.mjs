@@ -41,6 +41,17 @@ const fixtures = {
   'clients/groups': [{ name: '演示分组' }],
   'inbounds/1/fallbacks': [],
   'inbounds/allLinks': ['vela-synthetic-export-one', 'vela-synthetic-export-two'],
+  'server/scanRealityTargets': [{
+    target: 'preview.example.invalid:443',
+    feasible: true,
+    tlsVersion: 'TLS 1.3',
+    alpn: 'h2',
+    certSubject: 'Synthetic certificate',
+    certIssuer: 'Synthetic issuer',
+    certValid: true,
+    certChainBytes: 4000,
+    latencyMs: 12,
+  }],
 };
 const output = 'test-artifacts/inbound';
 await mkdir(output, { recursive: true });
@@ -771,6 +782,23 @@ try {
           await advancedLink.click();
           assert.equal(await authTimeout.inputValue(), '17');
           await advancedOptions.locator('.vela-mobile-panel-back').click();
+        }
+        if (name.toLowerCase() === 'vless' && key === 'security') {
+          const securityOption = (value) => section.locator('.ant-radio-button-wrapper').filter({ hasText: value });
+          await securityOption(/^Reality$/).click();
+          await section.getByRole('button', { name: '查找备用', exact: true }).click();
+          const reviewPage = page.locator('.vela-inbound-page-host .vela-inbound-dialog');
+          const result = reviewPage.locator('.vela-inbound-result-card');
+          await result.getByText('preview.example.invalid:443', { exact: true }).waitFor();
+          assert.equal(await reviewPage.getAttribute('data-mode'), 'page');
+          assert.equal(await result.getByText('Synthetic certificate · Synthetic issuer', { exact: true }).count(), 1);
+          const bounds = await result.boundingBox();
+          assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390);
+          await page.screenshot({ path: output + '/' + theme + '-security-review.png', animations: 'disabled' });
+          await result.getByRole('button', { name: '使用', exact: true }).click();
+          await reviewPage.waitFor({ state: 'hidden' });
+          await section.locator('.vela-inbound-result-card').getByText('preview.example.invalid:443', { exact: true }).waitFor();
+          await securityOption(/^无$/).click();
         }
         await backToCreate();
       }

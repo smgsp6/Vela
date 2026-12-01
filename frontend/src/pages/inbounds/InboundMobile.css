@@ -156,6 +156,64 @@
   font-size: 15px;
 }
 
+.vela-inbound-result-list {
+  display: grid;
+  gap: 12px;
+}
+
+.vela-inbound-result-card {
+  min-inline-size: 0;
+  padding: 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-result-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.vela-inbound-result-card dl {
+  margin: 8px 0;
+}
+
+.vela-inbound-result-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: baseline;
+  gap: 8px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--vi-border);
+  font-size: 15px;
+}
+
+.vela-inbound-result-card dd {
+  margin: 0;
+}
+
+.vela-inbound-result-card :is(p, dt) {
+  color: var(--vi-muted);
+}
+
+.vela-inbound-result-card button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.vela-inbound-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
 .vela-inbound-page-host .vela-form-picker .vela-form-picker-options {
   overflow: hidden;
   border: 1px solid var(--vi-border);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Divider, Form, Space, Switch, Table, Tag, Typography } from 'antd';
 import type { MessageInstance } from 'antd/es/message/interface';
@@ -6,6 +6,7 @@ import { DeleteOutlined, SearchOutlined, SwapOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs';
 import { useWatch } from 'react-hook-form';
 
+import { MobileChoiceContext } from '@/components/form/FormSelect';
 import { HttpUtil } from '@/utils';
 import type { RealityScanResult, RealityWatchEntry, RealityWatchStatus } from '@/generated/types';
 import RealityTargetScannerModal from './RealityTargetScannerModal';
@@ -34,6 +35,7 @@ export default function RealityWatchSection({
   onSwitched,
 }: Props) {
   const { t } = useTranslation();
+  const mobile = useContext(MobileChoiceContext);
   const uid = useId();
   const [status, setStatus] = useState<RealityWatchStatus | null>(null);
   const [spares, setSpares] = useState<string[]>([]);
@@ -137,6 +139,53 @@ export default function RealityWatchSection({
     <Tag color="success">{t('pages.inbounds.realityWatch.working')}</Tag>
   );
 
+  function spareStatus(target: string) {
+    const res = tests[target];
+    return res ? (
+      <Tag color={res.feasible ? 'success' : 'error'} title={res.reason}>
+        {res.feasible
+          ? `${t('pages.inbounds.realityWatch.testOk')}${res.latencyMs > 0 ? ` · ${res.latencyMs} ms` : ''}`
+          : t('pages.inbounds.realityWatch.testFailed')}
+      </Tag>
+    ) : (
+      <Button
+        size="small"
+        loading={busy === 'test:' + target || (busy === 'testAll' && !tests[target])}
+        onClick={() => test(target)}
+      >
+        {t('pages.inbounds.realityWatch.test')}
+      </Button>
+    );
+  }
+
+  function spareActions(target: string) {
+    return (
+      <Space size={4}>
+        {!isDraft && (
+          <Button
+            size="small"
+            icon={<SwapOutlined aria-hidden />}
+            aria-label={t('pages.inbounds.realityWatch.switchNow')}
+            title={t('pages.inbounds.realityWatch.switchNow')}
+            loading={busy === 'switch:' + target}
+            disabled={dirty || onNode}
+            onClick={() => switchTo(target)}
+          />
+        )}
+        <Button
+          size="small"
+          danger
+          icon={<DeleteOutlined aria-hidden />}
+          aria-label={t('delete')}
+          onClick={() => {
+            setSpares(spares.filter((s) => s !== target));
+            setDirty(true);
+          }}
+        />
+      </Space>
+    );
+  }
+
   return (
     <>
       <Divider>{t('pages.inbounds.realityWatch.title')}</Divider>
@@ -186,66 +235,36 @@ export default function RealityWatchSection({
         wrapperCol={{ span: 24 }}
       >
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Table
-            size="small"
-            rowKey={(r) => r}
-            pagination={false}
-            dataSource={spares}
-            locale={{ emptyText: t('pages.inbounds.realityWatch.noSpares') }}
-            columns={[
-              { title: t('pages.inbounds.form.target'), render: (_, r: string) => r },
-              {
-                title: t('pages.inbounds.realityWatch.realTest'),
-                width: 190,
-                render: (_, r: string) => {
-                  const res = tests[r];
-                  return res ? (
-                    <Tag color={res.feasible ? 'success' : 'error'} title={res.reason}>
-                      {res.feasible
-                        ? `${t('pages.inbounds.realityWatch.testOk')}${res.latencyMs > 0 ? ` · ${res.latencyMs} ms` : ''}`
-                        : t('pages.inbounds.realityWatch.testFailed')}
-                    </Tag>
-                  ) : (
-                    <Button
-                      size="small"
-                      loading={busy === 'test:' + r || (busy === 'testAll' && !tests[r])}
-                      onClick={() => test(r)}
-                    >
-                      {t('pages.inbounds.realityWatch.test')}
-                    </Button>
-                  );
+          {mobile ? (
+            <div className="vela-inbound-result-list">
+              {spares.length ? spares.map((target) => (
+                <article key={target} className="vela-inbound-result-card">
+                  <header><strong>{target}</strong></header>
+                  <div className="vela-inbound-result-actions">
+                    {spareStatus(target)}
+                    {spareActions(target)}
+                  </div>
+                </article>
+              )) : <p>{t('pages.inbounds.realityWatch.noSpares')}</p>}
+            </div>
+          ) : (
+            <Table<string>
+              size="small"
+              rowKey={(target) => target}
+              pagination={false}
+              dataSource={spares}
+              locale={{ emptyText: t('pages.inbounds.realityWatch.noSpares') }}
+              columns={[
+                { title: t('pages.inbounds.form.target'), render: (_, target) => target },
+                {
+                  title: t('pages.inbounds.realityWatch.realTest'),
+                  width: 190,
+                  render: (_, target) => spareStatus(target),
                 },
-              },
-              {
-                width: 96,
-                render: (_, r: string) => (
-                  <Space size={4}>
-                    {!isDraft && (
-                      <Button
-                        size="small"
-                        icon={<SwapOutlined aria-hidden />}
-                        aria-label={t('pages.inbounds.realityWatch.switchNow')}
-                        title={t('pages.inbounds.realityWatch.switchNow')}
-                        loading={busy === 'switch:' + r}
-                        disabled={dirty || onNode}
-                        onClick={() => switchTo(r)}
-                      />
-                    )}
-                    <Button
-                      size="small"
-                      danger
-                      icon={<DeleteOutlined aria-hidden />}
-                      aria-label={t('delete')}
-                      onClick={() => {
-                        setSpares(spares.filter((s) => s !== r));
-                        setDirty(true);
-                      }}
-                    />
-                  </Space>
-                ),
-              },
-            ]}
-          />
+                { width: 96, render: (_, target) => spareActions(target) },
+              ]}
+            />
+          )}
           <Space wrap>
             <Button
               icon={<SearchOutlined aria-hidden />}

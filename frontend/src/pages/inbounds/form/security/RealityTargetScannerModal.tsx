@@ -1,9 +1,10 @@
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Input,  Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { Button, Input, Space, Spin, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 
+import { MobilePanelPageHost } from '@/components/MobilePanelSurface';
 import type { RealityScanResult } from '@/generated/types';
 
 // xray-core ML-DSA-65 REALITY min peer cert-chain size (not defined in this repo).
@@ -25,6 +26,7 @@ export default function RealityTargetScannerModal({
   mldsa65Enabled = false,
 }: RealityTargetScannerModalProps) {
   const { t } = useTranslation();
+  const mobile = useContext(MobilePanelPageHost) !== null;
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<RealityScanResult[]>([]);
@@ -64,6 +66,53 @@ export default function RealityTargetScannerModal({
   useEffect(() => {
     if (open) void applyScan();
   }, [open, applyScan]);
+
+  function choose(row: RealityScanResult) {
+    onPick(row);
+    onClose();
+  }
+
+  function mobileReview(row: RealityScanResult) {
+    const smallChain = mldsa65Enabled && row.certChainBytes > 0 &&
+      row.certChainBytes < MLDSA65_MIN_CERT_CHAIN_BYTES;
+    const facts = [
+      ['IP', row.ip],
+      ['TLS', row.tlsVersion],
+      ['ALPN', row.alpn],
+      [t('pages.inbounds.form.scanCurve'), row.curveID],
+      [t('pages.inbounds.form.scanCert'), row.certValid
+        ? [row.certSubject, row.certIssuer].filter(Boolean).join(' · ')
+        : t('pages.inbounds.form.scanCertInvalid')],
+      [t('pages.inbounds.form.scanCertChain'), row.certChainBytes ? `${row.certChainBytes} B` : ''],
+      [t('pages.inbounds.form.scanLatency'), row.latencyMs > 0 ? `${row.latencyMs} ms` : ''],
+    ];
+    return (
+      <article key={row.target} className="vela-inbound-result-card">
+        <header>
+          <strong>{row.target}</strong>
+          <Tag color={row.feasible ? 'success' : 'warning'}>
+            {t(row.feasible ? 'pages.inbounds.form.scanFeasible' : 'pages.inbounds.form.scanNotFeasible')}
+          </Tag>
+        </header>
+        {!!row.reason && <p>{row.reason}</p>}
+        <dl>
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value || '—'}</dd>
+            </div>
+          ))}
+        </dl>
+        {smallChain && (
+          <p>{t('pages.inbounds.form.scanMldsaCertChainTooSmall', {
+            length: row.certChainBytes,
+            min: MLDSA65_MIN_CERT_CHAIN_BYTES,
+          })}</p>
+        )}
+        <Button onClick={() => choose(row)}>{t('pages.inbounds.form.scanUse')}</Button>
+      </article>
+    );
+  }
 
   const columns: ColumnsType<RealityScanResult> = [
     {
@@ -169,10 +218,7 @@ export default function RealityTargetScannerModal({
         <Button
           type="link"
           size="small"
-          onClick={() => {
-            onPick(row);
-            onClose();
-          }}
+          onClick={() => choose(row)}
         >
           {t('pages.inbounds.form.scanUse')}
         </Button>
@@ -209,15 +255,21 @@ export default function RealityTargetScannerModal({
           onSearch={() => runScan(query.trim() || undefined)}
           placeholder={t('pages.inbounds.form.scanDiscoverPlaceholder')}
         />
-        <Table<RealityScanResult>
-          size="small"
-          rowKey="target"
-          loading={loading}
-          columns={columns}
-          dataSource={results}
-          pagination={false}
-          scroll={{ y: 360 }}
-        />
+        {mobile ? (
+          <div className="vela-inbound-result-list" aria-busy={loading}>
+            {loading ? <Spin /> : results.length ? results.map(mobileReview) : <p>{t('noData')}</p>}
+          </div>
+        ) : (
+          <Table<RealityScanResult>
+            size="small"
+            rowKey="target"
+            loading={loading}
+            columns={columns}
+            dataSource={results}
+            pagination={false}
+            scroll={{ y: 360 }}
+          />
+        )}
       </Space>
     </InboundEditorDialog>
   );
