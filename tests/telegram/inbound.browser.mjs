@@ -661,13 +661,13 @@ try {
     await backToCreate();
     const transport = await openSection('stream');
     const network = transport.locator('select').first();
-    const networks = await network.locator('option').evaluateAll((items) => items.map(({ value }) => value));
-    assert.deepEqual(networks, ['tcp', 'kcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'xdrive']);
-    for (const value of networks) {
-      await network.selectOption(value);
-      assert.equal(await network.inputValue(), value);
+    const networks = await network.locator('option').allTextContents();
+    assert.deepEqual(networks, ['RAW', 'mKCP', 'WebSocket', 'gRPC', 'HTTPUpgrade', 'XHTTP', 'XDRIVE']);
+    for (const label of networks) {
+      await network.selectOption({ label });
+      assert.equal(await network.locator('option:checked').textContent(), label);
     }
-    await network.selectOption('ws');
+    await network.selectOption({ label: 'WebSocket' });
     const wsPath = transport.getByRole('textbox', { name: '路径', exact: true });
     await wsPath.fill('/vela-preview');
     await wsPath.blur();
@@ -689,12 +689,12 @@ try {
     const advanced = await openSection('advanced');
     const slice = advanced.locator('select');
     const advancedJson = advanced.locator('textarea:visible');
-    await slice.selectOption('settings');
+    await slice.selectOption({ label: '设置' });
     const settings = await advancedJson.inputValue();
     await advancedJson.fill('{"settings":');
     await advancedJson.blur();
-    await slice.selectOption('all');
-    await slice.selectOption('settings');
+    await slice.selectOption({ label: '全部' });
+    await slice.selectOption({ label: '设置' });
     assert.equal(await advancedJson.inputValue(), '{"settings":');
     await backToCreate();
     await editSave.click();
