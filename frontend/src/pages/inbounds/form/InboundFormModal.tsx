@@ -308,6 +308,20 @@ export default function InboundFormModal({
     }
   }
 
+  function reportSaveFailure(text: string) {
+    if (!useSettingsDirectory) {
+      reportError(text);
+      return;
+    }
+    modal.error({
+      title: t('somethingWentWrong'),
+      content: text,
+      okText: t('confirm'),
+      centered: true,
+      mask: { closable: false },
+    });
+  }
+
   const selectableNodes = (availableNodes || []).filter((n) => n.enable);
   const protocol = (useWatch({ control, name: 'protocol' }) ?? '') as string;
   const isNodeEligible = !!NODE_ELIGIBLE_PROTOCOLS[protocol];
@@ -647,7 +661,7 @@ export default function InboundFormModal({
     }
     if (saving) return;
     if (!fallbacksLoaded) {
-      reportError(t('pages.inbounds.fallbacks.saveFailed'));
+      reportSaveFailure(t('pages.inbounds.fallbacks.saveFailed'));
       return;
     }
     if (!isFallbackHost && fallbacks.length > 0) {
@@ -666,7 +680,7 @@ export default function InboundFormModal({
       // Persist an explicit removal before the backend checks the new decryption setting.
       if (!isFallbackHost && hasStoredFallbacks && dbInbound) {
         if (!(await saveFallbacks(dbInbound.id))) {
-          reportError(t('pages.inbounds.fallbacks.saveFailed'));
+          reportSaveFailure(t('pages.inbounds.fallbacks.saveFailed'));
           return;
         }
       }
@@ -676,14 +690,14 @@ export default function InboundFormModal({
         ? `/panel/api/inbounds/update/${existingId}`
         : '/panel/api/inbounds/add';
       const msg = await HttpUtil.post(url, payload, { silent: useSettingsDirectory });
-      if (useSettingsDirectory && !msg?.success) reportError(msg?.msg || t('somethingWentWrong'));
+      if (useSettingsDirectory && !msg?.success) reportSaveFailure(msg?.msg || t('somethingWentWrong'));
       if (msg?.success) {
         const obj = msg.obj as { id?: number; Id?: number; nodePending?: boolean } | null;
         const masterId = existingId ?? obj?.id ?? obj?.Id ?? 0;
         if (isFallbackHost && masterId) {
           savedInboundId.current = masterId;
           if (!(await saveFallbacks(masterId))) {
-            reportError(t('pages.inbounds.fallbacks.saveFailed'));
+            reportSaveFailure(t('pages.inbounds.fallbacks.saveFailed'));
             return;
           }
         }

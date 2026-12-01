@@ -202,6 +202,12 @@ try {
       })
     ));
     assert.ok(Math.max(...toolbarCenters) - Math.min(...toolbarCenters) <= 0.5, JSON.stringify(toolbarCenters));
+    const backSpacing = await editBack.evaluate((button) => {
+      const icon = button.querySelector('svg').getBoundingClientRect();
+      const heading = button.parentElement.querySelector('h1').getBoundingClientRect();
+      return [heading.left - icon.right, button.getBoundingClientRect().width];
+    });
+    assert.deepEqual(backSpacing, [10, 44]);
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     const rowSizes = await sections.evaluateAll((buttons) =>
@@ -345,14 +351,16 @@ try {
     await editSave.evaluate((button) => button.click());
     await failedUpdate;
     await editSave.getByText('保存', { exact: true }).waitFor();
-    const saveError = editor.getByRole('alert');
+    const saveError = page.getByRole('dialog').filter({ hasText: '保存失败，请稍后重试。' });
     await saveError.getByText('保存失败，请稍后重试。', { exact: true }).waitFor();
-    assert.equal(await saveError.evaluate((alert) => (
-      alert.getBoundingClientRect().bottom <= alert.closest('header').getBoundingClientRect().bottom
-    )), true);
+    const dialogBox = await saveError.locator('.ant-modal-container').boundingBox();
+    assert.ok(Math.abs(dialogBox.y + dialogBox.height / 2 - 422) < 50, JSON.stringify(dialogBox));
     assert.deepEqual(await editorPositions(), beforeFailure, 'save errors keep the layout and scroll position');
     assert.equal(await page.locator('.ant-message-notice').count(), 0);
     await page.screenshot({ path: output + '/' + theme + '-save-error.png', animations: 'disabled' });
+    await saveError.getByRole('button', { name: '确定' }).click();
+    await saveError.waitFor({ state: 'hidden' });
+    assert.deepEqual(await editorPositions(), beforeFailure, 'dismissing the save dialog keeps the editor position');
     const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
     assert.equal(rejectedEdits.length, 1);
     assert.equal(new URLSearchParams(rejectedEdits[0].body).get('remark'), '中文草稿');

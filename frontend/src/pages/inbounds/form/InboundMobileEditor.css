@@ -103,7 +103,7 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   flex: none;
   grid-template-columns: 44px minmax(0, 1fr) 68px;
   align-items: center;
-  gap: 10px;
+  column-gap: 2px;
   block-size: 56px;
   padding-inline: 8px 12px;
 }
@@ -159,6 +159,13 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   color: var(--vi-text);
   font: inherit;
   touch-action: manipulation;
+}
+
+.vela-inbound-settings-back {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: 0 8px;
 }
 
 .vela-inbound-settings-header button:focus-visible {
