@@ -256,7 +256,7 @@ export default function InboundList({
         </button>
       </div>
       {filter(true)}
-      <section aria-label={t('appearance.allInbounds')}>
+      <section className="vela-inbound-phone-records" aria-label={t('appearance.allInbounds')}>
         <header className="vela-inbound-phone-section">
           <h2>
             {selecting

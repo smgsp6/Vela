@@ -99,6 +99,8 @@ try {
         up: rect(card.querySelector('[data-direction="upload"]')),
         card: rect(card),
         search: rect(document.querySelector('.vela-inbound-phone-searchbar')),
+        records: rect(document.querySelector('.vela-inbound-phone-records')),
+        listHeader: rect(document.querySelector('.vela-inbound-phone-section')),
         rows: Array.from(document.querySelectorAll('[data-inbound-id]'), rect),
         slider: rect(document.querySelector('.vela-slide-add[data-variant="inbound"]')),
       };
@@ -107,6 +109,9 @@ try {
     assert.ok(boxes.down.x < boxes.up.x);
     assert.ok(boxes.down.x + boxes.down.width <= boxes.up.x);
     assert.equal(boxes.search.y - boxes.card.bottom, 12);
+    assert.equal(boxes.records.y - boxes.search.bottom, 12);
+    assert.ok(boxes.listHeader.height <= 45);
+    assert.equal(boxes.listHeader.bottom, boxes.rows[0].y);
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
     assert.equal(boxes.slider.height, 80);
     assert.equal(await rows.count(), 3);
@@ -123,6 +128,21 @@ try {
     await page.locator('.vela-inbound-phone-select').click();
     await rows.first().locator('.vela-inbound-phone-name').click();
     assert.equal(await rows.first().getByRole('checkbox').isChecked(), true);
+    const selectionColorsMatch = await page.locator('.vela-inbound-phone-rows').evaluate((list) => {
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--vela-main-button)';
+      probe.style.backgroundColor = 'var(--vela-main-ink)';
+      list.append(probe);
+      const expected = getComputedStyle(probe);
+      const checked = list.querySelector('.ant-checkbox-checked');
+      const mixed = list.querySelector('.ant-checkbox-indeterminate');
+      const matches = getComputedStyle(checked).backgroundColor === expected.color &&
+        getComputedStyle(checked, '::after').borderRightColor === expected.backgroundColor &&
+        getComputedStyle(mixed, '::after').backgroundColor === expected.color;
+      probe.remove();
+      return matches;
+    });
+    assert.ok(selectionColorsMatch);
     await page.locator('.vela-inbound-phone-select').click();
     const firstSwitch = rows.first().getByRole('switch');
     const isEnabled = () => firstSwitch.getAttribute('aria-checked');
@@ -185,6 +205,14 @@ try {
     const attach = page.locator('.vela-inbound-dialog [role="dialog"]');
     await attach.getByText('演示用户', { exact: true }).waitFor();
     await attach.getByRole('checkbox', { name: /演示用户/ }).check();
+    const attachColors = await attach.evaluate((modal) => {
+      const action = getComputedStyle(modal.querySelector('.ant-modal-footer .ant-btn-primary'));
+      return [...modal.querySelectorAll('.vela-inbound-selection .ant-checkbox-checked')].map((box) => ({
+        fill: getComputedStyle(box).backgroundColor === action.backgroundColor,
+        mark: getComputedStyle(box, '::after').borderRightColor === action.color,
+      }));
+    });
+    assert.deepEqual(attachColors, [{ fill: true, mark: true }, { fill: true, mark: true }]);
     await page.screenshot({ path: output + '/' + theme + '-attach.png', animations: 'disabled' });
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await attach.waitFor({ state: 'hidden' });

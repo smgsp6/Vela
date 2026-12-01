@@ -87,7 +87,8 @@
 
 .vela-inbound-phone-section {
   justify-content: space-between;
-  min-height: var(--vela-list-row);
+  min-height: 44px;
+  border-block-end: 1px solid var(--vi-border);
 }
 
 .vela-inbound-phone-section h2 {
@@ -145,12 +146,16 @@
   outline-offset: -2px;
 }
 
-.vela-inbound-phone-rows {
-  margin: 0;
+.vela-inbound-phone-records {
   padding: 0 12px;
   border: 1px solid var(--vi-border);
   border-radius: 21px;
   background: var(--vi-surface);
+}
+
+.vela-inbound-phone-rows {
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
 
