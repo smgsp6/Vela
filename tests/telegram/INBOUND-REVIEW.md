@@ -14,11 +14,12 @@ App 25 后端已撤掉密码登录路由。直接访问面板需要有效的 Tel
 
 ## 发布状态
 
-候选提交为 `afb8acbcbaf689dc09c5504918b0f5196eac0278`，[GitHub Actions 构建与测试已通过](https://github.com/smgsp6/Vela/actions/runs/46693966351)。在 390 × 844 CSS px 的 iPhone 14 浏览器模拟中，深浅两主题均验证了六个分组、横滑、键盘视口、中文草稿、返回、保存失败和重试。保存失败前后，Logo、标题栏、标题、保存按钮、表单和滚动容器坐标完全一致。
+候选提交为 `0c9ad1c68d8103f1f3c75c7299f327e1665ab3d6`，[GitHub Actions 构建与测试已通过](https://github.com/smgsp6/Vela/actions/runs/46695922302)。在 390 × 844 CSS px 的 iPhone 14 浏览器模拟中，深浅两主题均验证了六个分组、横滑、键盘视口、中文草稿、返回、保存失败和重试。
 
-对照图取自同一次构建。左边是提交前，右边是模拟保存失败后。
+本轮字号和行距核对了 AegisNode 表单样式。表单标签为 13 px，行高为 16.25 px，标签到控件为 4 px，文本输入为 16 px。基础配置前四行的控件均高 44 px，整行实测 74.25–75.25 px。目录继续使用 Vela 的 17 px 单行文字和 52 px 行高。页面标题、返回及保存的中心线实测相同。保存失败时，Logo、标题、按钮、边界和滚动位置保持原位。
 
-- [深色对照图](previews/vela-inbound-dark.png)
-- [浅色对照图](previews/vela-inbound-light.png)
+- [当前深浅截图](previews/vela-inbound-compact.png)
+- [上一轮深色存档](previews/vela-inbound-dark.png)
+- [上一轮浅色存档](previews/vela-inbound-light.png)
 
 生产发版、VPS 升级、iPhone Telegram 真机和中文候选栏仍待验收。已发布的 App 25 是回退基线。
