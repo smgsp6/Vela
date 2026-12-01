@@ -188,6 +188,12 @@ try {
     assert.deepEqual(editControls, theme === 'light'
       ? ['rgb(99, 62, 39)', 'rgb(255, 244, 230)', 44]
       : ['rgb(255, 241, 224)', 'rgb(81, 71, 61)', 44]);
+    const clearance = await page.evaluate(() => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect();
+      const header = document.querySelector('.vela-inbound-settings-header').getBoundingClientRect();
+      return header.top - brand.bottom;
+    });
+    assert.ok(clearance >= 0 && clearance <= 8, 'the edit header starts below the Vela brand');
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     const rowSizes = await sections.evaluateAll((buttons) =>
