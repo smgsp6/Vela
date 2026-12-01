@@ -72,6 +72,15 @@ try {
     await context.addCookies([{ name: 'lang', value: 'zh-CN', url: origin }]);
     await context.addInitScript((theme) => {
       localStorage.setItem('theme-mode', theme);
+      const viewport = Object.assign(new EventTarget(), {
+        height: 844, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1,
+      });
+      Object.defineProperty(window, 'visualViewport', { value: viewport });
+      window.setPreviewViewport = (height, offsetTop = 0) => {
+        viewport.height = height;
+        viewport.offsetTop = offsetTop;
+        viewport.dispatchEvent(new Event('resize'));
+      };
       window.TelegramWebviewProxy = {
         postEvent(event) {
           const native = window.TelegramGameProxy?.receiveEvent;
@@ -156,7 +165,7 @@ try {
     assert.equal(posts.filter((post) => post.key === 'inbounds/setEnable/1').length, 2);
 
     await rows.first().locator('.vela-inbound-phone-name').click();
-    const editor = page.locator('.vela-inbound-mobile-editor.ant-drawer-open');
+    const editor = page.locator('.vela-inbound-app-editor');
     await editor.waitFor();
     const sections = editor.locator('nav button');
     assert.equal(await sections.count(), 6);
@@ -164,10 +173,41 @@ try {
     await remark.fill('中文草稿');
     for (const section of await sections.all()) {
       await section.click();
-      assert.equal(await editor.locator('.vela-mobile-editor-card:visible').count(), 1);
+      assert.equal(await editor.locator('.vela-inbound-app-fields:visible').count(), 1);
     }
     await sections.first().click();
     assert.equal(await remark.inputValue(), '中文草稿');
+    const port = editor.getByRole('spinbutton', { name: '端口', exact: true });
+    await port.evaluate((input) => input.focus({ preventScroll: true }));
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => {
+      const layer = document.querySelector('.vela-inbound-app-editor[data-vela-keyboard-target]');
+      const input = document.activeElement;
+      if (!layer || !input?.matches('input')) return false;
+      const body = layer.querySelector('.vela-mobile-panel-scroll').getBoundingClientRect();
+      const field = input.getBoundingClientRect();
+      const footer = layer.querySelector('.vela-mobile-panel-footer').getBoundingClientRect();
+      return field.top >= body.top && field.bottom <= body.bottom && footer.bottom <= 451;
+    });
+    await page.screenshot({ path: output + '/' + theme + '-keyboard.png', animations: 'disabled' });
+
+    await editor.locator('.vela-mobile-panel-scroll').evaluate((scroll) => {
+      scroll.scrollTop = 0;
+      scroll.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    });
+    await page.evaluate(() => window.setPreviewViewport(428, 20));
+    await page.waitForTimeout(200);
+    assert.equal(await editor.locator('.vela-mobile-panel-scroll').evaluate((scroll) => scroll.scrollTop), 0);
+
+    await page.evaluate(() => {
+      window.TelegramGameProxy.receiveEvent('back_button_pressed');
+      window.TelegramGameProxy.receiveEvent('back_button_pressed');
+    });
+    assert.equal(await editor.isVisible(), true);
+    assert.equal(await remark.inputValue(), '中文草稿');
+    assert.equal(await port.evaluate((input) => input === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await editor.waitFor({ state: 'hidden' });
@@ -206,7 +246,7 @@ try {
     await attach.getByText('演示用户', { exact: true }).waitFor();
     await attach.getByRole('checkbox', { name: /演示用户/ }).check();
     const attachColors = await attach.evaluate((modal) => {
-      const action = getComputedStyle(modal.querySelector('.ant-modal-footer .ant-btn-primary'));
+      const action = getComputedStyle(modal.querySelector('.vela-mobile-panel-footer .ant-btn-primary'));
       return [...modal.querySelectorAll('.vela-inbound-selection .ant-checkbox-checked')].map((box) => ({
         fill: getComputedStyle(box).backgroundColor === action.backgroundColor,
         mark: getComputedStyle(box, '::after').borderRightColor === action.color,

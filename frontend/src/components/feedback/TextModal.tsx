@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Button, Input, Modal, Tabs, message } from 'antd';
 import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 
 import JsonEditor from '@/components/form/JsonEditor';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ClipboardManager, FileManager } from '@/utils';
-import { registerTelegramBackAction } from '@/utils/telegramViewport';
 
 export interface TextModalTab {
   key: string;
@@ -48,11 +48,6 @@ export default function TextModal({
     onClose();
   }, [onClose]);
 
-  useEffect(() => {
-    if (!open || !useMobileDialog) return;
-    return registerTelegramBackAction(close, 2);
-  }, [open, useMobileDialog, close]);
-
   const activeTab = tabs?.find((tab) => tab.key === activeKey) ?? tabs?.[0];
   const activeContent = activeTab ? activeTab.content : content;
 
@@ -69,51 +64,72 @@ export default function TextModal({
     FileManager.downloadTextFile(activeContent, fileName);
   }
 
+  const footer = (
+    <>
+      {fileName && (
+        <Button icon={<DownloadOutlined aria-hidden />} onClick={download}>
+          {fileName}
+        </Button>
+      )}
+      <Button type="primary" icon={<CopyOutlined aria-hidden />} onClick={copy}>
+        {t('copy')}
+      </Button>
+    </>
+  );
+
+  const body = (
+    <>
+      {tabs && tabs.length > 0 && (
+        <Tabs
+          activeKey={activeTab?.key}
+          onChange={setActiveKey}
+          items={tabs.map((tab) => ({ key: tab.key, label: tab.label }))}
+        />
+      )}
+      {json ? (
+        <JsonEditor
+          nativeOnMobile={useMobileDialog}
+          value={activeContent}
+          readOnly
+          minHeight="240px"
+          maxHeight="60vh"
+        />
+      ) : (
+        <Input.TextArea
+          aria-label={title}
+          value={activeContent}
+          readOnly
+          autoSize={{ minRows: 10, maxRows: 20 }}
+          style={{
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+            fontSize: 12,
+            overflowY: 'auto',
+          }}
+        />
+      )}
+    </>
+  );
+
   return (
     <>
       {messageContextHolder}
-      <Modal
-        open={open}
-        rootClassName={useMobileDialog ? mobileRootClassName : undefined}
-        title={title}
-        onCancel={close}
-        destroyOnHidden
-        footer={
-          <>
-            {fileName && (
-              <Button icon={<DownloadOutlined aria-hidden />} onClick={download}>
-                {fileName}
-              </Button>
-            )}
-            <Button type="primary" icon={<CopyOutlined aria-hidden />} onClick={copy}>
-              {t('copy')}
-            </Button>
-          </>
-        }
-      >
-        {tabs && tabs.length > 0 && (
-          <Tabs
-            activeKey={activeTab?.key}
-            onChange={setActiveKey}
-            items={tabs.map((tab) => ({ key: tab.key, label: tab.label }))}
-          />
-        )}
-        {json ? (
-          <JsonEditor value={activeContent} readOnly minHeight="240px" maxHeight="60vh" />
-        ) : (
-          <Input.TextArea
-            aria-label={title}
-            value={activeContent}
-            readOnly
-            autoSize={{ minRows: 10, maxRows: 20 }}
-            style={{
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-              fontSize: 12,
-              overflowY: 'auto',
-            }}
-          />
-        )}
-      </Modal>
+      {useMobileDialog ? (
+        open && (
+          <MobilePanelSurface
+            className={mobileRootClassName}
+            mode="sheet"
+            title={title}
+            onClose={close}
+            footer={footer}
+          >
+            {body}
+          </MobilePanelSurface>
+        )
+      ) : (
+        <Modal open={open} title={title} onCancel={close} destroyOnHidden footer={footer}>
+          {body}
+        </Modal>
+      )}
     </>
   );
 }

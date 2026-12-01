@@ -1,4 +1,4 @@
-import MobileEditor from '@/components/form/MobileEditor';
+import InboundMobileEditor from './InboundMobileEditor';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useRef, useState, useId } from 'react';
@@ -113,7 +113,7 @@ const SHARE_ADDR_HOSTNAME_RE =
 
 function inboundPopupContainer(trigger?: HTMLElement): HTMLElement {
   return (
-    trigger?.closest<HTMLElement>('.ant-modal-body, .ant-drawer-section') ??
+    trigger?.closest<HTMLElement>('.vela-mobile-panel-scroll, .ant-modal-body, .ant-drawer-section') ??
     trigger?.parentElement ??
     document.body
   );
@@ -1350,13 +1350,9 @@ export default function InboundFormModal({
       {messageContextHolder}
       {modalContextHolder}
       {isMobile ? (
-        <FormProvider {...methods}>
+        open && <FormProvider {...methods}>
           <MobileChoiceContext value>
-            <MobileEditor
-              open={open}
-              className="vela-inbound-mobile-editor"
-              dismissKeyboardOnBack
-              pinSections
+            <InboundMobileEditor
               title={title}
               onClose={onClose}
               activeKey={activeTab}
@@ -1370,11 +1366,9 @@ export default function InboundFormModal({
                 ),
               }))}
               footer={
-                <div className="vela-dialog-actions">
-                  <Button type="primary" loading={saving} onClick={submit}>
-                    {okText}
-                  </Button>
-                </div>
+                <Button type="primary" loading={saving} onClick={submit}>
+                  {okText}
+                </Button>
               }
             />
           </MobileChoiceContext>

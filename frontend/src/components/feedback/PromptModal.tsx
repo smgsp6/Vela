@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Input, Modal } from 'antd';
+import { Button, Input, Modal } from 'antd';
 import type { InputRef } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import JsonEditor from '@/components/form/JsonEditor';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
-import { registerTelegramBackAction } from '@/utils/telegramViewport';
 
 interface PromptModalProps {
   open: boolean;
@@ -56,13 +55,6 @@ export default function PromptModal({
     return () => clearTimeout(id);
   }, [open, type, useMobileDialog]);
 
-  useEffect(() => {
-    if (!open || !useMobileDialog) return;
-    return registerTelegramBackAction(() => {
-      if (!dismissMobileKeyboard()) onClose();
-    }, 2);
-  }, [open, useMobileDialog, onClose]);
-
   function onKeydown(e: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;
     if (type !== 'textarea' && e.key === 'Enter') {
@@ -76,10 +68,62 @@ export default function PromptModal({
     }
   }
 
+  const field = json ? (
+    <JsonEditor
+      nativeOnMobile={useMobileDialog}
+      value={value}
+      onChange={setValue}
+      minHeight="240px"
+      maxHeight="60vh"
+    />
+  ) : type === 'textarea' ? (
+    <Input.TextArea
+      ref={(el) => {
+        textareaRef.current =
+          (el as unknown as { resizableTextArea?: { textArea: HTMLTextAreaElement } })
+            ?.resizableTextArea?.textArea ?? null;
+      }}
+      aria-label={title}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      autoSize={{ minRows: 10, maxRows: 20 }}
+      onKeyDown={onKeydown}
+    />
+  ) : (
+    <Input
+      ref={inputRef}
+      aria-label={title}
+      value={value}
+      onChange={(e) => setValue(e.target.value)}
+      onKeyDown={onKeydown}
+    />
+  );
+
+  if (useMobileDialog) {
+    if (!open) return null;
+    return (
+      <MobilePanelSurface
+        className={mobileRootClassName}
+        mode="sheet"
+        title={title}
+        onClose={onClose}
+        footer={
+          <>
+            <Button onClick={onClose}>{t('cancel')}</Button>
+            <Button type="primary" loading={loading} onClick={() => onConfirm(value)}>
+              {okText ?? t('confirm')}
+            </Button>
+          </>
+        }
+      >
+        {field}
+      </MobilePanelSurface>
+    );
+  }
+
   return (
     <Modal
       open={open}
-      rootClassName={useMobileDialog ? mobileRootClassName : undefined}
       title={title}
       okText={okText ?? t('confirm')}
       cancelText={t('cancel')}
@@ -89,36 +133,7 @@ export default function PromptModal({
       onCancel={onClose}
       destroyOnHidden
     >
-      {json ? (
-        <JsonEditor
-          nativeOnMobile={useMobileDialog}
-          value={value}
-          onChange={setValue}
-          minHeight="240px"
-          maxHeight="60vh"
-        />
-      ) : type === 'textarea' ? (
-        <Input.TextArea
-          ref={(el) => {
-            textareaRef.current =
-              (el as unknown as { resizableTextArea?: { textArea: HTMLTextAreaElement } })
-                ?.resizableTextArea?.textArea ?? null;
-          }}
-          aria-label={title}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          autoSize={{ minRows: 10, maxRows: 20 }}
-          onKeyDown={onKeydown}
-        />
-      ) : (
-        <Input
-          ref={inputRef}
-          aria-label={title}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={onKeydown}
-        />
-      )}
+      {field}
     </Modal>
   );
 }

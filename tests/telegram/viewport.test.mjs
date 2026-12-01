@@ -122,6 +122,9 @@ test('native Back first dismisses the keyboard and then closes the innermost lay
   assert.deepEqual(closed, []);
   assert.deepEqual(events.at(-1), ['web_app_hide_keyboard', {}]);
 
+  native('back_button_pressed');
+  assert.deepEqual(closed, []);
+
   attributes.delete('data-vela-keyboard');
   native('back_button_pressed');
   unuseEditor();

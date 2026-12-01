@@ -14,6 +14,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import MobilePanelSurface, { MobilePanelScope } from '@/components/MobilePanelSurface';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { registerTelegramBackAction } from '@/utils/telegramViewport';
 import './FormSelect.css';
@@ -63,6 +64,7 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   ...props
 }: Props<Value, Option>) {
   const { t } = useTranslation();
+  const inMobilePanel = useContext(MobilePanelScope);
   const { componentDisabled } = ConfigProvider.useConfig();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -112,13 +114,13 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
 
   const onOpenChange = props.onOpenChange;
   useEffect(() => {
-    if (!open) return;
+    if (!open || inMobilePanel) return;
     return registerTelegramBackAction(() => {
       if (dismissMobileKeyboard()) return;
       setOpen(false);
       onOpenChange?.(false);
     }, 3);
-  }, [open, onOpenChange]);
+  }, [open, onOpenChange, inMobilePanel]);
   useImperativeHandle(ref, () => ({
     focus: (options) => trigger.current?.focus(options),
     blur: () => trigger.current?.blur(),
@@ -157,6 +159,51 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     const option = options.find((item) => item.value === key);
     return <span key={index}>{option?.label ?? key}</span>;
   });
+  const pickerFooter = multiple ? (
+    <button type="button" onClick={close}>{t('done')}</button>
+  ) : undefined;
+
+  const pickerOptions = (
+    <>
+      {searchable && (
+        <input
+          type="search"
+          enterKeyHint="search"
+          aria-label={t('search')}
+          placeholder={t('search')}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      )}
+      <div className="vela-form-picker-options">
+        {props.allowClear && values.length > 0 && (
+          <button type="button" onClick={clear}>
+            {t('clear')}
+          </button>
+        )}
+        {shown.map((item) => {
+          const selected = values.includes(item.value as ChoiceValue);
+          return (
+            <button
+              key={String(item.value)}
+              type="button"
+              aria-pressed={selected}
+              disabled={
+                item.disabled ||
+                (multiple && !selected && values.length >= (props.maxCount ?? Infinity))
+              }
+              onClick={() => choose(item)}
+            >
+              <span>{item.label ?? item.value}</span>
+              {selected && <CheckOutlined aria-hidden />}
+            </button>
+          );
+        })}
+        {shown.length === 0 && <p>{props.notFoundContent ?? t('noData')}</p>}
+      </div>
+    </>
+  );
+
   return (
     <>
       <button
@@ -184,7 +231,20 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
         </span>
         <DownOutlined aria-hidden />
       </button>
-      {open && (
+      {open && (inMobilePanel ? (
+        <MobilePanelSurface
+          id={popupId}
+          mode="sheet"
+          className="vela-form-picker"
+          title={title}
+          onClose={close}
+          zIndex={2400}
+          backPriority={3}
+          footer={pickerFooter}
+        >
+          {pickerOptions}
+        </MobilePanelSurface>
+      ) : (
         <Drawer
           open
           id={popupId}
@@ -194,52 +254,11 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
           rootClassName="vela-form-picker"
           onClose={close}
           zIndex={2400}
-          footer={
-            multiple ? (
-              <button type="button" onClick={close}>
-                {t('done')}
-              </button>
-            ) : undefined
-          }
+          footer={pickerFooter}
         >
-          {searchable && (
-            <input
-              type="search"
-              enterKeyHint="search"
-              aria-label={t('search')}
-              placeholder={t('search')}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          )}
-          <div className="vela-form-picker-options">
-            {props.allowClear && values.length > 0 && (
-              <button type="button" onClick={clear}>
-                {t('clear')}
-              </button>
-            )}
-            {shown.map((item) => {
-              const selected = values.includes(item.value as ChoiceValue);
-              return (
-                <button
-                  key={String(item.value)}
-                  type="button"
-                  aria-pressed={selected}
-                  disabled={
-                    item.disabled ||
-                    (multiple && !selected && values.length >= (props.maxCount ?? Infinity))
-                  }
-                  onClick={() => choose(item)}
-                >
-                  <span>{item.label ?? item.value}</span>
-                  {selected && <CheckOutlined aria-hidden />}
-                </button>
-              );
-            })}
-            {shown.length === 0 && <p>{props.notFoundContent ?? t('noData')}</p>}
-          </div>
+          {pickerOptions}
         </Drawer>
-      )}
+      ))}
     </>
   );
 }

@@ -67,6 +67,10 @@ export function markTelegramReady(): void {
   if (!ready) ready = postViewportRequest('web_app_ready');
 }
 
+export function requestTelegramHideKeyboard(): void {
+  postViewportRequest('web_app_hide_keyboard');
+}
+
 function inset(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value)
     ? Math.min(200, Math.max(0, value))
@@ -149,7 +153,7 @@ export function keepTelegramExpanded(launchVersion?: string | null): void {
   function receiveEvent(event: string, data: unknown) {
     if (event === 'back_button_pressed') {
       if (dismissMobileKeyboard()) {
-        postViewportRequest('web_app_hide_keyboard');
+        requestTelegramHideKeyboard();
         return;
       }
       let highestPriority = -Infinity;

@@ -3,17 +3,13 @@ import '@/styles/mobile-keyboard.css';
 const EDITABLE =
   ':is(textarea, input:not([type]):not([readonly]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"]), [contenteditable="true"])';
 const CONTROL = '.ant-picker, .ant-input-affix-wrapper, .ant-input-number, .ant-select';
-const OVERLAY = '.ant-drawer, .ant-modal-wrap, .command-palette-backdrop';
-const REVEAL_DELAY = 90;
+const OVERLAY = '.ant-drawer, .ant-modal-wrap, .command-palette-backdrop, .vela-mobile-panel-layer';
+const REVEAL_DELAY = 120;
 
 export function dismissMobileKeyboard(): boolean {
   const field = document.activeElement;
-  if (
-    !document.documentElement.hasAttribute('data-vela-keyboard') ||
-    !(field instanceof HTMLElement) ||
-    !field.matches(EDITABLE)
-  ) return false;
-  field.blur();
+  if (!document.documentElement.hasAttribute('data-vela-keyboard')) return false;
+  if (field instanceof HTMLElement && field.matches(EDITABLE)) field.blur();
   return true;
 }
 
@@ -31,10 +27,18 @@ export function installMobileKeyboardViewport(): void {
   let frame = 0;
   let revealTimer = 0;
   let revealRequested = false;
+  let revealField: HTMLElement | null = null;
   let keyboard = false;
   let viewportTop = -1;
   let viewportHeight = -1;
   let overlayKeyboard = false;
+  let panelKeyboardTarget: HTMLElement | null = null;
+
+  function clearReveal() {
+    window.clearTimeout(revealTimer);
+    revealTimer = 0;
+    revealField = null;
+  }
 
   function focusedField() {
     const active = document.activeElement;
@@ -97,8 +101,10 @@ export function installMobileKeyboardViewport(): void {
         root.removeAttribute('data-vela-keyboard');
         root.removeAttribute('data-vela-keyboard-overlay');
         overlayKeyboard = false;
+        panelKeyboardTarget?.removeAttribute('data-vela-keyboard-target');
+        panelKeyboardTarget = null;
       }
-      window.clearTimeout(revealTimer);
+      clearReveal();
       revealRequested = false;
       if (Math.abs(scale - 1) < 0.01 && (!field || height > restingHeight)) restingHeight = height;
       return;
@@ -106,12 +112,18 @@ export function installMobileKeyboardViewport(): void {
 
     const top = Math.round(Math.max(0, (visual?.offsetTop ?? 0) - fixed.top));
     const roundedHeight = Math.round(height);
-    const shrank = viewportHeight >= 0 && roundedHeight < viewportHeight - 1;
+    const viewportChanged = top !== viewportTop || roundedHeight !== viewportHeight;
     if (field) {
       const inOverlay = !!field.closest(OVERLAY);
       if (inOverlay !== overlayKeyboard) {
         overlayKeyboard = inOverlay;
         root.toggleAttribute('data-vela-keyboard-overlay', inOverlay);
+      }
+      const panel = field.closest<HTMLElement>('.vela-mobile-panel-layer');
+      if (panel !== panelKeyboardTarget) {
+        panelKeyboardTarget?.removeAttribute('data-vela-keyboard-target');
+        panel?.setAttribute('data-vela-keyboard-target', '');
+        panelKeyboardTarget = panel;
       }
     }
     if (top !== viewportTop) {
@@ -124,12 +136,21 @@ export function installMobileKeyboardViewport(): void {
     }
     if (!wasOpen) root.setAttribute('data-vela-keyboard', '');
 
-    // Let the native keyboard finish positioning first. Viewport pans and
-    // changes to form content do not pull the editor back to the focused field.
-    if (revealRequested || !wasOpen || shrank) {
+    // Queue a single reveal per focus or keyboard opening. While queued, wait
+    // for the viewport to settle. Later pans and manual scrolling keep their position.
+    if (revealRequested || !wasOpen) {
       revealRequested = false;
+      clearReveal();
+      revealField = field;
+    }
+    if (revealField && (viewportChanged || !revealTimer)) {
       window.clearTimeout(revealTimer);
-      if (field) revealTimer = window.setTimeout(() => reveal(field), REVEAL_DELAY);
+      revealTimer = window.setTimeout(() => {
+        const pending = revealField;
+        revealTimer = 0;
+        revealField = null;
+        if (pending) reveal(pending);
+      }, REVEAL_DELAY);
     }
   }
 
@@ -140,10 +161,17 @@ export function installMobileKeyboardViewport(): void {
     revealRequested = true;
     schedule();
   }
+  function onManualScroll() {
+    if (!keyboard) return;
+    revealRequested = false;
+    clearReveal();
+  }
   visual?.addEventListener('resize', schedule);
   visual?.addEventListener('scroll', schedule);
   window.addEventListener('resize', schedule);
   document.addEventListener('focusin', scheduleReveal);
   document.addEventListener('focusout', scheduleReveal);
+  document.addEventListener('touchmove', onManualScroll, { passive: true });
+  document.addEventListener('wheel', onManualScroll, { passive: true });
   schedule();
 }

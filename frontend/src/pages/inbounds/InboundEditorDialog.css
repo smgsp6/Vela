@@ -1,19 +1,19 @@
 @media (max-width: 768px) {
   html body
-    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-mobile-editor)
+    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-app-editor)
     .ant-checkbox-checked:not(.ant-checkbox-disabled) {
     border-color: var(--vela-main-button);
     background: var(--vela-main-button);
   }
 
   html body
-    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-mobile-editor)
+    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-app-editor)
     .ant-checkbox-checked:not(.ant-checkbox-disabled)::after {
     border-color: var(--vela-main-ink);
   }
 
   html body
-    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-mobile-editor)
+    :is(.vela-inbound-phone-list, .vela-inbound-dialog, .vela-inbound-app-editor)
     .ant-checkbox-indeterminate:not(.ant-checkbox-disabled)::after {
     background: var(--vela-main-button);
   }
@@ -53,63 +53,10 @@
     margin-block-start: 8px;
   }
 
-  html .vela-inbound-mobile-editor .vela-mobile-editor-scroll {
-    flex: 1;
-    padding-block-start: 0;
-    scroll-padding-block: 12px;
-  }
-
-  html .vela-inbound-mobile-editor .vela-mobile-editor-sections button[aria-pressed='true'] {
-    border-color: var(--vi-border);
-    background: var(--vi-surface);
-  }
-
-  html[data-vela-keyboard] .vela-inbound-mobile-editor:focus-within .vela-mobile-editor-sections {
-    display: none;
-  }
-
-  .vela-inbound-mobile-editor .vela-mobile-editor-card .ant-form-item {
-    padding-inline: 14px;
-  }
-
-  .vela-inbound-mobile-editor .vela-mobile-editor-card .ant-form-item-label > label {
-    height: auto;
-    padding-bottom: 3px;
-    overflow-wrap: anywhere;
-  }
-
-  html
-    body
-    :is(.vela-inbound-mobile-editor, .vela-inbound-dialog)
-    :is(input:not([type='checkbox'], [type='radio']), textarea) {
-    min-width: 0;
+  .vela-inbound-dialog :is(input:not([type='checkbox'], [type='radio']), textarea) {
+    min-inline-size: 0;
     font-size: 16px;
     line-height: 1.3;
-  }
-
-  html
-    body
-    .vela-inbound-mobile-editor
-    .ant-form-item
-    :is(
-      .ant-input:not(textarea, .ant-input-affix-wrapper input),
-      .ant-input-affix-wrapper,
-      .ant-input-number,
-      .native-select
-    ) {
-    min-height: 48px;
-  }
-
-  .vela-inbound-mobile-editor .ant-input-number-handler-wrap {
-    display: none;
-  }
-
-  html[data-vela-keyboard] .vela-inbound-mobile-editor:focus-within .ant-drawer-footer {
-    padding-block: 4px 8px;
-  }
-
-  html[data-vela-keyboard] .vela-inbound-mobile-editor:focus-within .ant-drawer-footer .ant-btn {
-    min-height: 44px;
   }
 
   .vela-inbound-selection {

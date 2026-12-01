@@ -1,22 +1,41 @@
-import { Modal, type ModalProps } from 'antd';
-import { useEffect } from 'react';
+import { Button, Modal, type ModalProps } from 'antd';
+import { useTranslation } from 'react-i18next';
 
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
-import { registerTelegramBackAction } from '@/utils/telegramViewport';
 import './InboundEditorDialog.css';
 
 type InboundEditorDialogProps = Omit<ModalProps, 'onCancel'> & { onCancel?: () => void };
 
 export default function InboundEditorDialog({ rootClassName, ...props }: InboundEditorDialogProps) {
   const { isMobile } = useMediaQuery();
-  const { open, onCancel, keyboard } = props;
-  useEffect(() => {
-    if (!isMobile || !open || !onCancel || keyboard === false) return;
-    return registerTelegramBackAction(() => {
-      if (!dismissMobileKeyboard()) onCancel();
-    }, 2);
-  }, [isMobile, open, onCancel, keyboard]);
+  const { t } = useTranslation();
+  if (isMobile && typeof props.footer !== 'function') {
+    if (!props.open) return null;
+    const footer = props.footer === undefined ? (
+      <>
+        <Button {...props.cancelButtonProps} onClick={props.onCancel}>
+          {props.cancelText ?? t('cancel')}
+        </Button>
+        <Button type="primary" loading={props.confirmLoading} {...props.okButtonProps} onClick={props.onOk}>
+          {props.okText ?? t('confirm')}
+        </Button>
+      </>
+    ) : props.footer;
+
+    return (
+      <MobilePanelSurface
+        mode="sheet"
+        className={['vela-inbound-dialog', rootClassName].filter(Boolean).join(' ')}
+        title={props.title}
+        footer={footer}
+        onClose={props.onCancel}
+        zIndex={props.zIndex}
+      >
+        {props.children}
+      </MobilePanelSurface>
+    );
+  }
 
   return (
     <Modal

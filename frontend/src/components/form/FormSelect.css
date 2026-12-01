@@ -68,7 +68,8 @@
   overscroll-behavior: contain;
 }
 
-.vela-form-picker button:not(.ant-drawer-close),
+.vela-form-picker .vela-form-picker-options button,
+.vela-form-picker .ant-drawer-footer button,
 .vela-form-picker input {
   width: 100%;
   min-height: 48px;
@@ -111,6 +112,18 @@
   background: var(--vi-action);
   color: var(--vi-action-ink);
   font-weight: 600;
+}
+
+.vela-mobile-panel-layer.vela-form-picker .vela-form-picker-options button[aria-pressed='true'] {
+  color: var(--vi-text);
+}
+
+.vela-mobile-panel-layer.vela-form-picker .vela-mobile-panel-footer button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--vela-main-button);
+  color: var(--vela-main-ink);
+  font: inherit;
 }
 
 .vela-form-tags {

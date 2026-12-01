@@ -29,7 +29,6 @@ interface MobileEditorProps {
   zIndex?: number;
   className?: string;
   dismissKeyboardOnBack?: boolean;
-  pinSections?: boolean;
   sections: MobileEditorSection[];
   activeKey?: string;
   onSectionChange?: (key: string) => void;
@@ -44,7 +43,6 @@ export default function MobileEditor({
   zIndex,
   className,
   dismissKeyboardOnBack,
-  pinSections,
   sections,
   activeKey,
   onSectionChange,
@@ -58,10 +56,6 @@ export default function MobileEditor({
     // A nested confirmation keeps the editor mounted until it is answered.
     if (!document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) onClose();
   });
-  const closeFromHeader = () => {
-    if (dismissKeyboardOnBack && dismissMobileKeyboard()) return;
-    onClose();
-  };
 
   useEffect(() => {
     if (!open) return;
@@ -71,21 +65,6 @@ export default function MobileEditor({
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;
   }, [visibleKey]);
-
-  const sectionNavigation = onSectionChange && (
-    <nav className="vela-mobile-editor-sections" aria-label={title}>
-      {sections.map(({ key, label }) => (
-        <button
-          key={key}
-          type="button"
-          aria-pressed={visibleKey === key}
-          onClick={() => onSectionChange(key)}
-        >
-          {label}
-        </button>
-      ))}
-    </nav>
-  );
 
   return (
     <Drawer
@@ -105,14 +84,26 @@ export default function MobileEditor({
       footer={footer}
     >
       <header className="vela-editor-header">
-        <button type="button" aria-label={t('close')} onClick={closeFromHeader}>
+        <button type="button" aria-label={t('close')} onClick={onClose}>
           <LeftOutlined aria-hidden />
         </button>
         <h1>{title}</h1>
       </header>
-      {pinSections && sectionNavigation}
       <div className="vela-mobile-editor-scroll" ref={scroll}>
-        {!pinSections && sectionNavigation}
+        {onSectionChange && (
+          <nav className="vela-mobile-editor-sections" aria-label={title}>
+            {sections.map(({ key, label }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={visibleKey === key}
+                onClick={() => onSectionChange(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
         <ConfigProvider getPopupContainer={editorPopupContainer}>
           {sections.map(({ key, label, children }) => (
             <section
