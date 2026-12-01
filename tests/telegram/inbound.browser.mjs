@@ -619,19 +619,98 @@ try {
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/new/basic');
     const protocol = editor.locator('#protocol');
+    const openSection = async (key) => {
+      await editor.locator(`[data-section-link="${key}"]`).click();
+      await page.waitForURL(`**/panel/inbounds/new/${key}`);
+      const section = editor.locator(`[data-section="${key}"]`);
+      await section.waitFor();
+      assert.equal(await editor.locator('[data-section]:visible').count(), 1);
+      return section;
+    };
+    const backToCreate = async () => {
+      await editBack.click();
+      await page.waitForURL('**/panel/inbounds/new');
+    };
     await protocol.click();
     const options = page.locator('.vela-form-picker .vela-form-picker-options button');
     assert.equal(await options.count(), 14);
+    const protocolSections = {};
     for (let index = 0; index < 14; index += 1) {
+      const name = (await options.nth(index).textContent()).trim();
       await options.nth(index).click();
+      await backToCreate();
+      const keys = await editor.locator('[data-section-link]').evaluateAll(
+        (links) => links.map((link) => link.dataset.sectionLink),
+      );
+      assert.ok(keys.includes('basic') && keys.includes('advanced'), name);
+      for (const key of keys) {
+        const section = await openSection(key);
+        const bounds = await section.boundingBox();
+        assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, name + '/' + key);
+        await backToCreate();
+      }
+      protocolSections[name] = keys;
+      await openSection('basic');
       await protocol.click();
     }
+    assert.equal(Object.keys(protocolSections).length, 14);
+    console.log('inbound protocol sections', JSON.stringify(protocolSections));
     await options.filter({ hasText: /^VLESS$/i }).click();
     await remark.fill('合成新增草稿');
     await remark.blur();
-    await editBack.click();
-    await page.waitForURL('**/panel/inbounds/new');
-    await sections.first().click();
+    await backToCreate();
+    const transport = await openSection('stream');
+    const network = transport.locator('select').first();
+    const networks = await network.locator('option').evaluateAll((items) => items.map(({ value }) => value));
+    assert.deepEqual(networks, ['tcp', 'kcp', 'ws', 'grpc', 'httpupgrade', 'xhttp', 'xdrive']);
+    for (const value of networks) {
+      await network.selectOption(value);
+      assert.equal(await network.inputValue(), value);
+    }
+    await network.selectOption('ws');
+    const wsPath = transport.getByRole('textbox', { name: '路径', exact: true });
+    await wsPath.fill('/vela-preview');
+    await wsPath.blur();
+    await backToCreate();
+    const security = await openSection('security');
+    await security.locator('.ant-radio-button-wrapper').filter({ hasText: /^TLS$/ }).click();
+    const sni = security.getByRole('textbox', { name: 'SNI', exact: true });
+    await sni.fill('vela.example.invalid');
+    await sni.blur();
+    await page.screenshot({ path: output + '/' + theme + '-security.png', animations: 'disabled' });
+    await security.locator('.ant-radio-button-wrapper').filter({ hasText: /^无$/ }).click();
+    await backToCreate();
+    const sniffing = await openSection('sniffing');
+    await sniffing.getByRole('switch').first().click();
+    const routeOnly = sniffing.getByRole('switch', { name: '仅路由', exact: true });
+    await routeOnly.click();
+    await page.screenshot({ path: output + '/' + theme + '-sniffing.png', animations: 'disabled' });
+    await backToCreate();
+    const advanced = await openSection('advanced');
+    const slice = advanced.locator('select');
+    const advancedJson = advanced.locator('textarea:visible');
+    await slice.selectOption('settings');
+    const settings = await advancedJson.inputValue();
+    await advancedJson.fill('{"settings":');
+    await advancedJson.blur();
+    await slice.selectOption('all');
+    await slice.selectOption('settings');
+    assert.equal(await advancedJson.inputValue(), '{"settings":');
+    await backToCreate();
+    await editSave.click();
+    await editor.getByRole('alert').filter({ hasText: '设置的 JSON 无效' }).waitFor();
+    assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, 0);
+    await openSection('advanced');
+    assert.equal(await advancedJson.inputValue(), '{"settings":');
+    await advancedJson.fill('{"settings":[]}');
+    await advancedJson.blur();
+    await editSave.click();
+    assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, 0);
+    await advancedJson.fill(settings);
+    await advancedJson.blur();
+    await page.screenshot({ path: output + '/' + theme + '-advanced.png', animations: 'disabled' });
+    await backToCreate();
+    await openSection('basic');
     assert.equal(await remark.inputValue(), '合成新增草稿');
     await page.screenshot({ path: output + '/' + theme + '-create.png', animations: 'disabled' });
     const createRequest = (response) => response.url().endsWith('/inbounds/add');
@@ -641,6 +720,12 @@ try {
     const createBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/add').body);
     assert.equal(createBody.get('remark'), '合成新增草稿');
     assert.equal(createBody.get('protocol'), 'vless');
+    const streamSettings = JSON.parse(createBody.get('streamSettings'));
+    assert.equal(streamSettings.network, 'ws');
+    assert.equal(streamSettings.wsSettings.path, '/vela-preview');
+    const sniffingSettings = JSON.parse(createBody.get('sniffing'));
+    assert.equal(sniffingSettings.enabled, true);
+    assert.equal(sniffingSettings.routeOnly, true);
     addSucceeds = true;
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
     await page.waitForURL('**/panel/inbounds');

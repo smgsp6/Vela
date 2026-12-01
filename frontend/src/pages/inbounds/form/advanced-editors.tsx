@@ -23,16 +23,15 @@ function normalizeAdvancedStream(stream: unknown): unknown {
  * Sub-editor for one slice of the form (settings, streamSettings, sniffing).
  * Holds a local text buffer so the user can type freely; on every keystroke
  * we try to JSON.parse and forward the result to form state. Invalid JSON
- * is held in the buffer until the next valid moment — no panic on partial
- * input. The buffer seeds once on mount; the modal's destroyOnHidden makes
- * each open a fresh editor instance, so we don't need to re-sync on outer
- * form changes.
+ * stays in the buffer while the user types. Valid changes from the
+ * surrounding form are synchronized when there is no incomplete draft.
  */
 export function AdvancedSliceEditor({
   path,
   wrapKey,
   minHeight,
   maxHeight,
+  onInvalidChange,
 }: {
   path: string;
   /*
@@ -44,6 +43,7 @@ export function AdvancedSliceEditor({
   wrapKey?: string;
   minHeight?: string;
   maxHeight?: string;
+  onInvalidChange?: (invalid: boolean) => void;
 }) {
   const { control, getValues, setValue } = useFormContext();
 
@@ -53,6 +53,7 @@ export function AdvancedSliceEditor({
   };
 
   const watched = useWatch({ control, name: path });
+  const invalidDraft = useRef(false);
   const lastEmitRef = useRef<string>('');
   const [text, setText] = useState(() => {
     const initial = serialize(getValues(path));
@@ -61,6 +62,7 @@ export function AdvancedSliceEditor({
   });
 
   useEffect(() => {
+    if (invalidDraft.current) return;
     const formStr = serialize(watched);
     if (formStr === lastEmitRef.current) return;
     setText(formStr);
@@ -77,20 +79,33 @@ export function AdvancedSliceEditor({
       onChange={(next) => {
         setText(next);
         try {
-          const parsed = JSON.parse(next);
+          const parsed: unknown = JSON.parse(next);
           const toWrite =
-            wrapKey && parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-              ? ((parsed as Record<string, unknown>)[wrapKey] ?? {})
-              : parsed;
-          const value = path === 'streamSettings' ? normalizeAdvancedStream(toWrite) : toWrite;
+            wrapKey && isJsonObject(parsed) ? parsed[wrapKey] : parsed;
+          if (onInvalidChange && !isJsonObject(toWrite)) {
+            invalidDraft.current = true;
+            onInvalidChange(true);
+            return;
+          }
+          invalidDraft.current = false;
+          onInvalidChange?.(false);
+          const draft = wrapKey && isJsonObject(parsed) ? toWrite ?? {} : toWrite;
+          const value = path === 'streamSettings' ? normalizeAdvancedStream(draft) : draft;
           setValue(path, value);
           lastEmitRef.current = serialize(value);
         } catch {
-          /* invalid JSON; keep buffer, don't push to form */
+          if (onInvalidChange) {
+            invalidDraft.current = true;
+            onInvalidChange(true);
+          }
         }
       }}
     />
   );
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 function sameJsonValue(left: unknown, right: unknown): boolean {
@@ -145,9 +160,11 @@ function updateTagOnly(raw: string, canonical: string): string | null {
 export function AdvancedAllEditor({
   streamEnabled,
   sniffingEnabled,
+  onInvalidChange,
 }: {
   streamEnabled: boolean;
   sniffingEnabled: boolean;
+  onInvalidChange?: (invalid: boolean) => void;
 }) {
   const { control, getValues, setValue } = useFormContext();
   const wListen = useWatch({ control, name: 'listen' });
@@ -157,6 +174,7 @@ export function AdvancedAllEditor({
   const wSettings = useWatch({ control, name: 'settings' });
   const wSniffing = useWatch({ control, name: 'sniffing' });
   const wStream = useWatch({ control, name: 'streamSettings' });
+  const invalidDraft = useRef(false);
 
   const serialize = () => {
     const current = getValues();
@@ -196,6 +214,7 @@ export function AdvancedAllEditor({
   });
 
   useEffect(() => {
+    if (invalidDraft.current) return;
     const formStr = serialize();
     if (formStr === lastEmitRef.current) return;
     setText((previous) => updateTagOnly(previous, formStr) ?? formStr);
@@ -225,9 +244,26 @@ export function AdvancedAllEditor({
         try {
           parsed = JSON.parse(next) as Record<string, unknown>;
         } catch {
+          if (onInvalidChange) {
+            invalidDraft.current = true;
+            onInvalidChange(true);
+          }
           return;
         }
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return;
+        const invalidSlices = onInvalidChange && isJsonObject(parsed) && (
+          ('settings' in parsed && !isJsonObject(parsed.settings)) ||
+          (sniffingEnabled && 'sniffing' in parsed && !isJsonObject(parsed.sniffing)) ||
+          (streamEnabled && 'streamSettings' in parsed && !isJsonObject(parsed.streamSettings))
+        );
+        if (!isJsonObject(parsed) || invalidSlices) {
+          if (onInvalidChange) {
+            invalidDraft.current = true;
+            onInvalidChange(true);
+          }
+          return;
+        }
+        invalidDraft.current = false;
+        onInvalidChange?.(false);
         if (typeof parsed.listen === 'string') setValue('listen', parsed.listen);
         if (typeof parsed.port === 'number' && Number.isFinite(parsed.port)) {
           setValue('port', parsed.port);

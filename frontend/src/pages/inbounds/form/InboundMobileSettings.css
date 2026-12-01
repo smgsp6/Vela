@@ -148,6 +148,23 @@
   touch-action: pan-y pinch-zoom;
 }
 
+.vela-inbound-advanced-editor {
+  padding: 4px 12px 12px;
+}
+
+.vela-inbound-advanced-editor .advanced-editor-meta {
+  margin-block-end: 8px;
+  color: var(--vi-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 1;
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-app-fields :is(.ant-select, .ant-radio-group, .ant-space-compact) {
+  max-inline-size: 100%;
+}
+
 .vela-inbound-settings-directory {
   overflow: hidden;
   border: 1px solid var(--vi-border);

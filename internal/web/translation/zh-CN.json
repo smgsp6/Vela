@@ -436,6 +436,7 @@
       "vlessAuthGenerate": "生成密钥",
       "vlessAuthGenerateButton": "生成",
       "advanced": {
+        "invalidDraft": "{slice}的 JSON 无效，请修正后再保存。",
         "title": "入站 JSON 部分",
         "subtitle": "完整入站 JSON 以及针对 settings、sniffing 和 streamSettings 的专用编辑器。",
         "all": "全部",

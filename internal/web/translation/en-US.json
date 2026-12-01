@@ -435,6 +435,7 @@
       "vlessAuthGenerate": "Generate keys",
       "vlessAuthGenerateButton": "Generate",
       "advanced": {
+        "invalidDraft": "{slice}: fix the JSON before saving.",
         "title": "Inbound JSON sections",
         "subtitle": "Full inbound JSON and focused editors for settings, sniffing, and streamSettings.",
         "all": "All",
