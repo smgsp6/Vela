@@ -63,6 +63,8 @@ export const PANEL_ROUTES: PanelRoute[] = [
 
 export const PANEL_ROUTE_PATHS = PANEL_ROUTES.map((route) => route.path);
 export const INBOUND_EDIT_ROUTE = '/inbounds/:inboundId/edit/:section?';
+export const INBOUND_NEW_ROUTE = '/inbounds/new/:section?';
+export const INBOUND_TASK_ROUTE = '/inbounds/actions/:task';
 export const MOBILE_NAV_PATHS = Object.keys(mobileTabImports);
 export const MOBILE_PANEL_TABS = [...MOBILE_NAV_PATHS, '/more'];
 

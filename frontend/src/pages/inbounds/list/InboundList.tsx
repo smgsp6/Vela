@@ -34,7 +34,6 @@ import { HttpUtil } from '@/utils';
 import { buildRowActionsMenu } from './RowActions';
 import { useInboundColumns } from './useInboundColumns';
 import { buildHostRemarksByInboundId, formatHostRemarksLabel } from './helpers';
-import InboundStatsModal from './InboundStatsModal';
 import type { DBInboundRecord, GeneralAction, InboundListProps, RowAction } from './types';
 import './InboundList.css';
 
@@ -65,11 +64,11 @@ export default function InboundList({
   onGeneralAction,
   onRowAction,
   onBulkDelete,
+  onStats,
 }: InboundListProps) {
   const { t } = useTranslation();
   const pendingIds = useRef(new Set<number>());
   const [enablePending, setEnablePending] = useState(() => new Map<number, boolean>());
-  const [statsRecord, setStatsRecord] = useState<DBInboundRecord | null>(null);
   const [actionTarget, setActionTarget] = useState<DBInboundRecord | 'general' | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
@@ -339,7 +338,7 @@ export default function InboundList({
                       type="button"
                       className="vela-inbound-phone-icon"
                       aria-label={t('pages.inbounds.inboundInfo')}
-                      onClick={() => setStatsRecord(record)}
+                      onClick={() => onStats(record)}
                     >
                       <InfoCircleOutlined aria-hidden />
                     </button>
@@ -452,17 +451,6 @@ export default function InboundList({
         />
       )}
 
-      <InboundStatsModal
-        open={isMobile && !!statsRecord}
-        record={statsRecord}
-        hasActiveNode={hasActiveNode}
-        nodesById={nodesById}
-        clientCount={clientCount}
-        inboundSpeed={inboundSpeed}
-        trafficDiff={trafficDiff}
-        expireDiff={expireDiff}
-        onClose={() => setStatsRecord(null)}
-      />
     </>
   );
 }

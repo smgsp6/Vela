@@ -1,3 +1,5 @@
+import { useInboundTaskError } from '@/pages/inbounds/useInboundTaskError';
+import { useTranslation } from 'react-i18next';
 import { lazy, useEffect, useMemo, useState } from 'react';
 
 import { HttpUtil } from '@/utils';
@@ -24,6 +26,8 @@ export default function AddClientsToGroupModal({
   onClose,
   onAdded,
 }: AddClientsToGroupModalProps) {
+  const { t } = useTranslation();
+  const { page, errorHolder, showError } = useInboundTaskError();
   const [groups, setGroups] = useState<string[]>([]);
 
   const emails = useMemo(() => (source ? readClientEmails(source.settings) : []), [source]);
@@ -43,24 +47,30 @@ export default function AddClientsToGroupModal({
   }, [open]);
 
   return (
-    <BulkAddToGroupModal
-      open={open}
-      mobileRootClassName="vela-inbound-dialog"
-      count={emails.length}
-      groups={groups}
-      onOpenChange={(o) => {
-        if (!o) onClose();
-      }}
-      onSubmit={async (group) => {
-        const msg = await HttpUtil.post(
-          '/panel/api/clients/groups/bulkAdd',
-          { emails, group },
-          { headers: { 'Content-Type': 'application/json' } },
-        );
-        if (!msg?.success) return null;
-        onAdded?.();
-        return (msg.obj as { affected?: number } | undefined) ?? { affected: 0 };
-      }}
-    />
+    <>
+      {errorHolder}
+      <BulkAddToGroupModal
+        open={open}
+        mobileRootClassName="vela-inbound-dialog"
+        count={emails.length}
+        groups={groups}
+        onOpenChange={(o) => {
+          if (!o) onClose();
+        }}
+        onSubmit={async (group) => {
+          const msg = await HttpUtil.post(
+            '/panel/api/clients/groups/bulkAdd',
+            { emails, group },
+            { headers: { 'Content-Type': 'application/json' }, silent: page },
+          );
+          if (!msg?.success) {
+            if (page) showError(msg?.msg || t('somethingWentWrong'));
+            return null;
+          }
+          onAdded?.();
+          return (msg.obj as { affected?: number } | undefined) ?? { affected: 0 };
+        }}
+      />
+    </>
   );
 }

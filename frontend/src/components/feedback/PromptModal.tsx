@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { Button, Input, Modal } from 'antd';
 import type { InputRef } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import JsonEditor from '@/components/form/JsonEditor';
-import MobilePanelSurface from '@/components/MobilePanelSurface';
+import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 interface PromptModalProps {
@@ -34,6 +34,7 @@ export default function PromptModal({
 }: PromptModalProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
+  const page = useContext(MobilePanelPageContext);
   const useMobileDialog = isMobile && Boolean(mobileRootClassName);
   const [value, setValue] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -109,7 +110,7 @@ export default function PromptModal({
         onClose={onClose}
         footer={
           <>
-            <Button onClick={onClose}>{t('cancel')}</Button>
+            {!page && <Button onClick={onClose}>{t('cancel')}</Button>}
             <Button type="primary" loading={loading} onClick={() => onConfirm(value)}>
               {okText ?? t('confirm')}
             </Button>

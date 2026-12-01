@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AutoComplete, Button, Form, Input, Modal, message } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
@@ -6,7 +6,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { FormField } from '@/components/form/rhf';
 import FormSelect from '@/components/form/FormSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import MobilePanelSurface from '@/components/MobilePanelSurface';
+import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 
 type GroupFormValues = { group: string };
 
@@ -31,6 +31,7 @@ export default function BulkAddToGroupModal({
 }: BulkAddToGroupModalProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
+  const page = useContext(MobilePanelPageContext);
   const useMobileDialog = isMobile && Boolean(mobileRootClassName);
   const [messageApi, messageContextHolder] = message.useMessage();
   const [submitting, setSubmitting] = useState(false);
@@ -107,7 +108,7 @@ export default function BulkAddToGroupModal({
             onClose={close}
             footer={
               <>
-                <Button onClick={close}>{t('cancel')}</Button>
+                {!page && <Button onClick={close}>{t('cancel')}</Button>}
                 <Button type="primary" disabled={disabled} loading={submitting} onClick={submit}>
                   {t('add')}
                 </Button>

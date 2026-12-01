@@ -1,3 +1,4 @@
+import { useInboundTaskError } from '@/pages/inbounds/useInboundTaskError';
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,6 +34,7 @@ export default function CloneInboundModal({
 }: CloneInboundModalProps) {
   const { t } = useTranslation();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { page, errorHolder, showError } = useInboundTaskError();
   const [targets, setTargets] = useState<number[]>([LOCAL_PANEL]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -76,7 +78,7 @@ export default function CloneInboundModal({
   }, [open]);
 
   async function submit() {
-    if (!dbInbound || targets.length === 0) return;
+    if (!dbInbound || submitting || targets.length === 0) return;
     setSubmitting(true);
     try {
       // Sequential posts keep per-target results in selection order; every
@@ -105,7 +107,14 @@ export default function CloneInboundModal({
       } else {
         const firstError = results.find((r) => !r.ok)?.reason ?? '';
         const base = t('pages.inbounds.toasts.clonedMixed', { ok: okCount, failed });
-        messageApi.warning(firstError ? `${base} — ${firstError}` : base);
+        const detail = firstError ? `${base} — ${firstError}` : base;
+        if (page) {
+          if (okCount > 0) await onCloned();
+          setTargets(targets.filter((_, index) => !results[index].ok));
+          showError(detail);
+          return;
+        }
+        messageApi.warning(detail);
       }
       if (okCount > 0) await onCloned();
       onClose();
@@ -117,6 +126,7 @@ export default function CloneInboundModal({
   return (
     <>
       {messageContextHolder}
+      {errorHolder}
       <InboundEditorDialog
         open={open}
         title={t('pages.inbounds.cloneConfirmTitle', { remark: dbInbound?.remark ?? '' })}

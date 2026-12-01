@@ -46,12 +46,13 @@ const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
 
 import { useInbounds } from './useInbounds';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
-import MobilePanelSurface from '@/components/MobilePanelSurface';
+import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
 import { InboundList } from './list';
-import type { GeneralAction, RowAction } from './list/types';
+import type { DBInboundRecord, GeneralAction, RowAction } from './list/types';
+import InboundStatsModal from './list/InboundStatsModal';
 import { LazyMount } from '@/components/utility';
-import { INBOUND_EDIT_ROUTE } from '@/routes/panelRoutes';
+import { INBOUND_EDIT_ROUTE, INBOUND_NEW_ROUTE, INBOUND_TASK_ROUTE } from '@/routes/panelRoutes';
 const loadInboundForm = () => import('./form/InboundFormModal');
 const InboundFormModal = lazy(loadInboundForm);
 const CloneInboundModal = lazy(() => import('./CloneInboundModal'));
@@ -80,6 +81,8 @@ interface ClientMatchTarget {
   password?: string;
 }
 
+type InboundTask = 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
+
 interface EditNavigation {
   fromList?: boolean;
   fromSettings?: boolean;
@@ -90,22 +93,29 @@ export default function InboundsPage() {
   const { isDark, isUltra, antdThemeConfig } = useTheme();
   const { isMobile } = useMediaQuery();
   const editMatch = useMatch(INBOUND_EDIT_ROUTE);
+  const newMatch = useMatch(INBOUND_NEW_ROUTE);
+  const taskMatch = useMatch(INBOUND_TASK_ROUTE);
+  const formMatch = editMatch ?? newMatch;
   const navigate = useNavigate();
   const { state: navigationState } = useLocation();
-  const editPage = isMobile && editMatch !== null;
-  const editId = editPage ? Number(editMatch?.params.inboundId) : null;
-  const editSection = editPage ? editMatch?.params.section ?? '' : '';
-  const editBase = `/inbounds/${editId}/edit`;
+  const formPage = isMobile && formMatch !== null;
+  const taskPage = isMobile && taskMatch !== null;
+  const subpageOpen = formPage || taskPage;
+  const taskName = taskMatch?.params.task;
+  const creating = formPage && newMatch !== null;
+  const editId = formPage && editMatch ? Number(editMatch.params.inboundId) : null;
+  const editSection = formPage ? formMatch?.params.section ?? '' : '';
+  const editBase = creating ? '/inbounds/new' : `/inbounds/${editId}/edit`;
   const editHistory = navigationState as EditNavigation | null;
   const listViewport = useRef<HTMLElement>(null);
   const listOffset = useRef<number | null>(null);
 
   useLayoutEffect(() => {
-    if (!editPage && listViewport.current && listOffset.current !== null) {
+    if (!subpageOpen && listViewport.current && listOffset.current !== null) {
       listViewport.current.scrollTop = listOffset.current;
       listOffset.current = null;
     }
-  }, [editPage]);
+  }, [subpageOpen]);
 
   const {
     fetched,
@@ -216,8 +226,8 @@ export default function InboundsPage() {
   const [editNotice, setEditNotice] = useState('');
 
   useEffect(() => {
-    if (editMatch && !isMobile) void navigate('/inbounds', { replace: true });
-  }, [editMatch, isMobile, navigate]);
+    if ((formMatch || taskMatch) && !isMobile) void navigate('/inbounds', { replace: true });
+  }, [formMatch, taskMatch, isMobile, navigate]);
 
   useEffect(() => {
     if (!editId || !Number.isSafeInteger(editId) || editId < 1 || formDbInbound?.id === editId) return;
@@ -231,7 +241,7 @@ export default function InboundsPage() {
     return () => { cancelled = true; };
   }, [editId, formDbInbound?.id, hydrateInbound]);
 
-  function closeEditPage() {
+  function closeFormPage() {
     if (editHistory?.fromList) {
       void navigate(editHistory.fromSettings ? -2 : -1);
     } else {
@@ -253,6 +263,24 @@ export default function InboundsPage() {
       } satisfies EditNavigation,
     });
   }
+
+  const openTaskPage = useCallback((task: InboundTask) => {
+    if (!isMobile) return;
+    listOffset.current = listViewport.current?.scrollTop ?? null;
+    void navigate(`/inbounds/actions/${task}`, { state: { fromList: true } });
+  }, [isMobile, navigate]);
+
+  const closeTaskPage = useCallback(() => {
+    if (!taskPage) return;
+    if (editHistory?.fromList) void navigate(-1);
+    else void navigate('/inbounds', { replace: true });
+  }, [editHistory?.fromList, navigate, taskPage]);
+
+  const [statsRecord, setStatsRecord] = useState<DBInboundRecord | null>(null);
+  const openStats = useCallback((record: DBInboundRecord) => {
+    setStatsRecord(record);
+    openTaskPage('stats');
+  }, [openTaskPage]);
 
   const [infoOpen, setInfoOpen] = useState(false);
   const [infoDbInbound, setInfoDbInbound] = useState<DBInbound | null>(null);
@@ -289,6 +317,22 @@ export default function InboundsPage() {
     ((value: string) => Promise<boolean | void> | boolean | void) | null
   >(null);
 
+  // Task payloads stay in memory. URLs and browser history carry only the task name.
+  useEffect(() => {
+    if (!isMobile || taskPage) return;
+    setStatsRecord(null);
+    setInfoOpen(false);
+    setAttachOpen(false);
+    setAttachExistingOpen(false);
+    setDetachOpen(false);
+    setGroupOpen(false);
+    setCloneOpen(false);
+    setTextOpen(false);
+    setTextContent('');
+    setTextTabs(undefined);
+    setPromptOpen(false);
+  }, [isMobile, taskPage]);
+
   const hostOverrideFor = useCallback(
     (dbInbound: DBInbound | null) => {
       if (!dbInbound || dbInbound.nodeId == null) return '';
@@ -316,8 +360,9 @@ export default function InboundsPage() {
       setTextJson(opts.json || false);
       setTextTabs(opts.tabs);
       setTextOpen(true);
+      openTaskPage('export');
     },
-    [],
+    [openTaskPage],
   );
 
   const openPrompt = useCallback(
@@ -336,25 +381,26 @@ export default function InboundsPage() {
       setPromptJson(opts.json || false);
       setPromptHandler(() => opts.confirm);
       setPromptOpen(true);
+      openTaskPage('import');
     },
-    [t],
+    [openTaskPage, t],
   );
 
   const onPromptConfirm = useCallback(
     async (value: string) => {
-      if (!promptHandler) {
-        setPromptOpen(false);
-        return;
-      }
+      if (!promptHandler || promptLoading) return;
       setPromptLoading(true);
       try {
         const ok = await promptHandler(value);
-        if (ok !== false) setPromptOpen(false);
+        if (ok !== false) {
+          if (taskPage) closeTaskPage();
+          else setPromptOpen(false);
+        }
       } finally {
         setPromptLoading(false);
       }
     },
-    [promptHandler],
+    [closeTaskPage, promptHandler, promptLoading, taskPage],
   );
 
   const projectChildThroughMaster = useCallback(
@@ -550,21 +596,35 @@ export default function InboundsPage() {
       value: '',
       json: true,
       confirm: async (value) => {
-        const msg = await HttpUtil.post('/panel/api/inbounds/import', { data: value });
+        const msg = await HttpUtil.post('/panel/api/inbounds/import', { data: value }, { silent: isMobile });
         if (msg?.success) {
           await refresh();
           return true;
         }
+        if (isMobile) {
+          modal.error({
+            title: t('somethingWentWrong'),
+            content: msg?.msg || t('somethingWentWrong'),
+            okText: t('confirm'),
+            mask: { closable: false },
+          });
+        }
         return false;
       },
     });
-  }, [openPrompt, refresh, t]);
+  }, [isMobile, modal, openPrompt, refresh, t]);
 
   const onAddInbound = useCallback(() => {
-    setFormMode('add');
     setFormDbInbound(null);
-    setFormOpen(true);
-  }, []);
+    if (isMobile) {
+      setEditNotice('');
+      listOffset.current = listViewport.current?.scrollTop ?? null;
+      void navigate('/inbounds/new', { state: { fromList: true } });
+    } else {
+      setFormMode('add');
+      setFormOpen(true);
+    }
+  }, [isMobile, navigate]);
 
   const openEdit = useCallback((dbInbound: DBInbound) => {
     setFormDbInbound(dbInbound);
@@ -683,6 +743,7 @@ export default function InboundsPage() {
       ) {
         setCloneSource(dbInbound);
         setCloneOpen(true);
+        openTaskPage('clone');
         return;
       }
       confirmInbound({
@@ -699,7 +760,7 @@ export default function InboundsPage() {
         },
       });
     },
-    [confirmInbound, nodesList, refresh, t],
+    [confirmInbound, nodesList, openTaskPage, refresh, t],
   );
 
   const onGeneralAction = useCallback(
@@ -762,6 +823,7 @@ export default function InboundsPage() {
           setInfoDbInbound(checkFallback(target));
           setInfoClientIndex(findClientIndex(target, null));
           setInfoOpen(true);
+          openTaskPage('info');
           break;
         case 'export':
           exportInboundLinks(target);
@@ -784,18 +846,22 @@ export default function InboundsPage() {
         case 'attachClients':
           setAttachSource(target);
           setAttachOpen(true);
+          openTaskPage('attach');
           break;
         case 'attachExisting':
           setAttachExistingTarget(target);
           setAttachExistingOpen(true);
+          openTaskPage('attach-existing');
           break;
         case 'detachClients':
           setDetachSource(target);
           setDetachOpen(true);
+          openTaskPage('detach');
           break;
         case 'addToGroup':
           setGroupSource(target);
           setGroupOpen(true);
+          openTaskPage('group');
           break;
         case 'clone':
           confirmClone(target);
@@ -807,6 +873,7 @@ export default function InboundsPage() {
     [
       hydrateInbound,
       openEdit,
+      openTaskPage,
       checkFallback,
       findClientIndex,
       exportInboundLinks,
@@ -820,14 +887,129 @@ export default function InboundsPage() {
     ],
   );
 
+  const hasRoutedTask =
+    (taskName === 'info' && infoOpen) ||
+    (taskName === 'stats' && statsRecord !== null) ||
+    (taskName === 'attach' && attachOpen) ||
+    (taskName === 'attach-existing' && attachExistingOpen) ||
+    (taskName === 'detach' && detachOpen) ||
+    (taskName === 'group' && groupOpen) ||
+    (taskName === 'clone' && cloneOpen) ||
+    (taskName === 'export' && textOpen) ||
+    (taskName === 'import' && promptOpen);
+  const taskIsOpen = (name: InboundTask, open: boolean) => open && (!isMobile || name === taskName);
+  const taskContent = (
+    <>
+      {taskName === 'stats' && statsRecord && (
+        <InboundStatsModal
+          open
+          record={statsRecord}
+          hasActiveNode={hasActiveNode}
+          nodesById={nodesById}
+          clientCount={clientCount}
+          inboundSpeed={inboundSpeed}
+          trafficDiff={trafficDiff}
+          expireDiff={expireDiff}
+          onClose={closeTaskPage}
+        />
+      )}
+      <LazyMount when={taskIsOpen('info', infoOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <InboundInfoModal
+          open={taskIsOpen('info', infoOpen)}
+          onClose={taskPage ? closeTaskPage : () => setInfoOpen(false)}
+          dbInbound={infoDbInbound}
+          clientIndex={infoClientIndex}
+          expireDiff={expireDiff}
+          trafficDiff={trafficDiff}
+          ipLimitEnable={ipLimitEnable}
+          tgBotEnable={tgBotEnable}
+          subSettings={subSettings}
+          hosts={hosts}
+          lastOnlineMap={lastOnlineMap}
+          nodeAddress={infoNodeAddress}
+        />
+      </LazyMount>
+      <LazyMount when={taskIsOpen('attach', attachOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <AttachClientsModal
+          open={taskIsOpen('attach', attachOpen)}
+          onClose={taskPage ? closeTaskPage : () => setAttachOpen(false)}
+          onAttached={refresh}
+          source={attachSource}
+          dbInbounds={dbInbounds}
+        />
+      </LazyMount>
+      <LazyMount when={taskIsOpen('attach-existing', attachExistingOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <AttachExistingClientsModal
+          open={taskIsOpen('attach-existing', attachExistingOpen)}
+          onClose={taskPage ? closeTaskPage : () => setAttachExistingOpen(false)}
+          onAttached={refresh}
+          target={attachExistingTarget}
+        />
+      </LazyMount>
+      <LazyMount when={taskIsOpen('detach', detachOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <DetachClientsModal
+          open={taskIsOpen('detach', detachOpen)}
+          onClose={taskPage ? closeTaskPage : () => setDetachOpen(false)}
+          onDetached={refresh}
+          source={detachSource}
+        />
+      </LazyMount>
+      <LazyMount when={taskIsOpen('group', groupOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <AddClientsToGroupModal
+          open={taskIsOpen('group', groupOpen)}
+          onClose={taskPage ? closeTaskPage : () => setGroupOpen(false)}
+          onAdded={refresh}
+          source={groupSource}
+        />
+      </LazyMount>
+      <LazyMount when={taskIsOpen('clone', cloneOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <CloneInboundModal
+          open={taskIsOpen('clone', cloneOpen)}
+          onClose={taskPage ? closeTaskPage : () => setCloneOpen(false)}
+          onCloned={refresh}
+          dbInbound={cloneSource}
+          nodes={nodesList || []}
+          portsInUse={clonePortsInUse}
+        />
+      </LazyMount>
+
+      <LazyMount when={taskIsOpen('export', textOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <TextModal
+          open={taskIsOpen('export', textOpen)}
+          mobileRootClassName="vela-inbound-dialog"
+          onClose={taskPage ? closeTaskPage : () => setTextOpen(false)}
+          title={textTitle}
+          content={textContent}
+          fileName={textFileName}
+          json={textJson}
+          tabs={textTabs}
+        />
+      </LazyMount>
+      <LazyMount when={taskIsOpen('import', promptOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
+        <PromptModal
+          open={taskIsOpen('import', promptOpen)}
+          mobileRootClassName="vela-inbound-dialog"
+          onClose={taskPage ? closeTaskPage : () => setPromptOpen(false)}
+          title={promptTitle}
+          okText={promptOkText}
+          type={promptType}
+          initialValue={promptInitial}
+          loading={promptLoading}
+          json={promptJson}
+          onConfirm={onPromptConfirm}
+        />
+      </LazyMount>
+    </>
+  );
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
       <Layout
         className={`inbounds-page${isDark ? ' is-dark' : ''}${isUltra ? ' is-ultra' : ''}`}
-        inert={editPage}
-        data-edit-page-open={editPage || undefined}
+        inert={subpageOpen}
+        data-subpage-open={subpageOpen || undefined}
       >
         <AppSidebar />
 
@@ -841,7 +1023,7 @@ export default function InboundsPage() {
               <MobileSlideAdd
                 label={t('pages.inbounds.addInbound')}
                 variant="inbound"
-                editorOpen={formOpen}
+                editorOpen={formOpen || formPage}
                 onPrepare={() => { void loadInboundForm().catch(() => {}); }}
                 onAdd={fetched && hostsFetched && !fetchError && !hostsError ? onAddInbound : undefined}
               />
@@ -944,6 +1126,7 @@ export default function InboundsPage() {
                         onRowAction({ key, dbInbound: dbInbound as unknown as DBInbound })
                       }
                       onBulkDelete={confirmBulkDelete}
+                      onStats={openStats}
                     />
                   </Col>
                 </Row>
@@ -990,104 +1173,19 @@ export default function InboundsPage() {
             availableNodesFetched={nodesFetched}
           />
         </LazyMount>
-        <LazyMount when={infoOpen}>
-          <InboundInfoModal
-            open={infoOpen}
-            onClose={() => setInfoOpen(false)}
-            dbInbound={infoDbInbound}
-            clientIndex={infoClientIndex}
-            expireDiff={expireDiff}
-            trafficDiff={trafficDiff}
-            ipLimitEnable={ipLimitEnable}
-            tgBotEnable={tgBotEnable}
-            subSettings={subSettings}
-            hosts={hosts}
-            lastOnlineMap={lastOnlineMap}
-            nodeAddress={infoNodeAddress}
-          />
-        </LazyMount>
-        <LazyMount when={attachOpen}>
-          <AttachClientsModal
-            open={attachOpen}
-            onClose={() => setAttachOpen(false)}
-            onAttached={refresh}
-            source={attachSource}
-            dbInbounds={dbInbounds}
-          />
-        </LazyMount>
-        <LazyMount when={attachExistingOpen}>
-          <AttachExistingClientsModal
-            open={attachExistingOpen}
-            onClose={() => setAttachExistingOpen(false)}
-            onAttached={refresh}
-            target={attachExistingTarget}
-          />
-        </LazyMount>
-        <LazyMount when={detachOpen}>
-          <DetachClientsModal
-            open={detachOpen}
-            onClose={() => setDetachOpen(false)}
-            onDetached={refresh}
-            source={detachSource}
-          />
-        </LazyMount>
-        <LazyMount when={groupOpen}>
-          <AddClientsToGroupModal
-            open={groupOpen}
-            onClose={() => setGroupOpen(false)}
-            onAdded={refresh}
-            source={groupSource}
-          />
-        </LazyMount>
-        <LazyMount when={cloneOpen}>
-          <CloneInboundModal
-            open={cloneOpen}
-            onClose={() => setCloneOpen(false)}
-            onCloned={refresh}
-            dbInbound={cloneSource}
-            nodes={nodesList || []}
-            portsInUse={clonePortsInUse}
-          />
-        </LazyMount>
-
-        <LazyMount when={textOpen}>
-          <TextModal
-            open={textOpen}
-            mobileRootClassName="vela-inbound-dialog"
-            onClose={() => setTextOpen(false)}
-            title={textTitle}
-            content={textContent}
-            fileName={textFileName}
-            json={textJson}
-            tabs={textTabs}
-          />
-        </LazyMount>
-        <LazyMount when={promptOpen}>
-          <PromptModal
-            open={promptOpen}
-            mobileRootClassName="vela-inbound-dialog"
-            onClose={() => setPromptOpen(false)}
-            title={promptTitle}
-            okText={promptOkText}
-            type={promptType}
-            initialValue={promptInitial}
-            loading={promptLoading}
-            json={promptJson}
-            onConfirm={onPromptConfirm}
-          />
-        </LazyMount>
+        {!isMobile && taskContent}
       </Layout>
-      {editPage && (
-        <div className="vela-inbound-edit-route">
-          {formDbInbound && formDbInbound.id === editId ? (
+      {formPage && (
+        <div className="vela-inbound-subpage">
+          {creating || (formDbInbound && formDbInbound.id === editId) ? (
             <LazyMount when fallback={<PanelLoading />}>
               <InboundFormModal
-                key={editId}
+                key={creating ? 'new' : editId}
                 open
-                onClose={closeEditPage}
+                onClose={closeFormPage}
                 onSaved={refresh}
-                mode="edit"
-                dbInbound={formDbInbound}
+                mode={creating ? 'add' : 'edit'}
+                dbInbound={creating ? null : formDbInbound}
                 dbInbounds={dbInbounds}
                 availableNodes={nodesList}
                 availableNodesFetched={nodesFetched}
@@ -1100,12 +1198,25 @@ export default function InboundsPage() {
             <Result
               status="error"
               title={t('somethingWentWrong')}
-              extra={<Button onClick={closeEditPage}>{t('menu.inbounds')}</Button>}
+              extra={<Button onClick={closeFormPage}>{t('menu.inbounds')}</Button>}
             />
           ) : (
             <PanelLoading />
           )}
         </div>
+      )}
+      {taskPage && (
+        <main className="vela-inbound-subpage">
+          {hasRoutedTask ? (
+            <MobilePanelPageContext value>{taskContent}</MobilePanelPageContext>
+          ) : (
+            <Result
+              status="info"
+              title={t('menu.inbounds')}
+              extra={<Button onClick={closeTaskPage}>{t('appearance.back', { defaultValue: 'Back' })}</Button>}
+            />
+          )}
+        </main>
       )}
     </ConfigProvider>
   );

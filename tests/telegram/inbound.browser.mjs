@@ -6,7 +6,7 @@ const origin = 'http://127.0.0.1:5173';
 const records = ['日常使用', '备用线路', '临时测试'].map((remark, index) => ({
   id: index + 1,
   remark,
-  protocol: ['vless', 'trojan', 'shadowsocks'][index],
+  protocol: ['vless', 'trojan', 'mixed'][index],
   port: 4100 + index,
   enable: index !== 2,
   tag: 'demo-' + (index + 1),
@@ -15,7 +15,11 @@ const records = ['日常使用', '备用线路', '临时测试'].map((remark, in
   total: 0,
   expiryTime: 0,
   listen: '',
-  settings: JSON.stringify({ clients: [], decryption: 'none', encryption: 'none' }),
+  settings: JSON.stringify({
+    clients: index === 0 ? [{ email: '样例当前用户', enable: true, id: 'cafecafe-0000-4000-8000-cafecafecafe' }] : [],
+    decryption: 'none',
+    encryption: 'none',
+  }),
   streamSettings: JSON.stringify({ network: 'tcp', security: 'none' }),
   sniffing: JSON.stringify({ enabled: false, destOverride: ['http', 'tls'] }),
 }));
@@ -32,6 +36,9 @@ const fixtures = {
   'setting/all': {},
   'setting/defaultSettings': {},
   'inbounds/get/1': records[0],
+  'inbounds/get/3': records[2],
+  'inbounds/add': { id: 99 },
+  'clients/groups': [{ name: '演示分组' }],
   'inbounds/1/fallbacks': [],
   'inbounds/allLinks': [],
 };
@@ -53,6 +60,8 @@ try {
     const posts = [];
     let switchSucceeds = false;
     let updateSucceeds = false;
+    let addSucceeds = false;
+    let attachSucceeds = false;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -62,10 +71,31 @@ try {
         const isSwitch = key === 'inbounds/setEnable/1';
         const isImport = key === 'inbounds/import';
         const isUpdate = key === 'inbounds/update/1';
-        if (isSwitch || isImport || isUpdate) posts.push({ key, body: request.postData() });
+        const isAdd = key === 'inbounds/add';
+        const isAttach = key === 'clients/bulkAttach';
+        if (isSwitch || isImport || isUpdate || isAdd || isAttach) {
+          posts.push({ key, body: request.postData() });
+        }
         if (isUpdate) await new Promise((resolve) => setTimeout(resolve, 500));
-        const success = isSwitch ? switchSucceeds : isUpdate ? updateSucceeds : !isImport;
-        const msg = isUpdate && !success ? '保存失败，请稍后重试。' : '';
+        let success = true;
+        let msg = '';
+        if (isSwitch) success = switchSucceeds;
+        if (isImport) {
+          success = false;
+          msg = '导入失败，请检查规则。';
+        }
+        if (isUpdate) {
+          success = updateSucceeds;
+          if (!success) msg = '保存失败，请稍后重试。';
+        }
+        if (isAdd) {
+          success = addSucceeds;
+          if (!success) msg = '创建失败，请稍后重试。';
+        }
+        if (isAttach) {
+          success = attachSucceeds;
+          if (!success) msg = '附加失败，请稍后重试。';
+        }
         return route.fulfill({ json: { success, msg, obj: fixtures[key] ?? {} } });
       }
       if (url.pathname.endsWith('/csrf-token')) {
@@ -396,66 +426,143 @@ try {
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
 
+    const taskSurface = page.locator('.vela-inbound-subpage .vela-mobile-panel-page');
+    const taskBack = taskSurface.locator('.vela-mobile-panel-back');
+    const openTask = async (name) => {
+      await page.waitForURL(`**/panel/inbounds/actions/${name}`);
+      await taskSurface.waitFor();
+      assert.equal(await taskSurface.getByRole('dialog').count(), 0);
+      assert.equal(await page.locator('.inbounds-page').isVisible(), false);
+    };
+    const closeTask = async () => {
+      await taskBack.click();
+      await page.waitForURL('**/panel/inbounds');
+    };
+    const dismissFailure = async (text) => {
+      const dialog = page.getByRole('dialog').filter({ hasText: text });
+      await dialog.getByRole('button', { name: '确定' }).click();
+      await dialog.waitFor({ state: 'hidden' });
+    };
+
     await page.locator('.vela-inbound-phone-searchbar > button').click();
     await page.getByRole('button', { name: '导入入站规则', exact: true }).click();
-    const importer = page.locator('.vela-inbound-dialog [role="dialog"]');
-    await importer.waitFor();
-    const json = importer.locator('textarea');
+    await openTask('import');
+    const json = taskSurface.locator('textarea');
     await json.fill('{"remark":"中文草稿"}');
     await page.evaluate(() => document.activeElement.blur());
+    await page.screenshot({ path: output + '/' + theme + '-import.png', animations: 'disabled' });
     const importRequest = (response) => response.url().endsWith('/inbounds/import');
     await Promise.all([
       page.waitForResponse(importRequest),
-      importer.getByRole('button', { name: '导入', exact: true }).click(),
+      taskSurface.getByRole('button', { name: '导入', exact: true }).click(),
     ]);
+    await dismissFailure('导入失败，请检查规则。');
     const importBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/import').body);
     assert.equal(importBody.get('data'), '{"remark":"中文草稿"}');
     assert.equal(await json.inputValue(), '{"remark":"中文草稿"}');
-    await page.screenshot({ path: output + '/' + theme + '-import.png', animations: 'disabled' });
-    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
-    await importer.waitFor({ state: 'hidden' });
+    await closeTask();
 
-    const rowMore = rows.first().getByRole('button', { name: '更多', exact: true });
     const sheet = page.locator('.vela-action-sheet');
-    await rowMore.click();
-    await sheet.getByRole('button', { name: '克隆', exact: true }).click();
+    const rowMore = (row = 0) => rows.nth(row).getByRole('button', { name: '更多', exact: true });
+    const selectAction = async (name, row = 0) => {
+      await rowMore(row).click();
+      await sheet.getByRole('button', { name, exact: true }).click();
+    };
+    await selectAction('克隆');
     const clone = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '克隆', exact: true }) });
     await clone.waitFor();
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
     await clone.waitFor({ state: 'hidden' });
 
-    await rowMore.click();
-    await sheet.getByRole('button', { name: '附加现有用户…', exact: true }).click();
-    const attach = page.locator('.vela-inbound-dialog [role="dialog"]');
-    await attach.getByText('演示用户', { exact: true }).waitFor();
-    await attach.getByRole('checkbox', { name: /演示用户/ }).check();
-    const attachColors = await attach.evaluate((modal) => {
-      const action = getComputedStyle(modal.querySelector('.vela-mobile-panel-footer .ant-btn-primary'));
-      return [...modal.querySelectorAll('.vela-inbound-selection .ant-checkbox-checked')].map((box) => ({
+    await rows.first().getByRole('button', { name: '入站信息', exact: true }).click();
+    await openTask('stats');
+    await taskSurface.getByText('4100', { exact: true }).waitFor();
+    await page.screenshot({ path: output + '/' + theme + '-stats.png', animations: 'disabled' });
+    await closeTask();
+
+    await selectAction('入站信息', 2);
+    await openTask('info');
+    await closeTask();
+
+    await selectAction('导出入站规则');
+    await openTask('export');
+    assert.match(await taskSurface.locator('textarea').inputValue(), /日常使用/);
+    await closeTask();
+
+    await selectAction('附加用户到…');
+    await openTask('attach');
+    await closeTask();
+    await selectAction('分离用户');
+    await openTask('detach');
+    await taskSurface.getByText('样例当前用户', { exact: true }).waitFor();
+    await closeTask();
+    await selectAction('将用户添加到分组…');
+    await openTask('group');
+    await closeTask();
+
+    await selectAction('附加现有用户…');
+    await openTask('attach-existing');
+    const client = taskSurface.getByRole('checkbox', { name: /演示用户/ });
+    await client.check();
+    const attachColors = await taskSurface.evaluate((surface) => {
+      const probe = document.createElement('span');
+      probe.style.backgroundColor = 'var(--vela-main-button)';
+      probe.style.color = 'var(--vela-main-ink)';
+      surface.append(probe);
+      const action = getComputedStyle(probe);
+      const matches = [...surface.querySelectorAll('.vela-inbound-selection .ant-checkbox-checked')].map((box) => ({
         fill: getComputedStyle(box).backgroundColor === action.backgroundColor,
         mark: getComputedStyle(box, '::after').borderRightColor === action.color,
       }));
+      probe.remove();
+      return matches;
     });
     assert.deepEqual(attachColors, [{ fill: true, mark: true }, { fill: true, mark: true }]);
     await page.screenshot({ path: output + '/' + theme + '-attach.png', animations: 'disabled' });
-    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
-    await attach.waitFor({ state: 'hidden' });
+    const attachRequest = (response) => response.url().endsWith('/clients/bulkAttach');
+    const attachAction = taskSurface.locator('.vela-mobile-panel-footer .ant-btn-primary');
+    await Promise.all([page.waitForResponse(attachRequest), attachAction.click()]);
+    await dismissFailure('附加失败，请稍后重试。');
+    assert.equal(await client.isChecked(), true);
+    const attachBody = JSON.parse(posts.find((post) => post.key === 'clients/bulkAttach').body);
+    assert.deepEqual(attachBody, { emails: ['演示用户'], inboundIds: [1] });
+    attachSucceeds = true;
+    await Promise.all([page.waitForResponse(attachRequest), attachAction.click()]);
+    await page.waitForURL('**/panel/inbounds');
 
     const slider = page.locator('.vela-slide-add[data-variant="inbound"]');
     await slider.focus();
     await slider.press('Enter');
-    const addEditor = page.locator('.vela-inbound-app-editor');
-    await addEditor.waitFor();
-    const protocol = addEditor.locator('#protocol');
+    await page.waitForURL('**/panel/inbounds/new');
+    await editor.waitFor();
+    await sections.first().click();
+    await page.waitForURL('**/panel/inbounds/new/basic');
+    const protocol = editor.locator('#protocol');
     await protocol.click();
     const options = page.locator('.vela-form-picker .vela-form-picker-options button');
     assert.equal(await options.count(), 14);
     for (let index = 0; index < 14; index += 1) {
       await options.nth(index).click();
-      if (index < 13) await protocol.click();
+      await protocol.click();
     }
-    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
-    await addEditor.waitFor({ state: 'hidden' });
+    await options.filter({ hasText: /^VLESS$/i }).click();
+    await remark.fill('合成新增草稿');
+    await remark.blur();
+    await editBack.click();
+    await page.waitForURL('**/panel/inbounds/new');
+    await sections.first().click();
+    assert.equal(await remark.inputValue(), '合成新增草稿');
+    await page.screenshot({ path: output + '/' + theme + '-create.png', animations: 'disabled' });
+    const createRequest = (response) => response.url().endsWith('/inbounds/add');
+    await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
+    await dismissFailure('创建失败，请稍后重试。');
+    assert.equal(await remark.inputValue(), '合成新增草稿');
+    const createBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/add').body);
+    assert.equal(createBody.get('remark'), '合成新增草稿');
+    assert.equal(createBody.get('protocol'), 'vless');
+    addSucceeds = true;
+    await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
+    await page.waitForURL('**/panel/inbounds');
     await page.goto(origin + '/panel/inbounds/1/edit/basic', { waitUntil: 'domcontentloaded' });
     await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
     await editBack.click();

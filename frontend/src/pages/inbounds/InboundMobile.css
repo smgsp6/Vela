@@ -1,8 +1,8 @@
-.inbounds-page[data-edit-page-open] {
+.inbounds-page[data-subpage-open] {
   display: none;
 }
 
-.vela-inbound-edit-route {
+.vela-inbound-subpage {
   box-sizing: border-box;
   height: 100%;
   min-height: 0;
@@ -19,9 +19,62 @@
 }
 
 @media (min-width: 375px) and (max-width: 768px) and (orientation: portrait) {
-  [data-vela-telegram-title] .vela-inbound-edit-route {
+  [data-vela-telegram-title] .vela-inbound-subpage {
     padding-block-start: var(--vela-panel-safe-top);
   }
+}
+
+.vela-inbound-subpage > .vela-mobile-panel-page {
+  display: flex;
+  block-size: 100%;
+  flex-direction: column;
+  color: var(--vi-text);
+  font-family: var(--vela-list-font-family);
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-heading {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  column-gap: 2px;
+  padding-inline: 8px 12px;
+  border-block-end: 0;
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-heading h1 {
+  font-size: var(--vela-list-font);
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-back {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-inline: 0 8px;
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-footer {
+  justify-content: flex-end;
+  padding: 0 12px var(--vela-overlay-safe-bottom, 0px);
+  border-block-start: 0;
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-footer .ant-btn {
+  flex: 0 1 auto;
+  min-inline-size: 44px;
+  font-size: 15px;
+}
+
+html body .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-footer .ant-btn-primary:not(.ant-btn-dangerous) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--vi-text);
+  box-shadow: none;
+}
+
+html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage .vela-mobile-panel-keyboard-done {
+  display: block;
+}
+
+html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage .vela-mobile-panel-footer {
+  padding-block-end: 0;
 }
 
 .vela-inbound-summary {

@@ -1403,7 +1403,7 @@ export default function InboundFormModal({
                 activeKey={activeTab}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}
-                saveLabel={t('save')}
+                saveLabel={mode === 'add' ? t('create') : t('save')}
                 saving={saving}
                 onSave={submit}
                 error={editError}

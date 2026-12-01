@@ -1,3 +1,4 @@
+import { useInboundTaskError } from '@/pages/inbounds/useInboundTaskError';
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
@@ -58,6 +59,7 @@ export default function AttachClientsModal({
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { page, errorHolder, showError } = useInboundTaskError();
   const [targetIds, setTargetIds] = useState<number[]>([]);
   const [saving, setSaving] = useState(false);
   const [clientRows, setClientRows] = useState<ClientRow[]>([]);
@@ -131,10 +133,12 @@ export default function AttachClientsModal({
       const msg = await HttpUtil.post(
         '/panel/api/clients/bulkAttach',
         { emails: selectedEmails, inboundIds: targetIds },
-        { headers: { 'Content-Type': 'application/json' } },
+        { headers: { 'Content-Type': 'application/json' }, silent: page },
       );
       if (!msg?.success) {
-        messageApi.error(msg?.msg || t('somethingWentWrong'));
+        const error = msg?.msg || t('somethingWentWrong');
+        if (page) showError(error);
+        else messageApi.error(error);
         return;
       }
       const result = (msg.obj || {}) as BulkAttachResult;
@@ -172,6 +176,7 @@ export default function AttachClientsModal({
       width={680}
     >
       {messageContextHolder}
+      {errorHolder}
       <Typography.Paragraph type="secondary">
         {t('pages.inbounds.attachClientsDesc', { count: clientRows.length })}
       </Typography.Paragraph>

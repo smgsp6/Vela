@@ -9,7 +9,13 @@ import { useMobilePanelGestures } from '@/hooks/useMobilePanelGestures';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 import VelaBrandHeader from '@/components/VelaBrandHeader';
 import { MobilePanelNav } from '@/layouts/AppSidebar';
-import { INBOUND_EDIT_ROUTE, MOBILE_NAV_PATHS, preloadMobileTab } from '@/routes/panelRoutes';
+import {
+  INBOUND_EDIT_ROUTE,
+  INBOUND_NEW_ROUTE,
+  INBOUND_TASK_ROUTE,
+  MOBILE_NAV_PATHS,
+  preloadMobileTab,
+} from '@/routes/panelRoutes';
 import type { PanelBackState } from '@/components/PanelBackLink';
 import { markTelegramReady, registerTelegramBackAction } from '@/utils/telegramViewport';
 
@@ -20,12 +26,15 @@ export default function PanelLayout() {
   const navigate = useNavigate();
   const { isMobile } = useMediaQuery();
   const inboundEdit = useMatch(INBOUND_EDIT_ROUTE);
+  const inboundNew = useMatch(INBOUND_NEW_ROUTE);
+  const inboundTask = useMatch(INBOUND_TASK_ROUTE);
+  const inboundSubpage = Boolean(inboundEdit || inboundNew || inboundTask);
   const pullLabel = useMobilePanelGestures(pathname, navigate);
 
   useEffect(() => markTelegramReady(), []);
 
   useEffect(() => {
-    if (!isMobile || inboundEdit || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
+    if (!isMobile || inboundSubpage || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
     return registerTelegramBackAction(() => {
       if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
       if ((state as PanelBackState | null)?.panelBackTo === '/more') {
@@ -34,7 +43,7 @@ export default function PanelLayout() {
         void navigate('/more', { replace: true });
       }
     });
-  }, [inboundEdit, isMobile, navigate, pathname, state]);
+  }, [inboundSubpage, isMobile, navigate, pathname, state]);
 
   useEffect(() => {
     if (!window.matchMedia('(max-width: 768px)').matches) return;
@@ -54,7 +63,7 @@ export default function PanelLayout() {
       <div className="vela-panel-surface">
         {isMobile && <VelaBrandHeader panel />}
         <Outlet />
-        {isMobile && !inboundEdit && <MobilePanelNav />}
+        {isMobile && !inboundSubpage && <MobilePanelNav />}
         {pullLabel && (
           <div className="vela-pull-indicator" role="status">
             {pullLabel}

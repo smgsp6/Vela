@@ -31,7 +31,11 @@ export const routes: RouteObject[] = [
           return {
             path: 'inbounds',
             element,
-            children: [{ path: ':inboundId/edit/:section?', element: null }],
+            children: [
+              { path: ':inboundId/edit/:section?', element: null },
+              { path: 'new/:section?', element: null },
+              { path: 'actions/:task', element: null },
+            ],
           };
         }
         return route.path === '/'
