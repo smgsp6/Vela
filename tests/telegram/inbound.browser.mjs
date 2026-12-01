@@ -507,7 +507,7 @@ try {
     await selectAction('克隆');
     const clone = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '克隆', exact: true }) });
     await clone.waitFor();
-    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await clone.getByRole('button', { name: '取消', exact: true }).click();
     await clone.waitFor({ state: 'hidden' });
 
     const dismissOrConfirm = async ({ action, label, path, general = false }) => {
@@ -907,6 +907,8 @@ try {
     await Promise.all([page.waitForResponse(createRequest), cloneAction.click()]);
     await page.waitForURL('**/panel/inbounds');
     assert.deepEqual(postedClones().map((id) => id === '' ? null : id), [null, '7', '7']);
+    assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
+      ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     assert.deepEqual(errors, []);
     await context.close();
   }

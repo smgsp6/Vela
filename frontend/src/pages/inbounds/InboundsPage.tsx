@@ -1186,6 +1186,7 @@ export default function InboundsPage() {
         {confirmation && (
           <MobilePanelSurface
             mode="sheet"
+            telegramBack={false}
             className="vela-inbound-dialog"
             title={confirmation.title}
             onClose={cancelConfirmation}

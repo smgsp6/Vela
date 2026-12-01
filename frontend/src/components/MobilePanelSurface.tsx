@@ -24,6 +24,7 @@ interface MobilePanelSurfaceProps {
   id?: string;
   backPriority?: number;
   nestedPage?: boolean;
+  telegramBack?: boolean;
 }
 
 export default function MobilePanelSurface({
@@ -39,6 +40,7 @@ export default function MobilePanelSurface({
   id,
   backPriority = mode === 'sheet' ? 2 : 1,
   nestedPage = false,
+  telegramBack = true,
 }: MobilePanelSurfaceProps) {
   const { t } = useTranslation();
   const inlinePage = useContext(MobilePanelPageContext);
@@ -99,9 +101,9 @@ export default function MobilePanelSurface({
 
   const isClosable = Boolean(onClose);
   useEffect(() => {
-    if (!isClosable || page) return;
+    if (!isClosable || page || !telegramBack) return;
     return registerTelegramBackAction(() => closeFromTelegram(), backPriority);
-  }, [isClosable, backPriority, page]);
+  }, [isClosable, backPriority, page, telegramBack]);
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;

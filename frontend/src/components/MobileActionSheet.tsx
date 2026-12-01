@@ -17,7 +17,7 @@ export default function MobileActionSheet({
   onClose,
 }: MobileActionSheetProps) {
   return (
-    <MobilePanelSurface className="vela-action-sheet" mode="sheet" title={title} onClose={onClose}>
+    <MobilePanelSurface className="vela-action-sheet" mode="sheet" title={title} onClose={onClose} telegramBack={false}>
       <ul className="vela-action-sheet-list">
         {items?.map((item, index) => {
           if (!item) return null;
