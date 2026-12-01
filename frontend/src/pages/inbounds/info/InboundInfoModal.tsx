@@ -513,7 +513,7 @@ export default function InboundInfoModal({
               {clientStats && (clientSettings?.totalGB ?? 0) > 0 ? (
                 <Tag color={statsColor(clientStats, trafficDiff)}>{remainingStats}</Tag>
               ) : !clientSettings?.totalGB || clientSettings.totalGB <= 0 ? (
-                <Tag color="purple">
+                <Tag color={page ? undefined : 'purple'}>
                   <InfinityIcon />
                 </Tag>
               ) : null}
@@ -524,7 +524,7 @@ export default function InboundInfoModal({
                   {SizeFormatter.sizeFormat(clientSettings!.totalGB!)}
                 </Tag>
               ) : (
-                <Tag color="purple">
+                <Tag color={page ? undefined : 'purple'}>
                   <InfinityIcon />
                 </Tag>
               )}
@@ -539,7 +539,7 @@ export default function InboundInfoModal({
                   {clientSettings!.expiryTime! / -86400000} {t('day')}
                 </Tag>
               ) : (
-                <Tag color="purple">
+                <Tag color={page ? undefined : 'purple'}>
                   <InfinityIcon />
                 </Tag>
               )}
@@ -635,7 +635,7 @@ export default function InboundInfoModal({
         <div className="info-row">
           <dt>{t('pages.inbounds.protocol')}</dt>
           <dd>
-            <Tag color="purple">{dbInbound.protocol}</Tag>
+            <Tag color={page ? undefined : 'purple'}>{dbInbound.protocol}</Tag>
           </dd>
         </div>
         <div className="info-row">

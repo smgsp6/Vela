@@ -1,12 +1,10 @@
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
-import { useContext, useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Tag } from 'antd';
 
 import { SizeFormatter, IntlUtil, ColorUtils } from '@/utils';
 import { InfinityIcon } from '@/components/ui';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
-import { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 import { InboundTrafficPair } from '../InboundMobileSummary';
 
 import {
@@ -32,6 +30,11 @@ interface InboundStatsModalProps {
   onClose: () => void;
 }
 
+function StatValue({ children, tone }: { children: ReactNode; tone?: string }) {
+  const emphasis = tone === 'red' || tone === 'orange' ? tone : undefined;
+  return <span className="vela-inbound-stat-value" data-tone={emphasis}>{children}</span>;
+}
+
 export default function InboundStatsModal({
   open,
   record,
@@ -44,7 +47,6 @@ export default function InboundStatsModal({
   onClose,
 }: InboundStatsModalProps) {
   const { t } = useTranslation();
-  const page = useContext(MobilePanelPageContext);
   // The expiry tag colours against the current time; a state-backed clock keeps
   // render pure and still refreshes the tag while the modal stays open.
   const [now, setNow] = useState(() => Date.now());
@@ -65,62 +67,62 @@ export default function InboundStatsModal({
       destroyOnHidden
     >
       {record && (
-        <div className={page ? 'vela-inbound-summary vela-inbound-stats' : 'card-stats'}>
-          {page && <InboundTrafficPair down={record.down} up={record.up} />}
+        <div className="vela-inbound-summary vela-inbound-stats">
+          <InboundTrafficPair down={record.down} up={record.up} />
           <div className="stat-row">
             <span className="stat-label">{t('pages.inbounds.protocol')}</span>
-            <Tag color="purple">{record.protocol}</Tag>
-            {(record.isWireguard || record.isHysteria) && <Tag color="green">UDP</Tag>}
+            <StatValue>{record.protocol}</StatValue>
+            {(record.isWireguard || record.isHysteria) && <StatValue>UDP</StatValue>}
             {record.isSS &&
               (() => {
                 const stream = readStreamHints(record.streamSettings);
                 return (
                   <>
-                    <Tag color="green">{shadowsocksNetworkLabel(record.settings)}</Tag>
-                    {stream.isTls && <Tag color="blue">TLS</Tag>}
+                    <StatValue>{shadowsocksNetworkLabel(record.settings)}</StatValue>
+                    {stream.isTls && <StatValue>TLS</StatValue>}
                   </>
                 );
               })()}
-            {record.isTunnel && <Tag color="green">{tunnelNetworkLabel(record.settings)}</Tag>}
-            {record.isMixed && <Tag color="green">{mixedNetworkLabel(record.settings)}</Tag>}
+            {record.isTunnel && <StatValue>{tunnelNetworkLabel(record.settings)}</StatValue>}
+            {record.isMixed && <StatValue>{mixedNetworkLabel(record.settings)}</StatValue>}
             {(record.isVMess || record.isVLess || record.isTrojan) &&
               (() => {
                 const stream = readStreamHints(record.streamSettings);
                 const l4 = networkL4(stream.network);
                 return (
                   <>
-                    <Tag color="green">{networkLabel(stream.network)}</Tag>
-                    {l4 && <Tag color="green">{l4}</Tag>}
-                    {stream.isTls && <Tag color="blue">TLS</Tag>}
-                    {stream.isReality && <Tag color="blue">Reality</Tag>}
+                    <StatValue>{networkLabel(stream.network)}</StatValue>
+                    {l4 && <StatValue>{l4}</StatValue>}
+                    {stream.isTls && <StatValue>TLS</StatValue>}
+                    {stream.isReality && <StatValue>Reality</StatValue>}
                   </>
                 );
               })()}
           </div>
           <div className="stat-row">
             <span className="stat-label">{t('pages.inbounds.port')}</span>
-            <Tag>{record.port}</Tag>
+            <StatValue>{record.port}</StatValue>
           </div>
           {hasActiveNode && (
             <div className="stat-row">
               <span className="stat-label">{t('pages.inbounds.node')}</span>
               {record.nodeId == null ? (
-                <Tag color="default">{t('pages.inbounds.localPanel')}</Tag>
+                <StatValue>{t('pages.inbounds.localPanel')}</StatValue>
               ) : nodesById.get(record.nodeId) ? (
-                <Tag color={nodesById.get(record.nodeId)!.status === 'online' ? 'blue' : 'red'}>
+                <StatValue tone={nodesById.get(record.nodeId)!.status === 'online' ? undefined : 'red'}>
                   {nodesById.get(record.nodeId)!.name}
-                </Tag>
+                </StatValue>
               ) : (
-                <Tag color="orange">#{record.nodeId}</Tag>
+                <StatValue tone="orange">#{record.nodeId}</StatValue>
               )}
             </div>
           )}
           <div className="stat-row">
             <span className="stat-label">{t('pages.inbounds.traffic')}</span>
-            <Tag color={ColorUtils.usageColor(record.up + record.down, trafficDiff, record.total)}>
+            <StatValue tone={ColorUtils.usageColor(record.up + record.down, trafficDiff, record.total)}>
               {SizeFormatter.sizeFormat(record.up + record.down)} /{' '}
               {record.total > 0 ? SizeFormatter.sizeFormat(record.total) : <InfinityIcon />}
-            </Tag>
+            </StatValue>
           </div>
           {(() => {
             const speed = inboundSpeed[record.id];
@@ -135,36 +137,36 @@ export default function InboundStatsModal({
           {clientCount[record.id] && (
             <div className="stat-row">
               <span className="stat-label">{t('clients')}</span>
-              <Tag color="green" className="client-count-tag">
+              <StatValue>
                 {clientCount[record.id].clients}
-              </Tag>
+              </StatValue>
               {clientCount[record.id].online.length > 0 && (
-                <Tag color="blue">
+                <StatValue>
                   {clientCount[record.id].online.length} {t('online')}
-                </Tag>
+                </StatValue>
               )}
               {clientCount[record.id].depleted.length > 0 && (
-                <Tag color="red">
+                <StatValue tone="red">
                   {clientCount[record.id].depleted.length} {t('depleted')}
-                </Tag>
+                </StatValue>
               )}
               {clientCount[record.id].expiring.length > 0 && (
-                <Tag color="orange">
+                <StatValue tone="orange">
                   {clientCount[record.id].expiring.length} {t('depletingSoon')}
-                </Tag>
+                </StatValue>
               )}
             </div>
           )}
           <div className="stat-row">
             <span className="stat-label">{t('pages.inbounds.expireDate')}</span>
             {record.expiryTime > 0 ? (
-              <Tag color={ColorUtils.usageColor(now, expireDiff, record._expiryTime)}>
+              <StatValue tone={ColorUtils.usageColor(now, expireDiff, record._expiryTime)}>
                 {IntlUtil.formatRelativeTime(record.expiryTime)}
-              </Tag>
+              </StatValue>
             ) : (
-              <Tag color="purple">
+              <StatValue>
                 <InfinityIcon />
-              </Tag>
+              </StatValue>
             )}
           </div>
         </div>

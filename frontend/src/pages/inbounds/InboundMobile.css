@@ -150,8 +150,56 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   opacity: 1;
 }
 
-.vela-inbound-stats .ant-tag {
+.vela-inbound-stat-value {
+  color: var(--vi-text);
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
+  font-variant-numeric: tabular-nums;
+}
+
+.vela-inbound-stat-value[data-tone='orange'] {
+  color: var(--vi-warning);
+}
+
+.vela-inbound-stat-value[data-tone='red'] {
+  color: var(--vi-danger);
+}
+
+@media (max-width: 768px) {
+  :is(.inbounds-page, .vela-inbound-subpage, .vela-inbound-dialog),
+  body:has(.vela-inbound-subpage) :is(.vela-form-picker, .ant-select-dropdown) {
+    --vi-selected: var(--vi-text);
+  }
+}
+
+.vela-inbound-subpage[data-task='info'] .ant-tag {
   margin-inline-end: 0;
+  padding-inline: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--vi-text);
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-subpage[data-task='info'] .ant-tag:where(.ant-tag-red, .ant-tag-color-red) {
+  color: var(--vi-danger);
+}
+
+.vela-inbound-subpage[data-task='info'] .ant-tag:where(.ant-tag-orange, .ant-tag-color-orange) {
+  color: var(--vi-warning);
+}
+
+.vela-inbound-subpage[data-task='info'] .info-row dd {
+  text-align: end;
+}
+
+.vela-inbound-subpage[data-task='clone'] .vela-mobile-panel-scroll .ant-btn-sm {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
   font-size: 15px;
 }
 

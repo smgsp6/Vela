@@ -503,11 +503,16 @@ try {
       return [down.top === up.top, down.right <= up.left, row.height, label.fontSize];
     });
     assert.deepEqual(stats, [true, true, 52, '17px']);
+    assert.equal(await taskSurface.locator('.ant-tag, [data-tone="purple"]').count(), 0);
     await page.screenshot({ path: output + '/' + theme + '-stats.png', animations: 'disabled' });
     await closeTask();
 
     await selectAction('入站信息', 2);
     await openTask('info');
+    assert.equal(await taskSurface.getByText('mixed', { exact: true }).evaluate((value) => (
+      getComputedStyle(value).backgroundColor === 'rgba(0, 0, 0, 0)' &&
+      getComputedStyle(value).color === getComputedStyle(value.closest('dd')).color
+    )), true);
     await page.screenshot({ path: output + '/' + theme + '-info.png', animations: 'disabled' });
     await closeTask();
 

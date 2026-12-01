@@ -92,6 +92,24 @@ export default function InboundsPage() {
   const { t } = useTranslation();
   const { isDark, isUltra, antdThemeConfig } = useTheme();
   const { isMobile } = useMediaQuery();
+  const inboundTheme = useMemo(() => {
+    if (!isMobile) return antdThemeConfig;
+    const colors = getComputedStyle(document.documentElement);
+    const primary = colors.getPropertyValue('--vela-switch-on').trim();
+    const ink = colors.getPropertyValue('--vela-switch-on-knob').trim();
+    if (!primary || !ink) return antdThemeConfig;
+    return {
+      ...antdThemeConfig,
+      cssVar: { key: 'vela-inbounds' },
+      token: {
+        ...antdThemeConfig.token,
+        colorPrimary: primary,
+        colorPrimaryHover: primary,
+        colorPrimaryActive: primary,
+        colorTextLightSolid: ink,
+      },
+    };
+  }, [antdThemeConfig, isMobile]);
   const editMatch = useMatch(INBOUND_EDIT_ROUTE);
   const newMatch = useMatch(INBOUND_NEW_ROUTE);
   const taskMatch = useMatch(INBOUND_TASK_ROUTE);
@@ -1012,7 +1030,7 @@ export default function InboundsPage() {
   );
 
   return (
-    <ConfigProvider theme={antdThemeConfig}>
+    <ConfigProvider theme={inboundTheme}>
       {messageContextHolder}
       {modalContextHolder}
       <Layout
@@ -1215,7 +1233,7 @@ export default function InboundsPage() {
         </div>
       )}
       {taskPage && (
-        <main className="vela-inbound-subpage">
+        <main className="vela-inbound-subpage" data-task={taskName}>
           {hasRoutedTask ? (
             <MobilePanelPageContext value>{taskContent}</MobilePanelPageContext>
           ) : (
