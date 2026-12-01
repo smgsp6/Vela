@@ -500,9 +500,31 @@ try {
       const up = card.querySelector('[data-direction="upload"]').getBoundingClientRect();
       const row = card.querySelector('.stat-row').getBoundingClientRect();
       const label = getComputedStyle(card.querySelector('.stat-label'));
-      return [down.top === up.top, down.right <= up.left, row.height, label.fontSize];
+      const brand = document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect();
+      const heading = card.closest('.vela-mobile-panel-pane').querySelector('.vela-mobile-panel-heading');
+      const header = heading.getBoundingClientRect();
+      const title = heading.querySelector('h1').getBoundingClientRect();
+      const back = heading.querySelector('.vela-mobile-panel-back').getBoundingClientRect();
+      return {
+        downBeforeUp: down.top === up.top && down.right <= up.left,
+        rowHeight: row.height,
+        labelSize: label.fontSize,
+        headingHeight: header.height,
+        backHeight: back.height,
+        titleAfterBrand: title.top - brand.bottom,
+        cardAfterHeading: card.getBoundingClientRect().top - header.bottom,
+      };
     });
-    assert.deepEqual(stats, [true, true, 52, '17px']);
+    assert.deepEqual(stats, {
+      downBeforeUp: true,
+      rowHeight: 52,
+      labelSize: '17px',
+      headingHeight: 44,
+      backHeight: 44,
+      titleAfterBrand: 11.375,
+      cardAfterHeading: 4,
+    });
+    console.log(theme, 'Vela stats spacing', JSON.stringify(stats));
     assert.equal(await taskSurface.locator('.ant-tag, [data-tone="purple"]').count(), 0);
     await page.screenshot({ path: output + '/' + theme + '-stats.png', animations: 'disabled' });
     await closeTask();

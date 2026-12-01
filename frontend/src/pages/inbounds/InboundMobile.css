@@ -35,6 +35,7 @@
 .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-heading {
   grid-template-columns: 44px minmax(0, 1fr) auto;
   column-gap: 2px;
+  min-block-size: 44px;
   padding-inline: 8px 12px;
   border-block-end: 0;
 }
@@ -48,6 +49,10 @@
   align-items: center;
   justify-content: flex-end;
   padding-inline: 0 8px;
+}
+
+.vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-scroll {
+  padding-block-start: 4px;
 }
 
 .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-footer {
