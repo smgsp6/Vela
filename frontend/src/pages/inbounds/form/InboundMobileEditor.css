@@ -86,6 +86,10 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
   padding-block-end: max(12px, var(--vela-overlay-safe-bottom, 0px));
 }
 
+.vela-inbound-settings .vela-inbound-app-fields {
+  touch-action: pan-y pinch-zoom;
+}
+
 .vela-inbound-settings-directory {
   overflow: hidden;
   border: 1px solid var(--vi-border);

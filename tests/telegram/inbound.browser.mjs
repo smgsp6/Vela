@@ -32,6 +32,7 @@ const fixtures = {
   'setting/all': {},
   'setting/defaultSettings': {},
   'inbounds/get/1': records[0],
+  'inbounds/1/fallbacks': [],
   'inbounds/allLinks': [],
 };
 const output = 'test-artifacts/inbound';
@@ -194,6 +195,32 @@ try {
     await sections.first().click();
     const remark = editor.getByRole('textbox', { name: '备注' });
     await remark.fill('中文草稿');
+    await remark.blur();
+    const touchInput = await context.newCDPSession(page);
+    const swipeSection = async (dx, dy) => {
+      const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
+      const start = { x: 190, y: Math.round(form.y + 16) };
+      await touchInput.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+      for (const part of [0.2, 0.5, 1]) {
+        await touchInput.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: start.x + dx * part, y: start.y + dy * part }],
+        });
+      }
+      await touchInput.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const baseHeading = await sections.first().textContent();
+    const nextHeading = await sections.nth(1).textContent();
+    await swipeSection(-36, 0);
+    assert.equal(await editor.locator('h1').textContent(), baseHeading);
+    await swipeSection(-110, 3);
+    await editor.getByRole('heading', { name: nextHeading, exact: true }).waitFor();
+    await swipeSection(110, 3);
+    await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
+    assert.equal(await remark.inputValue(), '中文草稿');
+    await swipeSection(-20, 110);
+    assert.equal(await editor.locator('h1').textContent(), baseHeading);
+    await touchInput.detach();
     await nativeBack();
     for (const section of await sections.all()) {
       await section.click();

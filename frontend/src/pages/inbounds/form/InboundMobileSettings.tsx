@@ -1,5 +1,5 @@
 import { RightOutlined } from '@ant-design/icons';
-import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useRef, type PointerEvent, type ReactNode } from 'react';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import {
@@ -25,6 +25,15 @@ function isTopLayer(layer: HTMLDivElement) {
     !document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open');
 }
 
+interface SectionDrag {
+  pointer: number;
+  startX: number;
+  startY: number;
+  horizontal: boolean;
+}
+
+const formControl = 'button, a, input, select, textarea, [role="button"], [contenteditable="true"]';
+
 export default function InboundMobileSettings({
   title,
   activeKey,
@@ -39,7 +48,9 @@ export default function InboundMobileSettings({
   const layerRef = useRef<HTMLDivElement>(null);
   const savingNow = useRef(false);
   const configuration = useRef<string | undefined>(undefined);
-  const opened = sections.find(({ key }) => key === activeKey);
+  const drag = useRef<SectionDrag | null>(null);
+  const activeIndex = sections.findIndex(({ key }) => key === activeKey);
+  const opened = sections[activeIndex];
 
   async function save() {
     if (savingNow.current || saving) return;
@@ -99,6 +110,60 @@ export default function InboundMobileSettings({
     else onClose();
   }
 
+  function startDrag(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType !== 'touch' || !event.isPrimary || savingNow.current ||
+        document.documentElement.hasAttribute('data-vela-keyboard') ||
+        event.clientX < 24 || event.clientX > window.innerWidth - 24 ||
+        (event.target instanceof Element && event.target.closest(formControl))) return;
+
+    drag.current = {
+      pointer: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      horizontal: false,
+    };
+  }
+
+  function dragSection(event: PointerEvent<HTMLElement>) {
+    const movement = drag.current;
+    if (!movement || movement.pointer !== event.pointerId) return;
+    const delta = event.clientX - movement.startX;
+    if (!movement.horizontal) {
+      const vertical = Math.abs(event.clientY - movement.startY);
+      if (vertical > 10 && vertical >= Math.abs(delta)) {
+        drag.current = null;
+        return;
+      }
+      if (Math.abs(delta) < 12 || Math.abs(delta) < vertical * 1.4) return;
+      movement.horizontal = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    const nextSection = sections[activeIndex - Math.sign(delta)];
+    const offset = nextSection ? delta : delta / 6;
+    event.currentTarget.style.translate = `${offset}px 0`;
+  }
+
+  function finishDrag(event: PointerEvent<HTMLElement>, cancelled = false) {
+    const movement = drag.current;
+    if (!movement || movement.pointer !== event.pointerId) return;
+    drag.current = null;
+    const surface = event.currentTarget;
+    const offset = surface.style.translate;
+    surface.style.removeProperty('translate');
+    if (!movement.horizontal) return;
+
+    const delta = event.clientX - movement.startX;
+    const nextSection = sections[activeIndex - Math.sign(delta)];
+    const threshold = Math.min(96, surface.clientWidth * 0.25);
+    if (!cancelled && nextSection && Math.abs(delta) >= threshold) {
+      onSectionChange(nextSection.key);
+    } else if (offset && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      surface.animate([{ translate: offset }, { translate: '0 0' }], {
+        duration: 160, easing: 'ease-out',
+      });
+    }
+  }
+
   return (
     <MobilePanelSurface
       className="vela-inbound-app-editor vela-inbound-settings"
@@ -124,7 +189,16 @@ export default function InboundMobileSettings({
         ))}
       </nav>
       {sections.map(({ key, children }) => (
-        <section className="vela-inbound-app-fields" key={key} hidden={opened?.key !== key}>
+        <section
+          className="vela-inbound-app-fields"
+          key={key}
+          hidden={opened?.key !== key}
+          onPointerDown={startDrag}
+          onPointerMove={dragSection}
+          onPointerUp={finishDrag}
+          onPointerCancel={(event) => finishDrag(event, true)}
+          onLostPointerCapture={(event) => finishDrag(event, true)}
+        >
           {children}
         </section>
       ))}
