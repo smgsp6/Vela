@@ -154,3 +154,29 @@ test('keeps Back available before Telegram added fullscreen and optional outside
   assert.equal(browser.bridge.isTelegramWebView(), false);
   assert.deepEqual(browser.events, []);
 });
+
+test('native Main sends button presentation only and ignores presses while busy or hidden', async () => {
+  const { bridge, events, native } = await fixture('main');
+  bridge.keepTelegramExpanded('9.9');
+  let calls = 0;
+  const action = {
+    text: '保存更改', color: '#fff1e0', textColor: '#51473d', busy: false, onPress: () => calls++,
+  };
+  bridge.setTelegramMainAction(action);
+  assert.deepEqual(events.at(-1), ['web_app_setup_main_button', {
+    is_visible: true,
+    is_active: true,
+    is_progress_visible: false,
+    text: action.text,
+    color: action.color,
+    text_color: action.textColor,
+  }]);
+  native('main_button_pressed');
+  bridge.setTelegramMainAction({ ...action, busy: true });
+  native('main_button_pressed');
+  assert.equal(events.at(-1)[1].is_progress_visible, true);
+  bridge.setTelegramMainAction();
+  native('main_button_pressed');
+  assert.equal(calls, 1);
+  assert.deepEqual(events.at(-1), ['web_app_setup_main_button', { is_visible: false }]);
+});

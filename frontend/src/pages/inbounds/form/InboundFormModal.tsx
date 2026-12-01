@@ -1,4 +1,5 @@
 import InboundMobileEditor from './InboundMobileEditor';
+import InboundMobileSettings from './InboundMobileSettings';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useRef, useState, useId } from 'react';
@@ -272,8 +273,9 @@ export default function InboundFormModal({
   const savedInboundId = useRef<number | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<RealityScanResult | null>(null);
-  const [activeTab, setActiveTab] = useState('basic');
   const { isMobile } = useMediaQuery();
+  const useSettingsDirectory = isMobile && mode === 'edit';
+  const [activeTab, setActiveTab] = useState(mode === 'edit' ? '' : 'basic');
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -492,7 +494,7 @@ export default function InboundFormModal({
     realityWatchDraft.current = null;
     savedInboundId.current = null;
     setScanResult(null);
-    setActiveTab('basic');
+    setActiveTab(mode === 'edit' ? '' : 'basic');
     const initialTag = (initial.tag ?? '') as string;
     autoTagRef.current = isAutoInboundTag(initialTag, {
       port: initial.port ?? 0,
@@ -1345,6 +1347,11 @@ export default function InboundFormModal({
     },
   ];
 
+  const mobileSections = sections.map(({ children, ...section }) => ({
+    ...section,
+    children: <Form colon={false} layout="vertical">{children}</Form>,
+  }));
+
   return (
     <ConfigProvider virtual={false} getPopupContainer={inboundPopupContainer}>
       {messageContextHolder}
@@ -1352,25 +1359,31 @@ export default function InboundFormModal({
       {isMobile ? (
         open && <FormProvider {...methods}>
           <MobileChoiceContext value>
-            <InboundMobileEditor
-              title={title}
-              onClose={onClose}
-              activeKey={activeTab}
-              onSectionChange={setActiveTab}
-              sections={sections.map(({ children, ...section }) => ({
-                ...section,
-                children: (
-                  <Form colon={false} layout="vertical">
-                    {children}
-                  </Form>
-                ),
-              }))}
-              footer={
-                <Button type="primary" loading={saving} onClick={submit}>
-                  {okText}
-                </Button>
-              }
-            />
+            {useSettingsDirectory ? (
+              <InboundMobileSettings
+                title={title}
+                onClose={onClose}
+                activeKey={activeTab}
+                onSectionChange={setActiveTab}
+                sections={mobileSections}
+                saveLabel={okText}
+                saving={saving}
+                onSave={submit}
+              />
+            ) : (
+              <InboundMobileEditor
+                title={title}
+                onClose={onClose}
+                activeKey={activeTab}
+                onSectionChange={setActiveTab}
+                sections={mobileSections}
+                footer={
+                  <Button type="primary" loading={saving} onClick={submit}>
+                    {okText}
+                  </Button>
+                }
+              />
+            )}
           </MobileChoiceContext>
         </FormProvider>
       ) : (
@@ -1398,7 +1411,7 @@ export default function InboundFormModal({
               wrapperCol={{ sm: { span: 14 } }}
               labelWrap
             >
-              <Tabs activeKey={activeTab} onChange={setActiveTab} items={sections} />
+              <Tabs activeKey={activeTab || 'basic'} onChange={setActiveTab} items={sections} />
             </Form>
           </FormProvider>
         </Modal>

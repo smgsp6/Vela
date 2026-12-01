@@ -71,3 +71,73 @@ html[data-vela-keyboard] .vela-inbound-app-editor[data-vela-keyboard-target] .ve
 .vela-inbound-app-editor .vela-mobile-panel-footer .ant-btn-primary {
   min-block-size: var(--vela-action-height, 48px);
 }
+
+.vela-inbound-settings[data-mode='screen'] {
+  max-block-size: min(100dvh, var(--vela-telegram-stable-height, 100dvh));
+}
+
+.vela-inbound-settings .vela-mobile-panel-heading {
+  border-block-end: 0;
+  padding-inline: 16px;
+}
+
+.vela-inbound-settings .vela-mobile-panel-scroll {
+  padding-block-start: 4px;
+  padding-block-end: max(12px, var(--vela-overlay-safe-bottom, 0px));
+}
+
+.vela-inbound-settings-directory {
+  overflow: hidden;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
+.vela-inbound-settings-directory button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: var(--vela-list-row);
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 17px;
+  line-height: var(--vela-list-line-height);
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.vela-inbound-settings-directory button + button {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-inbound-settings-directory button:active {
+  background: var(--vi-raised);
+}
+
+.vela-inbound-settings-directory button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-inbound-settings-directory button > .anticon {
+  color: var(--vi-muted);
+  font-size: 12px;
+}
+
+.vela-inbound-settings-save {
+  border: 0;
+  border-radius: 12px;
+  background: var(--vela-main-button);
+  color: var(--vela-main-ink);
+  font: inherit;
+  font-weight: 650;
+}
+
+.vela-inbound-settings-save:disabled {
+  opacity: 0.55;
+}

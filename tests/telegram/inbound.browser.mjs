@@ -51,6 +51,7 @@ try {
     });
     const posts = [];
     let switchSucceeds = false;
+    let updateSucceeds = false;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -59,8 +60,10 @@ try {
       if (key) {
         const isSwitch = key === 'inbounds/setEnable/1';
         const isImport = key === 'inbounds/import';
-        if (isSwitch || isImport) posts.push({ key, body: request.postData() });
-        const success = isSwitch ? switchSucceeds : !isImport;
+        const isUpdate = key === 'inbounds/update/1';
+        if (isSwitch || isImport || isUpdate) posts.push({ key, body: request.postData() });
+        if (isUpdate) await new Promise((resolve) => setTimeout(resolve, 500));
+        const success = isSwitch ? switchSucceeds : isUpdate ? updateSucceeds : !isImport;
         return route.fulfill({ json: { success, msg: '', obj: fixtures[key] ?? {} } });
       }
       if (url.pathname.endsWith('/csrf-token')) {
@@ -81,9 +84,13 @@ try {
         viewport.offsetTop = offsetTop;
         viewport.dispatchEvent(new Event('resize'));
       };
+      window.previewMainButton = { is_visible: false };
       window.TelegramWebviewProxy = {
-        postEvent(event) {
+        postEvent(event, data) {
           const native = window.TelegramGameProxy?.receiveEvent;
+          if (event === 'web_app_setup_main_button') {
+            window.previewMainButton = JSON.parse(data);
+          }
           if (event === 'web_app_request_fullscreen') native?.('fullscreen_changed', { is_fullscreen: true });
           if (event === 'web_app_request_safe_area') native?.('safe_area_changed', { top: 47, bottom: 34, left: 0, right: 0 });
           if (event === 'web_app_request_content_safe_area') native?.('content_safe_area_changed', { top: 49, bottom: 0, left: 0, right: 0 });
@@ -165,15 +172,35 @@ try {
     assert.equal(posts.filter((post) => post.key === 'inbounds/setEnable/1').length, 2);
 
     await rows.first().locator('.vela-inbound-phone-name').click();
-    const editor = page.locator('.vela-inbound-app-editor');
+    const editor = page.locator('.vela-inbound-settings');
     await editor.waitFor();
     const sections = editor.locator('nav button');
     assert.equal(await sections.count(), 6);
+    assert.equal(await editor.locator('.vela-mobile-panel-back, .vela-mobile-panel-footer, .vela-inbound-app-sections').count(), 0);
+    const nativeBack = () => page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    const nativeSave = () => page.evaluate(() => window.TelegramGameProxy.receiveEvent('main_button_pressed'));
+    await page.waitForFunction(() => window.previewMainButton.is_visible);
+    const main = await page.evaluate(() => window.previewMainButton);
+    assert.equal(main.text, '保存更改');
+    assert.deepEqual(
+      [main.color, main.text_color],
+      theme === 'light' ? ['#633e27', '#fff4e6'] : ['#fff1e0', '#51473d'],
+    );
+    const rowSizes = await sections.evaluateAll((buttons) =>
+      buttons.map((button) => [button.getBoundingClientRect().height, getComputedStyle(button).fontSize]));
+    assert.deepEqual(rowSizes, Array.from({ length: 6 }, () => [52, '17px']));
+    await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
+
+    await sections.first().click();
     const remark = editor.getByRole('textbox', { name: '备注' });
     await remark.fill('中文草稿');
+    await nativeBack();
     for (const section of await sections.all()) {
       await section.click();
       assert.equal(await editor.locator('.vela-inbound-app-fields:visible').count(), 1);
+      assert.equal(await editor.locator('nav:visible').count(), 0);
+      await nativeBack();
+      await sections.first().waitFor();
     }
     await sections.first().click();
     assert.equal(await remark.inputValue(), '中文草稿');
@@ -181,13 +208,12 @@ try {
     await port.evaluate((input) => input.focus({ preventScroll: true }));
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => {
-      const layer = document.querySelector('.vela-inbound-app-editor[data-vela-keyboard-target]');
+      const layer = document.querySelector('.vela-inbound-settings[data-vela-keyboard-target]');
       const input = document.activeElement;
       if (!layer || !input?.matches('input')) return false;
       const body = layer.querySelector('.vela-mobile-panel-scroll').getBoundingClientRect();
       const field = input.getBoundingClientRect();
-      const footer = layer.querySelector('.vela-mobile-panel-footer').getBoundingClientRect();
-      return field.top >= body.top && field.bottom <= body.bottom && footer.bottom <= 451;
+      return field.top >= body.top && field.bottom <= body.bottom && body.bottom <= 451;
     });
     await page.screenshot({ path: output + '/' + theme + '-keyboard.png', animations: 'disabled' });
 
@@ -199,26 +225,39 @@ try {
     await page.waitForTimeout(200);
     assert.equal(await editor.locator('.vela-mobile-panel-scroll').evaluate((scroll) => scroll.scrollTop), 0);
 
-    await page.evaluate(() => {
-      window.TelegramGameProxy.receiveEvent('back_button_pressed');
-      window.TelegramGameProxy.receiveEvent('back_button_pressed');
-    });
+    await nativeBack();
+    await nativeBack();
     assert.equal(await editor.isVisible(), true);
     assert.equal(await remark.inputValue(), '中文草稿');
     assert.equal(await port.evaluate((input) => input === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await page.screenshot({ path: output + '/' + theme + '-fields.png', animations: 'disabled' });
     await remark.focus();
     await page.evaluate(() => window.setPreviewViewport(435, 16));
-    const keyboardDone = editor.locator('.vela-mobile-panel-keyboard-done');
-    await keyboardDone.click();
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await nativeSave();
     assert.equal(await remark.evaluate((input) => input === document.activeElement), false);
-    assert.equal(await editor.isVisible(), true);
+    assert.equal(posts.filter((post) => post.key === 'inbounds/update/1').length, 0);
     await page.evaluate(() => window.setPreviewViewport(844));
-    await keyboardDone.waitFor({ state: 'hidden' });
-    await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
-    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+
+    const editRequest = (response) => response.url().endsWith('/inbounds/update/1');
+    const failedUpdate = page.waitForResponse(editRequest);
+    await nativeSave();
+    await page.waitForFunction(() => window.previewMainButton.is_progress_visible);
+    assert.equal(await page.evaluate(() => window.previewMainButton.is_active), false);
+    await nativeSave();
+    await failedUpdate;
+    await page.waitForFunction(() => window.previewMainButton.is_active);
+    const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
+    assert.equal(rejectedEdits.length, 1);
+    assert.equal(new URLSearchParams(rejectedEdits[0].body).get('remark'), '中文草稿');
+    assert.equal(await remark.inputValue(), '中文草稿');
+    updateSucceeds = true;
+    await Promise.all([page.waitForResponse(editRequest), nativeSave()]);
     await editor.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => window.previewMainButton.is_visible), false);
 
     await page.locator('.vela-inbound-phone-searchbar > button').click();
     await page.getByRole('button', { name: '导入入站规则', exact: true }).click();
@@ -268,8 +307,9 @@ try {
     const slider = page.locator('.vela-slide-add[data-variant="inbound"]');
     await slider.focus();
     await slider.press('Enter');
-    await editor.waitFor();
-    const protocol = editor.locator('#protocol');
+    const addEditor = page.locator('.vela-inbound-app-editor');
+    await addEditor.waitFor();
+    const protocol = addEditor.locator('#protocol');
     await protocol.click();
     const options = page.locator('.vela-form-picker .vela-form-picker-options button');
     assert.equal(await options.count(), 14);
@@ -278,7 +318,7 @@ try {
       if (index < 13) await protocol.click();
     }
     await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed'));
-    await editor.waitFor({ state: 'hidden' });
+    await addEditor.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
     await context.close();
   }
