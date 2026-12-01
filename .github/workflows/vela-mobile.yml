@@ -1,0 +1,24 @@
+name: Vela Telegram mobile
+
+on:
+  push:
+    branches: [test/vela-app25-mobile]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '26.10.0'
+          package-manager-cache: false
+      - name: Verify Telegram event handling with synthetic data
+        run: node --test tests/telegram/viewport.test.mjs
