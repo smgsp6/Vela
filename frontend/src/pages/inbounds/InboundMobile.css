@@ -49,6 +49,70 @@
   visibility: hidden;
 }
 
+.vela-inbound-page-host > .vela-mobile-panel-page:not(:last-child) {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.vela-inbound-subsection-links {
+  margin: 0;
+}
+
+.vela-inbound-settings .vela-inbound-subsection-links {
+  margin: 12px 0 0;
+}
+
+.vela-inbound-subsection .vela-inbound-app-fields .ant-form-item-label {
+  padding-block: 0 4px;
+}
+
+.vela-inbound-subsection .vela-inbound-app-fields .ant-form-item-label > label {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+.vela-inbound-subsection .vela-inbound-app-fields .ant-form-item {
+  padding: 5px 12px;
+}
+
+.vela-inbound-subsection .info-table.block,
+.vela-inbound-subsection .info-table.summary-table {
+  overflow: hidden;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  border-spacing: 0;
+  border-collapse: separate;
+  background: var(--vi-surface);
+}
+
+.vela-inbound-subsection .info-table.block td {
+  block-size: 52px;
+  padding: 6px 12px;
+  vertical-align: middle;
+  font-size: 17px;
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-subsection .info-table.block td:first-child {
+  inline-size: 34%;
+}
+
+.vela-inbound-subsection .info-table.block tr + tr td {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-inbound-subsection .info-table td :is(.ant-tag, .info-large-tag) {
+  max-inline-size: 100%;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-subsection .info-table td .ant-tag {
+  font-size: 15px;
+}
+
 .vela-inbound-page-host .vela-form-picker .vela-form-picker-options {
   overflow: hidden;
   border: 1px solid var(--vi-border);

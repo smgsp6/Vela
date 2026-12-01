@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import MobilePanelSurface, { MobilePanelPageHost, MobilePanelScope } from '@/components/MobilePanelSurface';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
-import { registerTelegramBackAction } from '@/utils/telegramViewport';
+import { registerTelegramBackAction, requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import './FormSelect.css';
 
 type ChoiceValue = string | number;
@@ -110,6 +110,7 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     props.onOpenChange?.(true);
   };
   const close = () => {
+    if (inPageHost && dismissMobileKeyboard()) requestTelegramHideKeyboard();
     setOpen(false);
     props.onOpenChange?.(false);
   };

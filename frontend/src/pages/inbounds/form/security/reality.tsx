@@ -1,5 +1,5 @@
 import { NativeSelect } from '@/components/form/NativeSelect';
-import { useState, useId } from 'react';
+import { useContext, useState, useId } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,7 +14,8 @@ import {
   Space,
   Switch,
 } from 'antd';
-import Select from '@/components/form/FormSelect';
+import Select, { MobileChoiceContext } from '@/components/form/FormSelect';
+import InboundSubsectionLinks from '@/pages/inbounds/InboundSubsectionLinks';
 import { RadarChartOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -73,6 +74,7 @@ export default function RealityForm({
   onWatchSwitched,
 }: RealityFormProps) {
   const { t } = useTranslation();
+  const mobile = useContext(MobileChoiceContext);
   const uid = useId();
   const { getFieldState, trigger } = useFormContext();
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -106,6 +108,47 @@ export default function RealityForm({
       void trigger(maxClientVerPath);
     }
   };
+  const limits = mobile
+    ? (['limitFallbackDownload', 'limitFallbackUpload'] as const)
+    : (['limitFallbackUpload', 'limitFallbackDownload'] as const);
+  const limitItems = [
+    {
+      key: 'limitFallback',
+      label: t('pages.inbounds.form.limitFallback'),
+      children: (
+        <>
+          {limits.map((dir) => (
+            <div key={dir}>
+              <Divider style={{ margin: '0 0 14px 0' }}>
+                {t(`pages.inbounds.form.${dir}`)}
+              </Divider>
+              <FormField
+                name={['streamSettings', 'realitySettings', dir, 'afterBytes']}
+                label={t('pages.inbounds.form.afterBytes')}
+                tooltip={t('pages.inbounds.form.afterBytesTip')}
+              >
+                <InputNumber min={0} />
+              </FormField>
+              <FormField
+                name={['streamSettings', 'realitySettings', dir, 'bytesPerSec']}
+                label={t('pages.inbounds.form.bytesPerSec')}
+                tooltip={t('pages.inbounds.form.bytesPerSecTip')}
+              >
+                <InputNumber min={0} />
+              </FormField>
+              <FormField
+                name={['streamSettings', 'realitySettings', dir, 'burstBytesPerSec']}
+                label={t('pages.inbounds.form.burstBytesPerSec')}
+                tooltip={t('pages.inbounds.form.burstBytesPerSecTip')}
+              >
+                <InputNumber min={0} />
+              </FormField>
+            </div>
+          ))}
+        </>
+      ),
+    },
+  ];
   return (
     <>
       <FormField
@@ -358,47 +401,11 @@ export default function RealityForm({
       >
         <Input placeholder="/path/to/sslkeylog.txt" />
       </FormField>
-      <Collapse
-        style={{ marginBottom: 14 }}
-        items={[
-          {
-            key: 'limitFallback',
-            label: t('pages.inbounds.form.limitFallback'),
-            children: (
-              <>
-                {(['limitFallbackUpload', 'limitFallbackDownload'] as const).map((dir) => (
-                  <div key={dir}>
-                    <Divider style={{ margin: '0 0 14px 0' }}>
-                      {t(`pages.inbounds.form.${dir}`)}
-                    </Divider>
-                    <FormField
-                      name={['streamSettings', 'realitySettings', dir, 'afterBytes']}
-                      label={t('pages.inbounds.form.afterBytes')}
-                      tooltip={t('pages.inbounds.form.afterBytesTip')}
-                    >
-                      <InputNumber min={0} />
-                    </FormField>
-                    <FormField
-                      name={['streamSettings', 'realitySettings', dir, 'bytesPerSec']}
-                      label={t('pages.inbounds.form.bytesPerSec')}
-                      tooltip={t('pages.inbounds.form.bytesPerSecTip')}
-                    >
-                      <InputNumber min={0} />
-                    </FormField>
-                    <FormField
-                      name={['streamSettings', 'realitySettings', dir, 'burstBytesPerSec']}
-                      label={t('pages.inbounds.form.burstBytesPerSec')}
-                      tooltip={t('pages.inbounds.form.burstBytesPerSecTip')}
-                    >
-                      <InputNumber min={0} />
-                    </FormField>
-                  </div>
-                ))}
-              </>
-            ),
-          },
-        ]}
-      />
+      {mobile ? (
+        <InboundSubsectionLinks sections={limitItems} formFields />
+      ) : (
+        <Collapse style={{ marginBottom: 14 }} items={limitItems} />
+      )}
       <RealityWatchSection
         inboundId={inboundId}
         onNode={onNode}

@@ -575,6 +575,19 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-info.png', animations: 'disabled' });
     await closeTask();
 
+    await selectAction('入站信息');
+    await openTask('info');
+    const infoDirectory = taskSurface.locator('.vela-inbound-subsection-links');
+    const infoSubpage = page.locator('.vela-inbound-page-host .vela-inbound-subsection');
+    await infoDirectory.getByRole('button', { name: '客户', exact: true }).click();
+    await infoSubpage.getByText('样例当前用户', { exact: true }).waitFor();
+    assert.equal(await infoSubpage.getAttribute('data-mode'), 'page');
+    await infoSubpage.locator('.vela-mobile-panel-back').click();
+    await infoDirectory.getByRole('button', { name: '入站', exact: true }).click();
+    await infoSubpage.getByText('vless', { exact: true }).waitFor();
+    await infoSubpage.locator('.vela-mobile-panel-back').click();
+    await closeTask();
+
     await selectAction('导出入站规则');
     await openTask('export');
     assert.match(await taskSurface.locator('textarea').inputValue(), /日常使用/);
@@ -709,8 +722,11 @@ try {
         const bounds = await section.boundingBox();
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, name + '/' + key);
         if (name.toLowerCase() === 'http' && key === 'protocol') {
+          const accounts = section.locator('.vela-inbound-account');
+          const originalCount = await accounts.count();
           await section.getByRole('button', { name: '添加', exact: true }).click();
-          const account = section.locator('.vela-inbound-account');
+          assert.equal(await accounts.count(), originalCount + 1);
+          const account = accounts.last();
           const username = account.getByLabel('用户名', { exact: true });
           const password = account.getByLabel('密码', { exact: true });
           await username.fill('合成账户');
@@ -724,7 +740,19 @@ try {
           assert.equal(await username.inputValue(), '合成账户');
           assert.equal(await password.inputValue(), 'synthetic-account-value');
           await account.getByRole('button', { name: '移除', exact: true }).click();
-          assert.equal(await account.count(), 0);
+          assert.equal(await accounts.count(), originalCount);
+        }
+        if (name.toLowerCase() === 'tuic' && key === 'protocol') {
+          const advancedOptions = page.locator('.vela-inbound-page-host .vela-inbound-subsection');
+          const advancedLink = section.getByRole('button', { name: '高级设置', exact: true });
+          await advancedLink.click();
+          const authTimeout = advancedOptions.getByLabel('认证超时时间 (秒)', { exact: true });
+          await authTimeout.fill('17');
+          await authTimeout.blur();
+          await advancedOptions.locator('.vela-mobile-panel-back').click();
+          await advancedLink.click();
+          assert.equal(await authTimeout.inputValue(), '17');
+          await advancedOptions.locator('.vela-mobile-panel-back').click();
         }
         await backToCreate();
       }
@@ -757,9 +785,11 @@ try {
     await sni.fill('vela.example.invalid');
     await sni.blur();
     await page.screenshot({ path: output + '/' + theme + '-security.png', animations: 'disabled' });
-    await security.getByRole('button', { name: '添加', exact: true }).click();
-    const certificateMode = (label) => security.locator('.ant-radio-button-wrapper').filter({ hasText: label });
-    const certificate = security.getByLabel('公钥', { exact: true });
+    if (await security.getByLabel('公钥', { exact: true }).count() === 0) {
+      await security.getByRole('button', { name: '添加', exact: true }).click();
+    }
+    const certificateMode = (label) => security.locator('.ant-radio-button-wrapper').filter({ hasText: label }).first();
+    const certificate = security.getByLabel('公钥', { exact: true }).first();
     await certificate.fill('/etc/vela-fixture/cert.pem');
     await certificate.blur();
     await certificateMode('文件内容').click();

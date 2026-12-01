@@ -1,5 +1,6 @@
 import { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
+import InboundSubsectionLinks from '@/pages/inbounds/InboundSubsectionLinks';
 import { Fragment, useContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Divider, Space, Tabs, Tag, Tooltip } from 'antd';
@@ -1333,9 +1334,11 @@ export default function InboundInfoModal({
       width={640}
       destroyOnHidden
     >
-      {page && tabItems.length === 1
-        ? inboundTab
-        : <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />}
+      {page ? (
+        tabItems.length === 1 ? inboundTab : <InboundSubsectionLinks sections={tabItems} />
+      ) : (
+        <Tabs activeKey={activeTab} onChange={setActiveTab} items={tabItems} />
+      )}
     </InboundEditorDialog>
   );
 }

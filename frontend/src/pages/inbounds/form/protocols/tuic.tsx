@@ -1,5 +1,5 @@
 import { NativeSelect } from '@/components/form/NativeSelect';
-import { useState, useId } from 'react';
+import { useContext, useState, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
@@ -13,16 +13,18 @@ import {
   Switch,
   message,
 } from 'antd';
-import Select from '@/components/form/FormSelect';
+import Select, { MobileChoiceContext } from '@/components/form/FormSelect';
 import { CloudDownloadOutlined, SyncOutlined } from '@ant-design/icons';
 import { useFormContext, useWatch } from 'react-hook-form';
 
 import { selectTagRender } from '@/components/form';
 import { FormField } from '@/components/form/rhf';
 import { HttpUtil } from '@/utils';
+import InboundSubsectionLinks from '@/pages/inbounds/InboundSubsectionLinks';
 
 export default function TuicFields() {
   const { t } = useTranslation();
+  const mobile = useContext(MobileChoiceContext);
   const uid = useId();
   const [messageApi, messageContextHolder] = message.useMessage();
   const { control, setValue } = useFormContext();
@@ -253,7 +255,11 @@ export default function TuicFields() {
         />
       </FormField>
 
-      <Collapse style={{ marginTop: 16, marginBottom: 8 }} items={advancedItems} />
+      {mobile ? (
+        <InboundSubsectionLinks sections={advancedItems} formFields />
+      ) : (
+        <Collapse style={{ marginTop: 16, marginBottom: 8 }} items={advancedItems} />
+      )}
     </>
   );
 }
