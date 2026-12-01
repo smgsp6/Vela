@@ -282,15 +282,17 @@ export default function InboundFormModal({
   const [localTab, setLocalTab] = useState('basic');
   const [advancedSlice, setAdvancedSlice] = useState('all');
   const invalidAdvancedDrafts = useRef(new Set<string>());
+  const [editError, setEditError] = useState<{ text: string; section?: string; invalidJsonSlice?: string } | null>(null);
   const trackAdvancedDraft = (key: string) => useSettingsDirectory
     ? (invalid: boolean) => {
         if (invalid) invalidAdvancedDrafts.current.add(key);
-        else invalidAdvancedDrafts.current.delete(key);
+        else if (invalidAdvancedDrafts.current.delete(key)) {
+          setEditError((previous) => previous?.invalidJsonSlice === key ? null : previous);
+        }
       }
     : undefined;
   const activeTab = editSection ?? localTab;
   const setActiveTab = onEditSectionChange ?? setLocalTab;
-  const [editError, setEditError] = useState<{ text: string; section?: string } | null>(null);
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -745,10 +747,14 @@ export default function InboundFormModal({
     if (useSettingsDirectory) {
       const invalidSlice = advancedItems.find(({ key }) => invalidAdvancedDrafts.current.has(key));
       if (invalidSlice) {
-        reportError(t('pages.inbounds.advanced.invalidDraft', {
-          slice: invalidSlice.label,
-          defaultValue: '{slice}: fix the JSON before saving.',
-        }), 'advanced');
+        setEditError({
+          text: t('pages.inbounds.advanced.invalidDraft', {
+            slice: invalidSlice.label,
+            defaultValue: '{slice}: fix the JSON before saving.',
+          }),
+          section: 'advanced',
+          invalidJsonSlice: invalidSlice.key,
+        });
         return Promise.resolve();
       }
       setEditError(null);

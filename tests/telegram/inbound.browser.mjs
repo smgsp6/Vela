@@ -851,6 +851,7 @@ try {
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, 0);
     await advancedJson.fill(settings);
     await advancedJson.blur();
+    await editor.locator('.vela-inbound-settings-feedback').waitFor({ state: 'hidden' });
     await page.screenshot({ path: output + '/' + theme + '-advanced.png', animations: 'disabled' });
     await backToCreate();
     await openSection('basic');
