@@ -40,7 +40,7 @@ const fixtures = {
   'inbounds/add': { id: 99 },
   'clients/groups': [{ name: '演示分组' }],
   'inbounds/1/fallbacks': [],
-  'inbounds/allLinks': [],
+  'inbounds/allLinks': ['vela-synthetic-export-one', 'vela-synthetic-export-two'],
 };
 const output = 'test-artifacts/inbound';
 await mkdir(output, { recursive: true });
@@ -52,6 +52,7 @@ try {
       isMobile: true,
       hasTouch: true,
       locale: 'zh-CN',
+      timezoneId: 'Asia/Hong_Kong',
       colorScheme: theme,
       reducedMotion: 'reduce',
       serviceWorkers: 'block',
@@ -59,6 +60,7 @@ try {
     });
     const posts = [];
     let switchSucceeds = false;
+    let importSucceeds = false;
     let updateSucceeds = false;
     let addSucceeds = false;
     let attachSucceeds = false;
@@ -91,8 +93,8 @@ try {
         let msg = '';
         if (isSwitch) success = switchSucceeds;
         if (isImport) {
-          success = false;
-          msg = '导入失败，请检查规则。';
+          success = importSucceeds;
+          if (!success) msg = '导入失败，请检查规则。';
         }
         if (isUpdate) {
           success = updateSucceeds;
@@ -484,7 +486,17 @@ try {
     const importBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/import').body);
     assert.equal(importBody.get('data'), '{"remark":"中文草稿"}');
     assert.equal(await json.inputValue(), '{"remark":"中文草稿"}');
-    await closeTask();
+    const correctedImport = JSON.stringify(records[1]);
+    await json.fill(correctedImport);
+    await json.blur();
+    importSucceeds = true;
+    await Promise.all([
+      page.waitForResponse(importRequest),
+      taskSurface.getByRole('button', { name: '导入', exact: true }).click(),
+    ]);
+    await page.waitForURL('**/panel/inbounds');
+    const retriedImport = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/import').body);
+    assert.equal(retriedImport.get('data'), correctedImport);
 
     const sheet = page.locator('.vela-action-sheet');
     const rowMore = (row = 0) => rows.nth(row).getByRole('button', { name: '更多', exact: true });
@@ -591,6 +603,12 @@ try {
     await selectAction('导出入站规则');
     await openTask('export');
     assert.match(await taskSurface.locator('textarea').inputValue(), /日常使用/);
+    await closeTask();
+
+    await page.getByRole('button', { name: '通用操作', exact: true }).click();
+    await sheet.getByRole('button', { name: '导出链接', exact: true }).click();
+    await openTask('export');
+    assert.deepEqual((await taskSurface.locator('textarea').inputValue()).split('\n'), fixtures['inbounds/allLinks']);
     await closeTask();
 
     const attachRequest = (response) => response.url().endsWith('/clients/bulkAttach');
@@ -765,6 +783,11 @@ try {
     await options.filter({ hasText: /^VLESS$/i }).click();
     await remark.fill('合成新增草稿');
     await remark.blur();
+    const expiry = editor.locator('input[type="datetime-local"]:visible');
+    const expiryInput = '2033-01-02T03:04';
+    const expiryMillis = await page.evaluate((input) => new Date(input).getTime(), expiryInput);
+    await expiry.fill(expiryInput);
+    await expiry.blur();
     await backToCreate();
     const transport = await openSection('stream');
     const network = transport.locator('select').first();
@@ -832,6 +855,7 @@ try {
     await backToCreate();
     await openSection('basic');
     assert.equal(await remark.inputValue(), '合成新增草稿');
+    assert.equal(await expiry.inputValue(), expiryInput);
     await page.screenshot({ path: output + '/' + theme + '-create.png', animations: 'disabled' });
     const createRequest = (response) => response.url().endsWith('/inbounds/add');
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
@@ -840,6 +864,7 @@ try {
     const createBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/add').body);
     assert.equal(createBody.get('remark'), '合成新增草稿');
     assert.equal(createBody.get('protocol'), 'vless');
+    assert.equal(Number(createBody.get('expiryTime')), expiryMillis);
     const streamSettings = JSON.parse(createBody.get('streamSettings'));
     assert.equal(streamSettings.network, 'ws');
     assert.equal(streamSettings.wsSettings.path, '/vela-preview');

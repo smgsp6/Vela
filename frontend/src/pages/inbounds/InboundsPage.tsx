@@ -88,7 +88,7 @@ interface EditNavigation {
   fromSettings?: boolean;
 }
 
-function InboundSubpage({ task, children }: { task?: InboundTask | null; children: ReactNode }) {
+function InboundSubpage({ task, children }: { task?: string; children: ReactNode }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const Page = task ? 'main' : 'div';
   return (
@@ -139,10 +139,14 @@ export default function InboundsPage() {
   const listViewport = useRef<HTMLElement>(null);
   const listOffset = useRef<number | null>(null);
   const subpageEntry = useRef<string | null>(null);
+  const actionGeneration = useRef(0);
 
   useLayoutEffect(() => {
     subpageEntry.current = subpageOpen ? entryKey : null;
-    return () => { subpageEntry.current = null; };
+    return () => {
+      subpageEntry.current = null;
+      actionGeneration.current += 1;
+    };
   }, [entryKey, subpageOpen]);
 
   useLayoutEffect(() => {
@@ -596,19 +600,23 @@ export default function InboundsPage() {
   );
 
   const exportAllLinks = useCallback(async () => {
+    const action = ++actionGeneration.current;
     const msg = await HttpUtil.get('/panel/api/inbounds/allLinks');
+    if (isMobile && action !== actionGeneration.current) return;
     const links = msg?.success && Array.isArray(msg.obj) ? (msg.obj as string[]) : [];
     openText({
       title: t('pages.inbounds.exportAllLinksTitle'),
       content: links.join('\r\n'),
       fileName: t('pages.inbounds.exportAllLinksFileName'),
     });
-  }, [openText, t]);
+  }, [isMobile, openText, t]);
 
   const exportAllSubs = useCallback(async () => {
+    const action = ++actionGeneration.current;
     const hydrated = await Promise.all(
       dbInbounds.map((ib) => hydrateInbound(ib.id).then((r) => r ?? ib)),
     );
+    if (isMobile && action !== actionGeneration.current) return;
     const out: string[] = [];
     for (const ib of hydrated) {
       const settings = coerceInboundJsonField(ib.settings) as { clients?: { subId?: string }[] };
@@ -624,7 +632,7 @@ export default function InboundsPage() {
       content: [...new Set(out)].join('\r\n'),
       fileName: t('pages.inbounds.exportAllSubsFileName'),
     });
-  }, [dbInbounds, hydrateInbound, subSettings, openText, t]);
+  }, [dbInbounds, hydrateInbound, isMobile, subSettings, openText, t]);
 
   const importInbound = useCallback(() => {
     openPrompt({
@@ -833,6 +841,7 @@ export default function InboundsPage() {
 
   const onRowAction = useCallback(
     async ({ key, dbInbound }: { key: RowAction; dbInbound: DBInbound }) => {
+      const action = ++actionGeneration.current;
       // Actions that touch per-client secrets (uuid, password, flow, ...) need
       // the full payload that the slim list view does not ship. Hydrate first
       // and then operate on the rehydrated record.
@@ -850,7 +859,7 @@ export default function InboundsPage() {
       let target = dbInbound;
       if (hydratingKeys.includes(key)) {
         const hydrated = await hydrateInbound(dbInbound.id);
-        if (!hydrated) return;
+        if (!hydrated || (isMobile && action !== actionGeneration.current)) return;
         target = hydrated;
       }
       switch (key) {
@@ -910,6 +919,7 @@ export default function InboundsPage() {
     },
     [
       hydrateInbound,
+      isMobile,
       openEdit,
       openTaskPage,
       checkFallback,

@@ -1,9 +1,10 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { Button, Input, Modal, Tabs, message } from 'antd';
 import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 
 import JsonEditor from '@/components/form/JsonEditor';
+import { NativeSelect } from '@/components/form/NativeSelect';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ClipboardManager, FileManager } from '@/utils';
@@ -40,6 +41,7 @@ export default function TextModal({
   const useMobileDialog = isMobile && Boolean(mobileRootClassName);
   const [messageApi, messageContextHolder] = message.useMessage();
   const [activeKey, setActiveKey] = useState('');
+  const formatId = useId();
 
   // Reset on the way out so the next open starts on the first tab; activeTab
   // falls back to tabs[0] whenever activeKey no longer matches.
@@ -80,11 +82,23 @@ export default function TextModal({
   const body = (
     <>
       {tabs && tabs.length > 0 && (
-        <Tabs
-          activeKey={activeTab?.key}
-          onChange={setActiveKey}
-          items={tabs.map((tab) => ({ key: tab.key, label: tab.label }))}
-        />
+        useMobileDialog ? (
+          <div className="vela-mobile-export-format">
+            <label htmlFor={formatId}>{t('pages.inbounds.form.type')}</label>
+            <NativeSelect
+              id={formatId}
+              value={activeTab?.key}
+              onChange={setActiveKey}
+              options={tabs.map(({ key, label }) => ({ value: key, label }))}
+            />
+          </div>
+        ) : (
+          <Tabs
+            activeKey={activeTab?.key}
+            onChange={setActiveKey}
+            items={tabs.map((tab) => ({ key: tab.key, label: tab.label }))}
+          />
+        )
       )}
       {json ? (
         <JsonEditor

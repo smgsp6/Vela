@@ -55,7 +55,8 @@ export function buildRowActionsMenu({
         label: `${t('pages.inbounds.export')} — ${t('pages.settings.subSettings')}`,
       });
     }
-  } else {
+  }
+  if (isMobile || !isInboundMultiUser(record)) {
     items.push({
       key: 'showInfo',
       icon: <InfoCircleOutlined aria-hidden />,
