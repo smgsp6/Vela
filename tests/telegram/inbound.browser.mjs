@@ -477,7 +477,7 @@ try {
     await sections.first().click();
     assert.equal(await remark.inputValue(), '中文草稿');
     await basicInline('listen');
-    await page.screenshot({ path: output + '/' + theme + '-basic-listen-detail.png', animations: 'disabled' });
+    await page.screenshot({ path: output + '/' + theme + '-basic-listen-inline.png', animations: 'disabled' });
     const port = editor.getByRole('spinbutton', { name: '端口', exact: true });
     await port.evaluate((input) => input.focus({ preventScroll: true }));
     await page.evaluate(() => window.setPreviewViewport(435, 16));
@@ -994,6 +994,9 @@ try {
             assert.ok(inlineControls.length > 0, name);
             assert.ok(inlineControls.every(([height, right]) => height >= 44 && right <= 390), name);
             assert.equal(new URL(page.url()).searchParams.has('field'), false);
+            if (name === 'mixed') {
+              await page.screenshot({ path: output + '/' + theme + '-protocol-mixed-inline.png', animations: 'disabled' });
+            }
           }
           assert.ok(rows.length + inlineControls.length > 0, name);
           for (const [height, gap, titleSize, subtitleSize, group] of rows) {
@@ -1580,6 +1583,11 @@ try {
     await shareAddress.fill('edge.example.invalid');
     await shareAddress.blur();
     await shareError.waitFor({ state: 'hidden' });
+    const shareLabelFits = await shareAddress.evaluate((input) => {
+      const label = input.labels[0];
+      return label.getBoundingClientRect().height <= parseFloat(getComputedStyle(label).lineHeight) + 0.5;
+    });
+    assert.equal(shareLabelFits, true);
     await openBasicDetail('subscription');
     await sort.fill('3');
     await sort.blur();

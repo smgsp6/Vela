@@ -412,6 +412,10 @@
   overflow-wrap: anywhere;
 }
 
+[data-basic-detail="share"] .vela-inline-settings .vela-basic-field[data-kind="text"] {
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
+}
+
 .vela-basic-field:is([data-kind="number"], [data-kind="select"], [data-kind="toggle"]) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
