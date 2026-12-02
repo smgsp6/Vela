@@ -28,3 +28,12 @@ App 26 二进制已构建。临时 SQLite 实例的回环启动和 Telegram 登�
 - App 26 已通过原 GitHub 通道发布，发布提交为 `a361a593cb88d37acff2c5b1a444851f9a8ae73d`，升级包 SHA-256 为 `cff677b722a4961a764a86f6e8a5b3938e871b8c8bc31adc7f2a6baa530ad7b0`。从固定提交重新下载，摘要及文件内容一致。[发布提交](https://github.com/smgsp6/Vela/commit/a361a593cb88d37acff2c5b1a444851f9a8ae73d)
 - App 25 回退提交为 `4779a7a3b21928d852a8a440b3b16ff6e4a92324`，升级包 SHA-256 为 `564498d6ad1a01be7f0dc352be5f1f568a9322afeaf1fee12b97e5b8daeb7099`。已重下固定版本并核对摘要。升级前的程序与 SQLite 快照由安装器保存在 VPS 上的升级备份目录。[App 25 回退包](https://raw.githubusercontent.com/smgsp6/Vela/4779a7a3b21928d852a8a440b3b16ff6e4a92324/vela-app-upgrade-linux-amd64.sh)
 - 上次确认的 VPS 在用版本为 App 25。App 26 VPS 升级与 iPhone Telegram 真机验收待确认。
+
+## REALITY 目标扫描器布局复核
+
+候选提交 `f235159b4338abe2ac4c4c279e35625a291fc95d` 调整手机端输入框与「扫描」按钮。390 × 844 CSS px 的深浅两套截图均已核对。两控件上下对齐、高 44 px、圆角相同，中间留 12 px。输入提示完整，结果卡与控件行间隔 12 px，底部操作同排且点击高度均至少 44 px。
+
+浏览器用模拟键盘视口验证了按钮可见、返回先收键盘、输入保留，并通过合成 API 响应验证原入口。依赖审查、类型检查、构建和入站回归通过。该调整在测试分支，正式发布与 VPS 版本记录见上节。[GitHub Actions](https://github.com/smgsp6/Vela/actions/runs/46788846761)
+
+- [浅色截图](previews/vela-scanner-light.png)
+- [深色截图](previews/vela-scanner-dark.png)
