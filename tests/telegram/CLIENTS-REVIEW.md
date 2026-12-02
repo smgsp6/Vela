@@ -15,3 +15,9 @@
 候选 `ea6f0783fb641ed2ab7f6d6c1aa916a8e949a86f`，用户板块测试分支回退点 `419f12cf0f910466a75df1dea83368450644ee31`。正式版仍为 App 31，按主人确认与待发布的入站调整一起交付，无本轮正式部署。[回归和合成截图](https://github.com/smgsp6/Vela/actions/runs/46932532490)
 
 预览左浅右深，上排为用户首页，下排为列表操作页。[双主题预览](previews/vela-iphone14-client-directory.png)
+
+## 用户卡片的状态点
+
+用户名左侧的绿点表示启用，灰点表示关闭，颜色和统计卡一致。右侧继续显示原有的在线、离线等状态。绿点复用首页运行状态的 1.6 秒光圈，关闭时灰点静止，系统开启减少动态效果时光圈静止。
+
+候选 `608b89b0685588ddbce0797b0921ace7fc30958e`，测试分支回退点 `0906a652e4d42fd07eedae9de339171641357eb5`。在深浅 Chromium 中用合成数据核对了启用但离线、关闭、颜色、动画时长和减少动态效果，也核对了首页运行中的光圈。预览上浅下深，截取自 iPhone 14 模拟视口。正式版仍为 App 31，iPhone Telegram 真机待验。[动效预览](previews/vela-client-status-pulse.gif) · [回归记录](https://github.com/smgsp6/Vela/actions/runs/46934766483)
