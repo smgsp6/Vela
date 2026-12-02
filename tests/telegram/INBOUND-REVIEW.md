@@ -48,3 +48,12 @@ App 26 二进制已构建。临时 SQLite 实例的回环启动和 Telegram 登�
 
 - [基础配置浅色图](previews/vela-basic-light.png)
 - [基础配置深色图](previews/vela-basic-dark.png)
+
+### 与首页统一上下区域
+
+Vela 手机端后续页面统一采用首页的半透明、模糊、渐变和深浅配色参数，按板块逐个验收。本轮在基础配置采用同一组参数。返回、标题、创建和保存保持原位置，正文滚过上下区域时能透出模糊效果。[Telegram iOS 官方渐变参考](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/submodules/TelegramUI/Components/EdgeEffect/Sources/EdgeEffect.swift#L356)
+
+候选 `b2e8159c80306b817f11c2f6f190c45df3ac036e` 在 390 × 844 CSS px 深浅两套浏览器模拟中通过测试，比较上下渐变、色值和模糊参数，检查滚动时的位置、减少透明度回退、横滑、键盘视口和保存失败恢复。已复看滚动和键盘截图。当前在测试分支，待主人确认，iPhone Telegram 真机待验。[GitHub Actions](https://github.com/smgsp6/Vela/actions/runs/46794359806)
+
+- [浅色滚动截图](previews/vela-basic-edges-light.png)
+- [深色滚动截图](previews/vela-basic-edges-dark.png)
