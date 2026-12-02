@@ -56,7 +56,7 @@ export function XhttpDownloadFields() {
   );
 }
 
-export default function MobileXhttp({ section }: { section: 'connection' | 'headers' | 'session' | 'xmux' }) {
+export default function MobileXhttp({ section }: { section: 'address' | 'connection' | 'headers' | 'session' | 'xmux' }) {
   const { t } = useTranslation();
   const {
     xhttpMode, xhttpObfsMode, xhttpSessionIDPlacement, xhttpSessionIDTable,
@@ -70,7 +70,7 @@ export default function MobileXhttp({ section }: { section: 'connection' | 'head
     { value: '', label: `Default (${defaultValue})` }, ...streamOptions(...options),
   ];
 
-  if (section === 'connection') {
+  if (section === 'address') {
     return (
       <StreamFieldCard>
         {streamText(`${prefix}.host`, t('host'))}
@@ -81,6 +81,13 @@ export default function MobileXhttp({ section }: { section: 'connection' | 'head
             disabled: (option.value === 'stream-one' && hasDownload) ||
               Boolean(xhttpUplinkMethods(option.value).find((entry) => entry.value === method)?.disabled),
           })))}
+      </StreamFieldCard>
+    );
+  }
+
+  if (section === 'connection') {
+    return (
+      <StreamFieldCard>
         {streamSelect(`${prefix}.uplinkHTTPMethod`, label('uplinkHttpMethod'), xhttpUplinkMethods(xhttpMode))}
         {(xhttpMode === 'auto' || xhttpMode === 'packet-up') && (
           <>

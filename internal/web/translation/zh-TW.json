@@ -798,6 +798,7 @@
           "connection": "連線參數",
           "rawHint": "PROXY 協定與 HTTP 設定",
           "connectionOptions": "連線選項",
+          "xhttpUploadHint": "上傳方法、限制與時間參數",
           "wsHint": "心跳與 PROXY 協定",
           "httpUpgradeHint": "PROXY 協定",
           "grpcHint": "服務名稱、Authority 與多路模式",

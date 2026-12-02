@@ -15,13 +15,11 @@ import { ProtocolAccounts, ProtocolPortMap, ProtocolStringList } from './MobileP
 import { AmneziawgKernelField, MtprotoRoutingFields } from './MobileProtocolOptions';
 import { ProtocolKeyPair, ShadowsocksMobilePassword, TuicMobileCertificate, VlessMobileKeys } from './MobileProtocolSecurity';
 
-export interface ProtocolGroup {
+export type ProtocolGroup = {
   key: string;
   title: string;
-  description: string;
-  icon: ReactNode;
   content: ReactNode;
-}
+} & ({ inline: true } | { inline?: false; description: string; icon: ReactNode });
 
 interface ProtocolGroupOptions {
   protocol: string;
@@ -58,6 +56,9 @@ export function mobileProtocolGroups(t: TFunction, options: ProtocolGroupOptions
   const fields = (...children: ReactNode[]) => <div className="vela-basic-fields">
     {children.map((child, index) => child && <div className="vela-protocol-field" key={index}>{child}</div>)}
   </div>;
+  const inlineFields = (key: string, heading: string, ...children: ReactNode[]): ProtocolGroup => ({
+    key, title: heading, inline: true, content: fields(...children),
+  });
   const text = (name: `settings.${string}`, label: string, props: Partial<FieldOptions<'text'>> = {}) =>
     <InboundSettingField kind="text" name={name} label={label} technical {...props} />;
   const number = (name: `settings.${string}`, label: string, props: Partial<FieldOptions<'number'>> = {}) =>
@@ -88,43 +89,42 @@ export function mobileProtocolGroups(t: TFunction, options: ProtocolGroupOptions
             />)}
             {isSSWith2022 && <ShadowsocksMobilePassword />}
           </div>),
-        group('connection', title('connection'), title('networkHint'), <ApiOutlined />, fields(
+        inlineFields('connection', title('connection'),
           select('settings.network', t('pages.inbounds.network'), IP_NETWORKS),
           toggle('settings.ivCheck', 'ivCheck'),
-        )),
+        ),
       ];
     case Protocols.HTTP:
     case Protocols.MIXED:
       return [
-        group('accounts', t(`${formKey}.accounts`), t(`${mobileKey}.accountCount`, { count: accountCount }),
-          <UserOutlined />, <ProtocolAccounts />),
-        group('connection', title('connection'), title(protocol === Protocols.HTTP ? 'httpHint' : 'mixedHint'),
-          <ApiOutlined />, protocol === Protocols.HTTP
-            ? fields(toggle('settings.allowTransparent', t(`${formKey}.allowTransparent`)))
-            : fields(
+        inlineFields('connection', title('connection'), ...(protocol === Protocols.HTTP
+          ? [toggle('settings.allowTransparent', t(`${formKey}.allowTransparent`))]
+          : [
               select('settings.auth', t('pages.inbounds.info.auth'), values('noauth', 'password')),
               toggle('settings.udp', 'UDP'),
               mixedUdpOn && text('settings.ip', 'UDP IP'),
-            )),
+            ])),
+        group('accounts', t(`${formKey}.accounts`), t(`${mobileKey}.accountCount`, { count: accountCount }),
+          <UserOutlined />, <ProtocolAccounts />),
       ];
     case Protocols.TUNNEL:
       return [
-        group('connection', title('destination'), title('destinationHint'), <ApiOutlined />, fields(
+        inlineFields('connection', title('destination'),
           text('settings.rewriteAddress', t(`${formKey}.rewriteAddress`)),
           number('settings.rewritePort', t(`${formKey}.rewritePort`), { min: 0, max: 65535 }),
           select('settings.allowedNetwork', t(`${formKey}.allowedNetwork`), IP_NETWORKS),
           toggle('settings.followRedirect', t(`${formKey}.followRedirect`)),
-        )),
+        ),
         group('ports', t('pages.inbounds.portMap'), title('portMapHint'), <ApartmentOutlined />, <ProtocolPortMap />),
       ];
     case Protocols.TUN:
       return [
-        group('interface', title('interface'), title('interfaceHint'), <ApiOutlined />, fields(
+        inlineFields('interface', title('interface'),
           text('settings.name', t('pages.inbounds.info.interfaceName'), { placeholder: 'xray0' }),
           text('settings.desc', t(`${formKey}.tunDesc`), { placeholder: 'Wintun', note: t(`${formKey}.tunDescTooltip`) }),
           number('settings.mtu', 'MTU', { min: 0 }),
           number('settings.userLevel', t('pages.xray.tun.userLevel'), { min: 0 }),
-        )),
+        ),
         group('addresses', title('addresses'), title('tunAddressesHint'), <ApartmentOutlined />,
           <div className="vela-protocol-list">
             <ProtocolStringList name="settings.gateway" label={t('pages.inbounds.info.gateway')}
@@ -150,17 +150,17 @@ export function mobileProtocolGroups(t: TFunction, options: ProtocolGroupOptions
         group('keys', title('keyPair'), title('keyPairHint'), <KeyOutlined />,
           <ProtocolKeyPair privateName="settings.secretKey" privateLabel={t('pages.xray.wireguard.secretKey')}
             publicLabel={t('pages.xray.wireguard.publicKey')} {...wireguard} />),
-        group('addresses', title('addresses'), title('wireguardHint'), <ApartmentOutlined />, fields(
+        inlineFields('addresses', title('addresses'),
           text('settings.subnetIp', t('pages.xray.wireguard.subnetIp')),
           number('settings.subnetCidr', t('pages.xray.wireguard.subnetCidr'), { min: 1, max: 32 }),
           number('settings.mtu', 'MTU'),
           text('settings.dns', t('pages.inbounds.info.dns')),
           toggle('settings.noKernelTun', t('pages.inbounds.info.noKernelTun')),
-        )),
+        ),
       ];
     case Protocols.MTPROTO:
       return [
-        group('connection', title('connection'), title('mtprotoHint'), <ApiOutlined />, fields(
+        inlineFields('connection', title('connection'),
           text('settings.fakeTlsDomain', t(`${formKey}.fakeTlsDomain`), { note: t(`${formKey}.mtprotoFakeTlsDomainHint`) }),
           toggle('settings.proxyProtocolListener', t(`${formKey}.mtgProxyProtocolListener`)),
           <InboundSettingField kind="select" name="settings.preferIp" label={t(`${formKey}.mtgPreferIp`)}
@@ -170,7 +170,7 @@ export function mobileProtocolGroups(t: TFunction, options: ProtocolGroupOptions
             ]} />,
           text('settings.publicIpv4', t(`${formKey}.mtgPublicIpv4`), { note: t(`${formKey}.mtgPublicIpHint`) }),
           text('settings.publicIpv6', t(`${formKey}.mtgPublicIpv6`), { note: t(`${formKey}.mtgPublicIpHint`) }),
-        )),
+        ),
         group('routing', title('routing'), title('mtprotoRoutingHint'), <ApartmentOutlined />, fields(
           text('settings.domainFronting.ip', t(`${formKey}.mtgDomainFrontingIp`), { note: t(`${formKey}.mtgDomainFrontingHint`) }),
           number('settings.domainFronting.port', t(`${formKey}.mtgDomainFrontingPort`), { min: 0, max: 65535, placeholder: '443' }),

@@ -13,19 +13,13 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Fragment, useEffect, useRef, useState, useId } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import {
-  ApiOutlined,
   ApartmentOutlined,
   ControlOutlined,
   PartitionOutlined,
   RetweetOutlined,
-  CalendarOutlined,
   CloudServerOutlined,
-  DashboardOutlined,
-  EditOutlined,
   NodeIndexOutlined,
-  PoweroffOutlined,
   RightOutlined,
-  ShareAltOutlined,
   UnorderedListOutlined,
 } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -418,10 +412,7 @@ export default function InboundFormModal({
 
   const rawHttp = useWatch({ control, name: 'streamSettings.tcpSettings.header.type' }) === 'http';
   const sockoptValue = useWatch({ control, name: 'streamSettings.sockopt' });
-  const wEnabled = useWatch({ control, name: 'enable' });
-  const wRemark = useWatch({ control, name: 'remark' });
   const protocolAccounts = useWatch({ control, name: 'settings.accounts' });
-  const wShareAddress = useWatch({ control, name: 'shareAddr' });
   const wSortIndex = useWatch({ control, name: 'subSortIndex' });
   const wExcludeFromSub = useWatch({ control, name: 'excludeFromSub' });
   const wPort = useWatch({ control, name: 'port' });
@@ -1084,29 +1075,30 @@ export default function InboundFormModal({
   type BasicSetting = {
     key: string;
     label: string;
-    value: string;
-    icon: ReactNode;
     content: ReactNode;
     validation?: BasicValidatedField;
     hidden?: boolean;
-  };
+  } & ({ link: { value: string; icon: ReactNode } } | { link?: never });
   const leaveBasicChoice = () => {
     if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
     onDetailChange?.('');
   };
 
   const basicEntries: BasicSetting[] = [
-    { key: 'enable', label: t('enable'), value: t(wEnabled ? 'enabled' : 'disabled'),
-      icon: <PoweroffOutlined />, hidden: mode !== 'add',
-      content: <InboundSettingField name="enable" kind="toggle" label={t('enable')} /> },
     { key: 'remark', label: t('pages.inbounds.remark'),
-      value: wRemark?.trim() || t('pages.inbounds.form.basicRemarkPlaceholder'),
-      icon: <EditOutlined />,
-      content: <InboundSettingField name="remark" kind="text" label={t('pages.inbounds.remark')}
-        placeholder={t('pages.inbounds.form.basicRemarkPlaceholder')} /> },
+      content: (
+        <>
+          {mode === 'add' && <InboundSettingField name="enable" kind="toggle" label={t('enable')} />}
+          <InboundSettingField name="remark" kind="text" label={t('pages.inbounds.remark')}
+            placeholder={t('pages.inbounds.form.basicRemarkPlaceholder')} />
+        </>
+      ) },
     { key: 'node', label: t('pages.inbounds.deployTo'),
-      value: selectableNodes.find(({ id }) => id === wNodeId)?.name ?? t('pages.inbounds.localPanel'),
-      icon: <CloudServerOutlined />, hidden: !nodeShareOptionAvailable,
+      link: {
+        value: selectableNodes.find(({ id }) => id === wNodeId)?.name ?? t('pages.inbounds.localPanel'),
+        icon: <CloudServerOutlined />,
+      },
+      hidden: !nodeShareOptionAvailable,
       content: editBasicDetail === 'node' && (
         <Controller
           name="nodeId"
@@ -1125,8 +1117,8 @@ export default function InboundFormModal({
           )}
         />
       ) },
-    { key: 'protocol', label: t('pages.inbounds.protocol'), value: protocol,
-      icon: <NodeIndexOutlined />, content: editBasicDetail === 'protocol' && (
+    { key: 'protocol', label: t('pages.inbounds.protocol'),
+      link: { value: protocol, icon: <NodeIndexOutlined /> }, content: editBasicDetail === 'protocol' && (
         <Controller
           name="protocol"
           control={control}
@@ -1145,8 +1137,7 @@ export default function InboundFormModal({
         />
       ) },
     { key: 'listen', label: t('pages.inbounds.form.basicListenGroup'),
-      value: [wListen || t('pages.inbounds.form.basicListenAny'), !isUdsListen && wPort].filter(Boolean).join(' · '),
-      icon: <ApiOutlined />, validation: 'port',
+      validation: 'port',
       content: (
         <>
           <InboundSettingField name="listen" kind="text" label={t('pages.inbounds.address')} technical
@@ -1158,9 +1149,7 @@ export default function InboundFormModal({
         </>
       ) },
     { key: 'share', label: t('pages.inbounds.form.shareAddrStrategy'),
-      value: (shareAddrStrategy === 'custom' && wShareAddress?.trim()) ||
-        t(`pages.inbounds.form.shareAddrStrategyOptions.${shareAddrStrategy}`),
-      icon: <ShareAltOutlined />, hidden: protocol === Protocols.MTPROTO,
+      hidden: protocol === Protocols.MTPROTO,
       validation: shareAddrStrategy === 'custom' ? 'shareAddr' : undefined,
       content: (
         <>
@@ -1176,9 +1165,11 @@ export default function InboundFormModal({
         </>
       ) },
     { key: 'subscription', label: t('pages.inbounds.form.basicSubscriptionGroup'),
-      value: wExcludeFromSub ? t('pages.inbounds.form.excludeFromSub') :
-        t('pages.inbounds.form.basicSubscriptionOrder', { index: String(wSortIndex ?? 0) }),
-      icon: <UnorderedListOutlined />,
+      link: {
+        value: wExcludeFromSub ? t('pages.inbounds.form.excludeFromSub') :
+          t('pages.inbounds.form.basicSubscriptionOrder', { index: String(wSortIndex ?? 0) }),
+        icon: <UnorderedListOutlined />,
+      },
       content: (
         <>
           <InboundSettingField name="subSortIndex" kind="number" label={t('pages.inbounds.form.subSortIndex')}
@@ -1190,13 +1181,6 @@ export default function InboundFormModal({
         </>
       ) },
     { key: 'traffic', label: t('pages.inbounds.form.basicTrafficGroup'),
-      value: [
-        wTotal > 0 ? `${Math.round(wTotal / SizeFormatter.ONE_GB * 100) / 100} GB` :
-          t('pages.inbounds.form.basicUnlimited'),
-        trafficReset === 'never' ? t('pages.inbounds.form.basicResetDisabled') :
-          t(`pages.inbounds.periodicTrafficReset.${trafficReset}`),
-      ].join(' · '),
-      icon: <DashboardOutlined />,
       validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined,
       content: (
         <>
@@ -1215,15 +1199,12 @@ export default function InboundFormModal({
         </>
       ) },
     { key: 'expiry', label: t('pages.inbounds.expireDate'),
-      value: wExpiry > 0 ? dayjs(wExpiry).format('YYYY-MM-DD HH:mm') :
-        t('pages.inbounds.form.basicNeverExpires'),
-      icon: <CalendarOutlined />,
       content: <InboundSettingField name="expiryTime" kind="date" label={t('pages.inbounds.expireDate')}
         note={t('pages.inbounds.leaveBlankToNeverExpire')} /> },
   ];
   const basicSettings = basicEntries.filter(({ hidden }) => !hidden);
   const activeBasicSetting = activeTab === 'basic' && editBasicDetail
-    ? basicSettings.find(({ key }) => key === editBasicDetail)
+    ? basicSettings.find(({ key }) => key === (editBasicDetail === 'enable' && mode === 'add' ? 'remark' : editBasicDetail))
     : undefined;
   const mobileDetail = activeBasicSetting && {
     key: activeBasicSetting.key,
@@ -1237,30 +1218,28 @@ export default function InboundFormModal({
   };
 
   const basicTab = useSettingsDirectory ? (
-    <>
-      {!activeBasicSetting && (
-        <div className="vela-basic-directory">
-          {basicSettings.map(({ key, label, value, icon, validation }) => (
-            <button key={key} type="button" data-basic-link={key} disabled={saving}
-              onClick={() => onDetailChange?.(key)}>
-              <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
+    <div className={activeBasicSetting ? undefined : 'vela-basic-directory'}>
+      {basicSettings.map(({ key, label, link, content, validation }) => (
+        <Fragment key={key}>
+          {!activeBasicSetting && link && (
+            <button type="button" data-basic-link={key} disabled={saving} onClick={() => onDetailChange?.(key)}>
+              <span className="vela-basic-setting-icon" aria-hidden>{link.icon}</span>
               <span className="vela-basic-setting-label">
                 <span>{label}</span>
-                <span className="vela-basic-setting-value">
-                  {validation && fieldErrors[validation]?.message ? fieldErrors[validation]?.message : value}
-                </span>
+                <span className="vela-basic-setting-value">{link.value}</span>
               </span>
               <RightOutlined aria-hidden />
             </button>
-          ))}
-        </div>
-      )}
-      {basicSettings.map(({ key, content }) => (
-        <div className="vela-basic-detail-card" key={key} data-basic-detail={key} hidden={key !== activeBasicSetting?.key}>
-          {key === 'protocol' || key === 'node' ? content : <div className="vela-basic-fields">{content}</div>}
-        </div>
+          )}
+          <div data-basic-detail={key} data-basic-inline={!link || undefined} data-basic-field={validation}
+            hidden={activeBasicSetting ? key !== activeBasicSetting.key : Boolean(link)}>
+            {key === 'protocol' || key === 'node' ? content : (
+              <div className={link ? 'vela-basic-fields' : 'vela-basic-fields vela-inline-settings'}>{content}</div>
+            )}
+          </div>
+        </Fragment>
       ))}
-    </>
+    </div>
   ) : (
     <>
       {basicEnable}
@@ -1332,27 +1311,29 @@ export default function InboundFormModal({
 
   const mobileProtocol = (
     <>
-      {!activeProtocolGroup && (
-        <>
-          <div className="vela-protocol-directory">
-            {protocolGroups.map(({ key, title, description, icon }) => (
-              <button key={key} type="button" data-protocol-link={key} disabled={saving}
-                onClick={() => onDetailChange?.(key)}>
-                <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
+      <div className={activeProtocolGroup ? undefined : 'vela-protocol-directory'}>
+        {protocolGroups.map((group) => (
+          <Fragment key={group.key}>
+            {!activeProtocolGroup && !group.inline && (
+              <button type="button" data-protocol-link={group.key} disabled={saving}
+                onClick={() => onDetailChange?.(group.key)}>
+                <span className="vela-basic-setting-icon" aria-hidden>{group.icon}</span>
                 <span className="vela-basic-setting-label">
-                  <span>{title}</span>
-                  <span className="vela-basic-setting-value">{description}</span>
+                  <span>{group.title}</span>
+                  <span className="vela-basic-setting-value">{group.description}</span>
                 </span>
                 <RightOutlined aria-hidden />
               </button>
-            ))}
-          </div>
-          {fallbackNotice && <p className="vela-protocol-note" role="status">{fallbackNotice}</p>}
-        </>
-      )}
-      {protocolGroups.map(({ key, content }) => (
-        <div key={key} data-protocol-detail={key} hidden={key !== activeProtocolGroup?.key}>{content}</div>
-      ))}
+            )}
+            <div data-protocol-detail={group.key} data-protocol-inline={group.inline || undefined}
+              className={group.inline ? 'vela-inline-settings' : undefined}
+              hidden={activeProtocolGroup ? group.key !== activeProtocolGroup.key : !group.inline}>
+              {group.content}
+            </div>
+          </Fragment>
+        ))}
+      </div>
+      {!activeProtocolGroup && fallbackNotice && <p className="vela-protocol-note" role="status">{fallbackNotice}</p>}
     </>
   );
 
@@ -1556,23 +1537,25 @@ export default function InboundFormModal({
     <>
       {!activeStreamGroup && (
         <div className="vela-protocol-directory">
-          {streamGroups.map(({ key, title, description, icon, inlineFields }) => (
+          {streamGroups.map(({ key, title, description, icon, inline, content, inlineFields }) => (
             <Fragment key={key}>
-              {inlineFields && <div className="vela-stream-address" data-stream-address>{inlineFields}</div>}
-              <button type="button" data-stream-link={key} disabled={saving}
-                onClick={() => onDetailChange?.(key)}>
-                <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
-                <span className="vela-basic-setting-label">
-                  <span>{title}</span>
-                  <span className="vela-basic-setting-value">{description}</span>
-                </span>
-                <RightOutlined aria-hidden />
-              </button>
+              {inline && <div className="vela-inline-settings" data-stream-inline={key}>{content}</div>}
+              {inlineFields && <div className="vela-inline-settings" data-stream-address>{inlineFields}</div>}
+              {!inline && (
+                <button type="button" data-stream-link={key} disabled={saving} onClick={() => onDetailChange?.(key)}>
+                  <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
+                  <span className="vela-basic-setting-label">
+                    <span>{title}</span>
+                    <span className="vela-basic-setting-value">{description}</span>
+                  </span>
+                  <RightOutlined aria-hidden />
+                </button>
+              )}
             </Fragment>
           ))}
         </div>
       )}
-      {streamGroups.filter(({ content }) => content).map(({ key, content }) => (
+      {streamGroups.filter(({ key, content, inline }) => content && (!inline || key === activeStreamGroup?.key)).map(({ key, content }) => (
         <div key={key} data-stream-detail={key} hidden={key !== activeStreamGroup?.key}>{content}</div>
       ))}
       {protocol !== Protocols.TUNNEL && (

@@ -324,6 +324,12 @@ try {
     const basicDirectory = editor.locator('.vela-basic-directory:visible');
     const basicLink = (key) => basicDirectory.locator(`[data-basic-link="${key}"]`);
     const basicDetail = (key) => editor.locator(`[data-basic-detail="${key}"]:visible`);
+    const basicInline = async (key) => {
+      assert.equal(await basicLink(key).count(), 0);
+      await basicDetail(key).waitFor();
+      assert.equal(await basicDetail(key).getAttribute('data-basic-inline'), 'true');
+      assert.equal(new URL(page.url()).searchParams.has('field'), false);
+    };
     const backToBasic = async (button = editBack) => {
       await button.click();
       await basicDirectory.waitFor();
@@ -344,7 +350,8 @@ try {
       const heading = body.querySelector('.vela-inbound-flow-heading');
       const brand = document.querySelector('.vela-brand-header[data-panel]');
       const footer = settings.querySelector('footer');
-      const cards = Array.from(body.querySelectorAll('[data-basic-link]'), (card) => card.getBoundingClientRect());
+      const cards = Array.from(body.querySelectorAll('.vela-basic-directory > :not([hidden])'),
+        (card) => card.getBoundingClientRect());
       return {
         scrollTop: body.getBoundingClientRect().top,
         brandBottom: brand.getBoundingClientRect().bottom,
@@ -388,8 +395,8 @@ try {
     await reducedGlass.detach();
     assert.ok(basicStart.gaps.length >= 6);
     assert.ok(basicStart.gaps.every((gap) => gap === 12), JSON.stringify(basicStart.gaps));
-    assert.equal(await editor.locator('[data-basic-detail]:visible').count(), 0);
-    const basicRows = await basicDirectory.locator('button').evaluateAll((buttons) => buttons.map((button) => {
+    assert.equal(await editor.locator('[data-basic-inline]:visible').count(), 5);
+    const basicRows = await basicDirectory.locator('[data-basic-link]').evaluateAll((buttons) => buttons.map((button) => {
       const { x, y, width, height } = button.getBoundingClientRect();
       const [icon, text, arrow] = button.children;
       const [title, value] = text.children;
@@ -419,19 +426,19 @@ try {
     console.log(theme, 'Vela basic directory row', JSON.stringify(basicRows[0]));
     await page.screenshot({ path: output + '/' + theme + '-basic-directory.png', animations: 'disabled' });
     const remark = editor.getByRole('textbox', { name: '备注' });
-    await openBasicDetail('remark');
+    await basicInline('remark');
     await remark.fill('中文草稿');
     await remark.blur();
     assert.equal(await remark.evaluate((input) => getComputedStyle(input).fontSize), '16px');
     assert.ok((await remark.boundingBox()).height >= 44);
-    await finishBasic();
-    assert.match(await basicLink('remark').textContent(), /中文草稿/);
+    assert.equal(await remark.inputValue(), '中文草稿');
     const touchInput = await context.newCDPSession(page);
     const swipeSection = async (dx, dy) => {
       const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
       // Start inside the card edge and clear of every input and option.
-      const directory = await editor.locator('.vela-basic-directory:visible, .vela-protocol-directory:visible').count() > 0;
-      const start = { x: 31, y: Math.round(form.y + (directory ? 34 : 2)) };
+      const card = await editor.locator('.vela-basic-directory > :not([hidden]), .vela-protocol-directory > :not([hidden])')
+        .filter({ visible: true }).first().boundingBox();
+      const start = { x: 31, y: Math.round(card ? card.y + card.height + 6 : form.y + 2) };
       if (dx < 0) start.x = 345;
       const trace = await page.evaluate(({ x, y }) => {
         const target = document.elementFromPoint(x, y);
@@ -455,7 +462,7 @@ try {
     await page.waitForURL('**/panel/inbounds/1/edit/protocol');
     await swipeSection(110, 3);
     await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
-    assert.match(await basicLink('remark').textContent(), /中文草稿/);
+    assert.equal(await remark.inputValue(), '中文草稿');
     await swipeSection(-20, 110);
     assert.equal(await editor.locator('h1').textContent(), baseHeading);
     await touchInput.detach();
@@ -468,8 +475,8 @@ try {
       await sections.first().waitFor();
     }
     await sections.first().click();
-    assert.match(await basicLink('remark').textContent(), /中文草稿/);
-    await openBasicDetail('listen');
+    assert.equal(await remark.inputValue(), '中文草稿');
+    await basicInline('listen');
     await page.screenshot({ path: output + '/' + theme + '-basic-listen-detail.png', animations: 'disabled' });
     const port = editor.getByRole('spinbutton', { name: '端口', exact: true });
     await port.evaluate((input) => input.focus({ preventScroll: true }));
@@ -501,9 +508,9 @@ try {
     assert.equal(await port.evaluate((input) => input === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await backToBasic();
-    assert.match(await basicLink('remark').textContent(), /中文草稿/);
-    await openBasicDetail('remark');
+    await basicInline('listen');
+    assert.equal(await remark.inputValue(), '中文草稿');
+    await basicInline('remark');
     await remark.focus();
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
@@ -514,7 +521,6 @@ try {
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
 
     assert.equal(await basicDetail('remark').isVisible(), true);
-    await finishBasic();
 
     const editorPositions = () => page.evaluate(() => Object.fromEntries([
       '.vela-brand-header[data-panel]',
@@ -569,7 +575,7 @@ try {
     const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
     assert.equal(rejectedEdits.length, 1);
     assert.equal(new URLSearchParams(rejectedEdits[0].body).get('remark'), '中文草稿');
-    assert.match(await basicLink('remark').textContent(), /中文草稿/);
+    assert.equal(await remark.inputValue(), '中文草稿');
     updateSucceeds = true;
     await Promise.all([page.waitForResponse(editRequest), editSave.click()]);
     await editor.waitFor({ state: 'hidden' });
@@ -898,6 +904,7 @@ try {
     assert.equal(await protocolSearch.inputValue(), '');
     const protocolSection = editor.locator('[data-section="protocol"]:visible');
     const protocolLinks = protocolSection.locator('[data-protocol-link]');
+    const protocolInline = protocolSection.locator('[data-protocol-inline]:visible');
     const protocolDetail = (key) => protocolSection.locator(`[data-protocol-detail="${key}"]:visible`);
     const openProtocolGroup = async (key) => {
       await protocolSection.locator(`[data-protocol-link="${key}"]`).click();
@@ -912,6 +919,7 @@ try {
     };
     const streamSection = editor.locator('[data-section="stream"]:visible');
     const streamAddress = streamSection.locator('[data-stream-address]');
+    const inlineConnection = streamSection.locator('[data-stream-inline="connection"]');
     const streamLinks = streamSection.locator('[data-stream-link]');
     const streamLink = (key) => streamSection.locator(`[data-stream-link="${key}"]`);
     const openStreamGroup = async (key) => {
@@ -953,6 +961,10 @@ try {
           if (['wireguard', 'tunnel', 'hysteria', 'masque'].includes(name)) {
             assert.ok(!linkKeys.includes('network'), name);
           }
+          if (['hysteria', 'masque'].includes(name)) {
+            assert.equal(await inlineConnection.isVisible(), true, name);
+            assert.equal(await streamLink('connection').count(), 0, name);
+          }
           if (name === 'hysteria') {
             const pageSettings = await openStreamGroup('hysteria-page');
             await pageSettings.getByRole('switch', { name: '伪装', exact: true }).click();
@@ -966,16 +978,24 @@ try {
         }
         if (key === 'protocol') {
           assert.equal(await section.locator('form, .ant-form-item, .ant-switch, .ant-select, .ant-card').count(), 0);
-          const rows = await protocolLinks.evaluateAll((buttons) => buttons.map((button, index) => {
+          const rows = await protocolLinks.evaluateAll((buttons) => buttons.map((button) => {
             const rect = button.getBoundingClientRect();
-            const next = buttons[index + 1]?.getBoundingClientRect();
+            const visibleCards = [...button.parentElement.children].filter((child) => !child.hidden);
+            const followingCard = visibleCards[visibleCards.indexOf(button) + 1];
             const [title, subtitle] = button.querySelector('.vela-basic-setting-label').children;
             return [
-              rect.height, next ? next.top - rect.bottom : 12,
+              rect.height, followingCard ? followingCard.getBoundingClientRect().top - rect.bottom : 12,
               getComputedStyle(title).fontSize, getComputedStyle(subtitle).fontSize, button.dataset.protocolLink,
             ];
           }));
-          assert.ok(rows.length > 0, name);
+          const inlineControls = await protocolInline.locator('input, button, select').evaluateAll((controls) =>
+            controls.map((control) => [control.getBoundingClientRect().height, control.getBoundingClientRect().right]));
+          if (['http', 'mixed', 'shadowsocks', 'tunnel', 'tun', 'wireguard', 'mtproto'].includes(name)) {
+            assert.ok(inlineControls.length > 0, name);
+            assert.ok(inlineControls.every(([height, right]) => height >= 44 && right <= 390), name);
+            assert.equal(new URL(page.url()).searchParams.has('field'), false);
+          }
+          assert.ok(rows.length + inlineControls.length > 0, name);
           for (const [height, gap, titleSize, subtitleSize, group] of rows) {
             assert.deepEqual([height, gap, titleSize, subtitleSize], [68, 12, '17px', '15px'], name + '/' + group);
             const detail = await openProtocolGroup(group);
@@ -1008,6 +1028,7 @@ try {
             await closeProtocolGroup(editSave);
           }
           if (name === 'http') {
+            await page.screenshot({ path: output + '/' + theme + '-protocol-http-inline.png', animations: 'disabled' });
             const details = await openProtocolGroup('accounts');
             const accounts = details.locator('[data-protocol-account]');
             const originalCount = await accounts.count();
@@ -1180,16 +1201,15 @@ try {
     console.log('inbound protocol sections', JSON.stringify(protocolSections));
     await options.filter({ hasText: /^VLESS$/i }).click();
     await basicDirectory.waitFor();
-    await openBasicDetail('remark');
+    await basicInline('remark');
     await remark.fill('合成新增草稿');
-    await finishBasic();
-    await openBasicDetail('expiry');
+    await remark.blur();
+    await basicInline('expiry');
     const expiry = editor.locator('input[type="datetime-local"]:visible');
     const expiryInput = '2033-01-02T03:04';
     const expiryMillis = await page.evaluate((input) => new Date(input).getTime(), expiryInput);
     await expiry.fill(expiryInput);
     await expiry.blur();
-    await finishBasic();
     await backToCreate();
     await openSection('stream');
     const streamGlass = await editor.evaluate((form) => {
@@ -1221,7 +1241,7 @@ try {
       for (const [height, gap, title, subtitle, group] of names) {
         assert.deepEqual([height, gap, title, subtitle], [68, 12, '17px', '15px'], label + '/' + group);
       }
-      if (label === 'WebSocket' || label === 'HTTPUpgrade') {
+      if (['WebSocket', 'HTTPUpgrade', 'XHTTP'].includes(label)) {
         assert.equal(await streamAddress.count(), 1);
         const geometry = await streamAddress.evaluate((card) => {
           const rect = card.getBoundingClientRect();
@@ -1232,9 +1252,10 @@ try {
             inputs: [...card.querySelectorAll('input')].map((input) => input.getBoundingClientRect().height),
           };
         });
-        assert.deepEqual(geometry, { gap: 12, labels: ['17px', '17px'], rows: [52, 52], inputs: [44, 44] });
+        const rows = label === 'XHTTP' ? 3 : 2;
+        assert.deepEqual(geometry, { gap: 12, labels: Array(rows).fill('17px'), rows: Array(rows).fill(52), inputs: [44, 44] });
         const path = streamAddress.getByRole('textbox', { name: '路径', exact: true });
-        const network = label === 'WebSocket' ? 'ws' : 'httpupgrade';
+        const network = { WebSocket: 'ws', HTTPUpgrade: 'httpupgrade', XHTTP: 'xhttp' }[label];
         assert.equal(await path.getAttribute('name'), `streamSettings.${network}Settings.path`);
         assert.equal(await path.isVisible(), true);
         if (label === 'HTTPUpgrade') {
@@ -1244,7 +1265,12 @@ try {
       } else {
         assert.equal(await streamAddress.count(), 0);
       }
-      const connection = await openStreamGroup('connection');
+      const direct = ['RAW', 'mKCP', 'gRPC'].includes(label);
+      if (direct) {
+        assert.equal(await streamLink('connection').count(), 0, label);
+        assert.equal(new URL(page.url()).searchParams.has('field'), false);
+      }
+      const connection = direct ? inlineConnection : await openStreamGroup('connection');
       assert.equal(await connection.locator('.ant-form-item, .ant-select').count(), 0);
       if (label === 'WebSocket' || label === 'HTTPUpgrade') {
         assert.equal(await connection.getByRole('textbox', { name: '路径', exact: true }).count(), 0);
@@ -1252,7 +1278,7 @@ try {
       const bounds = await connection.locator('input,button,select,textarea').evaluateAll((controls) =>
         controls.filter((control) => control.getClientRects().length).map((control) => control.getBoundingClientRect().height));
       assert.ok(bounds.length > 0 && bounds.every((height) => height >= 44), label + '/' + bounds);
-      await closeStreamGroup();
+      if (!direct) await closeStreamGroup();
     }
 
     const xdrive = await openStreamGroup('connection');
@@ -1270,9 +1296,7 @@ try {
     await closeStreamGroup(editSave);
 
     await chooseTransport('RAW');
-    const raw = await openStreamGroup('connection');
-    await raw.getByRole('switch', { name: /HTTP/ }).click();
-    await closeStreamGroup(editSave);
+    await inlineConnection.getByRole('switch', { name: /HTTP/ }).click();
     await openStreamGroup('http-request');
     await closeStreamGroup();
     assert.equal(await streamLink('http-response').count(), 1);
@@ -1289,6 +1313,9 @@ try {
     await openStreamGroup('mask-udp');
     await closeStreamGroup();
     await chooseTransport('XHTTP');
+    const xhttpPath = streamAddress.getByRole('textbox', { name: '路径', exact: true });
+    await xhttpPath.fill('/xhttp-preview');
+    await xhttpPath.blur();
     await page.screenshot({ path: output + '/' + theme + '-transport-directory.png', animations: 'disabled' });
     const xhttpMasks = await openStreamGroup('mask-tcp');
     if (await xhttpMasks.locator('input').count() === 0) {
@@ -1313,10 +1340,9 @@ try {
     await host.fill('download.example.invalid');
     await host.blur();
     await closeStreamGroup(editSave);
-    const xhttp = await openStreamGroup('connection');
-    const streamMode = xhttp.getByLabel('模式', { exact: true });
+    const streamMode = streamAddress.getByLabel('模式', { exact: true });
     assert.equal(await streamMode.locator('option[value="stream-one"]').isDisabled(), true);
-    await closeStreamGroup();
+    assert.equal(await xhttpPath.inputValue(), '/xhttp-preview');
     await openStreamGroup('download');
     assert.equal(await host.inputValue(), 'download.example.invalid');
     await page.screenshot({ path: output + '/' + theme + '-transport-download.png', animations: 'disabled' });
@@ -1418,8 +1444,8 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-advanced.png', animations: 'disabled' });
     await backToCreate();
     await openSection('basic');
-    assert.match(await basicLink('remark').textContent(), /合成新增草稿/);
-    assert.match(await basicLink('expiry').textContent(), /2033-01-02 03:04/);
+    assert.equal(await remark.inputValue(), '合成新增草稿');
+    assert.equal(await expiry.inputValue(), expiryInput);
     await page.screenshot({ path: output + '/' + theme + '-create.png', animations: 'disabled' });
     await backToCreate();
     await openSection('stream');
@@ -1497,14 +1523,13 @@ try {
     const reset = basic.getByLabel('流量重置', { exact: true });
     const resetDay = basic.getByRole('spinbutton', { name: '每月重置日', exact: true });
     const preserve = basic.getByRole('switch', { name: '保留用户用量', exact: true });
-    await openBasicDetail('enable');
+    await basicInline('remark');
     assert.equal(await enable.getAttribute('aria-checked'), 'true');
     await enable.click();
-    await finishBasic();
     await openBasicDetail('protocol');
     await options.filter({ hasText: /^MTPROTO$/i }).click();
     await basicDirectory.waitFor();
-    assert.equal(await basicLink('share').count(), 0);
+    assert.equal(await basicDetail('share').count(), 0);
     await openBasicDetail('subscription');
     assert.equal(await disableFlow.count(), 0);
     await finishBasic();
@@ -1523,7 +1548,7 @@ try {
     await openBasicDetail('node');
     await chooseNode('演示节点').click();
     await basicDirectory.waitFor();
-    await openBasicDetail('listen');
+    await basicInline('listen');
     await listen.fill('@vela-fixture');
     await port.fill('0');
     await port.blur();
@@ -1533,9 +1558,9 @@ try {
     assert.equal(await port.getAttribute('min'), '1');
     await port.fill('45678');
     await port.blur();
-    await finishBasic();
-    assert.match(await basicLink('listen').textContent(), /192.0.2.10 · 45678/);
-    await openBasicDetail('share');
+    assert.equal(await listen.inputValue(), '192.0.2.10');
+    assert.equal(await port.inputValue(), '45678');
+    await basicInline('share');
     await strategy.selectOption({ label: '节点地址' });
     assert.equal(await shareAddress.count(), 0);
     await strategy.selectOption({ label: '自定义' });
@@ -1547,23 +1572,21 @@ try {
     await shareError.waitFor();
     assert.equal(await shareAddress.getAttribute('aria-invalid'), 'true');
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
-    await backToBasic();
     await backToCreate();
     await editSave.click();
     await editor.getByRole('alert').filter({ hasText: '请检查自定义分享地址' }).waitFor();
     await openSection('basic');
-    await openBasicDetail('share');
+    await basicInline('share');
     await shareAddress.fill('edge.example.invalid');
     await shareAddress.blur();
     await shareError.waitFor({ state: 'hidden' });
-    await finishBasic();
     await openBasicDetail('subscription');
     await sort.fill('3');
     await sort.blur();
     await exclude.click();
     await disableFlow.click();
     await finishBasic();
-    await openBasicDetail('traffic');
+    await basicInline('traffic');
     await total.fill('2');
     await total.blur();
     assert.equal(await resetDay.count(), 0);
@@ -1589,33 +1612,31 @@ try {
     }));
     assert.ok(trafficPositions.every(([delta, height, ordered]) => delta <= 1 && height >= 44 && ordered),
       JSON.stringify(trafficPositions));
-    await page.screenshot({ path: output + '/' + theme + '-basic-traffic-detail.png', animations: 'disabled' });
-    await finishBasic();
+    await total.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: output + '/' + theme + '-basic-traffic-inline.png', animations: 'disabled' });
     await basicScroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-    const scrollBeforeExpiry = await basicScroll.evaluate((el) => el.scrollTop);
-    assert.ok(scrollBeforeExpiry > 0, 'the directory can scroll');
-    await openBasicDetail('expiry');
-    assert.equal(await basicScroll.evaluate((el) => el.scrollTop), 0);
+    assert.ok(await basicScroll.evaluate((el) => el.scrollTop) > 0, 'the settings can scroll');
+    await basicInline('expiry');
     await expiry.fill(expiryInput);
     await expiry.blur();
     await basic.locator('.vela-basic-date').getByRole('button').click();
     assert.equal(await expiry.inputValue(), '');
     await expiry.fill(expiryInput);
     await expiry.blur();
-    await finishBasic();
-    assert.equal(await basicScroll.evaluate((el) => el.scrollTop), scrollBeforeExpiry);
     assert.equal(await editor.locator('.vela-inbound-settings-feedback').count(), 0);
-    assert.match(await basicLink('share').textContent(), /edge.example.invalid/);
-    assert.match(await basicLink('traffic').textContent(), /2 GB · 每月/);
-    assert.match(await basicLink('expiry').textContent(), /2033-01-02 03:04/);
+    assert.equal(await shareAddress.inputValue(), 'edge.example.invalid');
+    assert.equal(await total.inputValue(), '2');
+    assert.equal(await reset.inputValue(), 'monthly');
+    assert.equal(await expiry.inputValue(), expiryInput);
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
     const switchMetrics = [];
     for (const [key, names] of [
-      ['enable', ['启用']],
+      ['remark', ['启用']],
       ['subscription', ['从订阅中排除', '禁用 XTLS flow']],
       ['traffic', ['保留用户用量']],
     ]) {
-      await openBasicDetail(key);
+      if (key === 'subscription') await openBasicDetail(key);
+      else await basicInline(key);
       for (const name of names) {
         const toggle = basicDetail(key).getByRole('switch', { name, exact: true });
         await toggle.scrollIntoViewIfNeeded();
@@ -1641,7 +1662,7 @@ try {
         assert.equal(measured.hit44, true, name);
         switchMetrics.push([name, measured]);
       }
-      await finishBasic();
+      if (key === 'subscription') await finishBasic();
     }
     console.log(theme, 'Vela basic switch measurements', JSON.stringify(switchMetrics));
     await basicScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
@@ -1670,7 +1691,7 @@ try {
 
     await page.goto(origin + '/panel/inbounds/1/edit/basic', { waitUntil: 'domcontentloaded' });
     await basic.waitFor();
-    assert.equal(await basicLink('enable').count(), 0);
+    assert.equal(await enable.count(), 0);
     await openBasicDetail('protocol');
     assert.equal(await options.count(), 1);
     assert.equal(await options.first().isDisabled(), true);
@@ -1693,9 +1714,10 @@ try {
     await syntheticAccount.getByLabel('用户名', { exact: true }).fill('synthetic-http-account');
     await syntheticAccount.getByLabel('密码', { exact: true }).fill('synthetic-http-password');
     await closeProtocolGroup(editSave);
-    const httpConnection = await openProtocolGroup('connection');
+    const httpConnection = protocolInline;
+    assert.equal(await protocolSection.locator('[data-protocol-link="connection"]').count(), 0);
+    assert.equal(new URL(page.url()).searchParams.has('field'), false);
     await httpConnection.getByRole('switch').click();
-    await closeProtocolGroup(editSave);
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
     await page.waitForURL('**/panel/inbounds');
     const httpBody = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/add').body);
@@ -1706,6 +1728,13 @@ try {
       user: 'synthetic-http-account', pass: 'synthetic-http-password',
     });
     assert.equal(httpSettings.allowTransparent, true);
+
+    await page.goto(origin + '/panel/inbounds/1/edit/basic?field=listen', { waitUntil: 'domcontentloaded' });
+    await basicDetail('listen').waitFor();
+    assert.equal(await port.inputValue(), '4100');
+    await editBack.click();
+    await page.waitForURL('**/panel/inbounds/1/edit/basic');
+    await basicInline('listen');
 
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);

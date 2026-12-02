@@ -817,6 +817,7 @@
           "connection": "Connection settings",
           "rawHint": "PROXY protocol and HTTP settings",
           "connectionOptions": "Connection options",
+          "xhttpUploadHint": "Upload method, limits and timing",
           "wsHint": "Heartbeat and PROXY protocol",
           "httpUpgradeHint": "PROXY protocol",
           "grpcHint": "Service name, authority and multi-mode",

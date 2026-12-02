@@ -13,6 +13,7 @@ export interface StreamGroup {
   description: string;
   icon: ReactNode;
   content?: ReactNode;
+  inline?: boolean;
   inlineFields?: ReactNode;
 }
 
@@ -21,8 +22,9 @@ export function mobileStreamGroups(t: TFunction, {
 }: { network: string; protocol: string; rawHttp: boolean; onInvalidTemplate: (invalid: boolean) => void }): StreamGroup[] {
   const label = (key: string) => t(`pages.inbounds.form.${key}`);
   const heading = (key: string) => label(`mobileStream.${key}`);
-  const connection = (description: string, content: ReactNode) => ({
-    key: 'connection', title: heading('connection'), description, icon: <ApiOutlined />, content,
+  const connection = (content: ReactNode, description?: string) => ({
+    key: 'connection', title: heading('connection'), description: description ?? '', icon: <ApiOutlined />, content,
+    inline: description === undefined,
   });
   const group = (key: string, title: string, description: string, icon: ReactNode, content: ReactNode) =>
     ({ key, title, description, icon, content });
@@ -30,7 +32,7 @@ export function mobileStreamGroups(t: TFunction, {
 
   if (protocol === Protocols.HYSTERIA) {
     return [
-      connection(heading('hysteriaHint'), <StreamFieldCard>
+      connection(<StreamFieldCard>
         {streamNumber('streamSettings.hysteriaSettings.version', label('version'), { min: 2, max: 2, disabled: true })}
         {streamNumber('streamSettings.hysteriaSettings.udpIdleTimeout', label('udpIdleTimeout'), { min: 2, max: 600 })}
       </StreamFieldCard>),
@@ -38,7 +40,7 @@ export function mobileStreamGroups(t: TFunction, {
     ];
   }
   if (protocol === Protocols.MASQUE) {
-    return [connection(heading('masqueHint'), <StreamFieldCard>
+    return [connection(<StreamFieldCard>
       {streamText('streamSettings.masqueSettings.path', t('path'), { placeholder: MASQUE_DEFAULT_PATH })}
     </StreamFieldCard>)];
   }
@@ -48,7 +50,7 @@ export function mobileStreamGroups(t: TFunction, {
     case 'tcp':
     case 'raw':
       return [
-        connection(heading('rawHint'), <RawStreamFields section="connection" />),
+        connection(<RawStreamFields section="connection" />),
         ...(rawHttp ? [
           group('http-request', heading('httpRequest'), heading('httpRequestHint'), <FileTextOutlined />,
             <RawStreamFields section="request" />),
@@ -60,10 +62,10 @@ export function mobileStreamGroups(t: TFunction, {
     case 'httpupgrade':
       return [
         {
-          ...connection(heading(network === 'ws' ? 'wsHint' : 'httpUpgradeHint'), <StreamFieldCard>
+          ...connection(<StreamFieldCard>
             {network === 'ws' && streamNumber('streamSettings.wsSettings.heartbeatPeriod', label('heartbeatPeriod'), { min: 0 })}
             {streamToggle(`${prefix(network)}.acceptProxyProtocol`, label('proxyProtocol'))}
-          </StreamFieldCard>),
+          </StreamFieldCard>, heading(network === 'ws' ? 'wsHint' : 'httpUpgradeHint')),
           title: heading('connectionOptions'),
           inlineFields: <StreamFieldCard>
             {streamText(`${prefix(network)}.host`, t('host'))}
@@ -74,13 +76,13 @@ export function mobileStreamGroups(t: TFunction, {
           <StreamHeaders name={`${prefix(network)}.headers`} />),
       ];
     case 'grpc':
-      return [connection(heading('grpcHint'), <StreamFieldCard>
+      return [connection(<StreamFieldCard>
         {streamText('streamSettings.grpcSettings.serviceName', label('serviceName'))}
         {streamText('streamSettings.grpcSettings.authority', label('authority'))}
         {streamToggle('streamSettings.grpcSettings.multiMode', label('multiMode'))}
       </StreamFieldCard>)];
     case 'kcp':
-      return [connection(heading('kcpHint'), <StreamFieldCard>
+      return [connection(<StreamFieldCard>
         {streamNumber('streamSettings.kcpSettings.mtu', 'MTU', { min: 21, max: 1460 })}
         {streamNumber('streamSettings.kcpSettings.tti', label('ttiMs'), { min: 10, max: 100 })}
         {streamNumber('streamSettings.kcpSettings.downlinkCapacity', label('downlinkMbps'), { min: 0 })}
@@ -90,7 +92,11 @@ export function mobileStreamGroups(t: TFunction, {
       </StreamFieldCard>)];
     case 'xhttp':
       return [
-        connection(heading('xhttpHint'), <MobileXhttp section="connection" />),
+        {
+          ...connection(<MobileXhttp section="connection" />, heading('xhttpUploadHint')),
+          title: heading('connectionOptions'),
+          inlineFields: <MobileXhttp section="address" />,
+        },
         group('download', label('separateDownload'), heading('downloadHint'), <ApartmentOutlined />, <XhttpDownloadFields />),
         group('headers', label('headers'), heading('xhttpHeadersHint'), <FileTextOutlined />, <MobileXhttp section="headers" />),
         group('session', heading('session'), heading('sessionHint'), <ControlOutlined />, <MobileXhttp section="session" />),
@@ -98,7 +104,7 @@ export function mobileStreamGroups(t: TFunction, {
       ];
     case 'xdrive':
       return [
-        connection(heading('xdriveHint'), <MobileXDrive section="connection" onInvalidTemplate={onInvalidTemplate} />),
+        connection(<MobileXDrive section="connection" onInvalidTemplate={onInvalidTemplate} />, heading('xdriveHint')),
         group('tuning', heading('tuning'), heading('xdriveTuningHint'), <ControlOutlined />,
           <MobileXDrive section="tuning" onInvalidTemplate={onInvalidTemplate} />),
       ];

@@ -16,7 +16,7 @@ interface InboundMobileSettingsProps {
   saveLabel: string;
   saving: boolean;
   onSave: () => Promise<void>;
-  error: { text: string; section?: string } | null;
+  error: { text: string; section?: string; basicField?: string } | null;
 }
 
 interface SectionDrag {
@@ -58,6 +58,14 @@ export default function InboundMobileSettings({
     }
     headingRef.current?.focus({ preventScroll: true });
   }, [activeKey, detailKey]);
+
+  useLayoutEffect(() => {
+    if (activeKey !== 'basic' || detailKey || !error?.basicField) return;
+    const invalid = scrollRef.current?.querySelector(
+      `[data-basic-field="${error.basicField}"] [aria-invalid="true"]`,
+    );
+    invalid?.scrollIntoView({ block: 'nearest' });
+  }, [activeKey, detailKey, error]);
 
   function hideKeyboard() {
     if (!dismissMobileKeyboard()) return false;
