@@ -189,3 +189,57 @@
 .tag-name .inbound-host-remarks {
   font-weight: 400;
 }
+
+.vela-inbound-phone-icon.vela-inbound-phone-actions-link {
+  inline-size: auto;
+  min-inline-size: 62px;
+  padding-inline: 10px;
+  display: inline-flex;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.vela-inbound-phone-actions-link > span:last-child {
+  font-size: 15px;
+}
+
+.vela-inbound-operation-links {
+  display: grid;
+  gap: var(--vela-list-spacing);
+}
+
+.vela-inbound-operation-links > button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 16px;
+  align-items: center;
+  column-gap: 17px;
+  min-block-size: var(--vela-list-row);
+  padding: 8px 24px;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  font: inherit;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.vela-inbound-operation-icon {
+  display: grid;
+  justify-items: center;
+  font-size: 18px;
+}
+
+.vela-inbound-operation-links > button > .anticon {
+  justify-self: center;
+  color: var(--vi-muted);
+  font-size: 12px;
+}
+
+.vela-inbound-operation-links > button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}

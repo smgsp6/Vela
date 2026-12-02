@@ -1,5 +1,6 @@
 import InboundMobileSettings from './InboundMobileSettings';
-import InboundProtocolChoice from './InboundProtocolChoice';
+import InboundBasicField from './InboundBasicField';
+import InboundSettingChoices from './InboundSettingChoices';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import { NativeSelect } from '@/components/form/NativeSelect';
@@ -831,6 +832,26 @@ export default function InboundFormModal({
     </FormField>
   );
 
+  const deployOptions = selectableNodes.map((node) => ({
+    value: node.id,
+    label: `${node.name}${node.status === 'online' ? '' : ` (${node.status || 'offline'})`}`,
+    disabled: node.status !== 'online',
+  }));
+  const shareStrategyOptions = SHARE_ADDR_STRATEGIES.filter(
+    (strategy) => strategy !== 'node' || nodeShareOptionAvailable,
+  ).map((strategy) => ({
+    value: strategy,
+    label: t(`pages.inbounds.form.shareAddrStrategyOptions.${strategy}`),
+  }));
+  const trafficResetOptions = TRAFFIC_RESETS.map((reset) => ({
+    value: reset,
+    label: t(`pages.inbounds.periodicTrafficReset.${reset}`),
+  }));
+  const shareAddressRule = {
+    validate: (value: unknown) =>
+      isValidShareAddrInput(String(value ?? '')) || t('pages.inbounds.form.shareAddrHelp'),
+  };
+
   const basicEnable = (
     <>
       {mode === 'add' && (
@@ -844,7 +865,7 @@ export default function InboundFormModal({
   const basicRemark = (
     <>
       <FormField name="remark" label={t('pages.inbounds.remark')}>
-        <Input placeholder={useSettingsDirectory ? t('pages.inbounds.form.basicRemarkPlaceholder') : undefined} />
+        <Input />
       </FormField>
     </>
   );
@@ -858,13 +879,7 @@ export default function InboundFormModal({
             disabled={mode === 'edit'}
             placeholder={t('pages.inbounds.localPanel')}
             allowClear
-            options={selectableNodes.map((n) => ({
-              value: n.id,
-              // Same rule as the clone target picker: only online is
-              // deployable (`unknown` = no heartbeat yet).
-              label: `${n.name}${n.status === 'online' ? '' : ` (${n.status || 'offline'})`}`,
-              disabled: n.status !== 'online',
-            }))}
+            options={deployOptions}
           />
         </FormField>
       )}
@@ -899,7 +914,7 @@ export default function InboundFormModal({
         label={t('pages.inbounds.address')}
         tooltip={t('pages.inbounds.form.listenHelp')}
       >
-        <Input placeholder={t(useSettingsDirectory ? 'pages.inbounds.form.basicListenAny' : 'pages.inbounds.monitorDesc')} />
+        <Input placeholder={t('pages.inbounds.monitorDesc')} />
       </FormField>
     </>
   );
@@ -914,12 +929,7 @@ export default function InboundFormModal({
             tooltip={t('pages.inbounds.form.shareAddrStrategyHelp')}
           >
             <NativeSelect
-              options={SHARE_ADDR_STRATEGIES.filter(
-                (strategy) => strategy !== 'node' || nodeShareOptionAvailable,
-              ).map((strategy) => ({
-                value: strategy,
-                label: t(`pages.inbounds.form.shareAddrStrategyOptions.${strategy}`),
-              }))}
+              options={shareStrategyOptions}
             />
           </FormField>
 
@@ -928,11 +938,7 @@ export default function InboundFormModal({
               name="shareAddr"
               label={t('pages.inbounds.form.shareAddr')}
               tooltip={t('pages.inbounds.form.shareAddrHelp')}
-              rules={{
-                validate: (value) =>
-                  isValidShareAddrInput(String(value ?? '')) ||
-                  t('pages.inbounds.form.shareAddrHelp'),
-              }}
+              rules={shareAddressRule}
             >
               <Input placeholder="edge.example.com" />
             </FormField>
@@ -978,7 +984,7 @@ export default function InboundFormModal({
     <>
       <Form.Item
         htmlFor={`${uid}-totalFlow`}
-        label={useSettingsDirectory ? `${t('pages.inbounds.totalFlow')} (GB)` : t('pages.inbounds.totalFlow')}
+        label={t('pages.inbounds.totalFlow')}
         tooltip={t('pages.inbounds.meansNoLimit')}
       >
         <InputNumber
@@ -999,10 +1005,7 @@ export default function InboundFormModal({
 
       <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
         <NativeSelect
-          options={TRAFFIC_RESETS.map((r) => ({
-            value: r,
-            label: t(`pages.inbounds.periodicTrafficReset.${r}`),
-          }))}
+          options={trafficResetOptions}
         />
       </FormField>
 
@@ -1063,29 +1066,55 @@ export default function InboundFormModal({
     validation?: BasicValidatedField;
     hidden?: boolean;
   };
+  const leaveBasicChoice = () => {
+    if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
+    onBasicDetailChange?.('');
+  };
+
   const basicEntries: BasicSetting[] = [
     { key: 'enable', label: t('enable'), value: t(wEnabled ? 'enabled' : 'disabled'),
-      icon: <PoweroffOutlined />, content: basicEnable, hidden: mode !== 'add' },
+      icon: <PoweroffOutlined />, hidden: mode !== 'add',
+      content: <InboundBasicField name="enable" kind="toggle" label={t('enable')} /> },
     { key: 'remark', label: t('pages.inbounds.remark'),
       value: wRemark?.trim() || t('pages.inbounds.form.basicRemarkPlaceholder'),
-      icon: <EditOutlined />, content: basicRemark },
+      icon: <EditOutlined />,
+      content: <InboundBasicField name="remark" kind="text" label={t('pages.inbounds.remark')}
+        placeholder={t('pages.inbounds.form.basicRemarkPlaceholder')} /> },
     { key: 'node', label: t('pages.inbounds.deployTo'),
       value: selectableNodes.find(({ id }) => id === wNodeId)?.name ?? t('pages.inbounds.localPanel'),
-      icon: <CloudServerOutlined />, content: basicNode, hidden: !nodeShareOptionAvailable },
+      icon: <CloudServerOutlined />, hidden: !nodeShareOptionAvailable,
+      content: editBasicDetail === 'node' && (
+        <Controller
+          name="nodeId"
+          control={control}
+          render={({ field }) => (
+            <InboundSettingChoices
+              options={[{ value: 0, label: t('pages.inbounds.localPanel') }, ...deployOptions]}
+              value={field.value ?? 0}
+              label={t('pages.inbounds.deployTo')}
+              readOnly={mode === 'edit'}
+              onChoose={(choice) => {
+                field.onChange(choice || null);
+                leaveBasicChoice();
+              }}
+            />
+          )}
+        />
+      ) },
     { key: 'protocol', label: t('pages.inbounds.protocol'), value: protocol,
       icon: <NodeIndexOutlined />, content: editBasicDetail === 'protocol' && (
         <Controller
           name="protocol"
           control={control}
           render={({ field }) => (
-            <InboundProtocolChoice
+            <InboundSettingChoices
               options={PROTOCOL_OPTIONS}
               value={field.value}
+              label={t('pages.inbounds.protocol')}
               readOnly={mode === 'edit'}
               onChoose={(choice) => {
                 field.onChange(choice);
-                if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
-                onBasicDetailChange?.('');
+                leaveBasicChoice();
               }}
             />
           )}
@@ -1093,28 +1122,79 @@ export default function InboundFormModal({
       ) },
     { key: 'listen', label: t('pages.inbounds.form.basicListenGroup'),
       value: [wListen || t('pages.inbounds.form.basicListenAny'), !isUdsListen && wPort].filter(Boolean).join(' · '),
-      icon: <ApiOutlined />, content: <>{basicListen}{portField}</>, validation: 'port' },
+      icon: <ApiOutlined />, validation: 'port',
+      content: (
+        <>
+          <InboundBasicField name="listen" kind="text" label={t('pages.inbounds.address')} technical
+            placeholder={t('pages.inbounds.form.basicListenAny')} />
+          <InboundBasicField name="port" kind="number" label={t('pages.inbounds.port')}
+            min={isUdsListen ? 0 : 1} max={65535}
+            rules={{ validate: rhfZodValidate(InboundFormBaseSchema.shape.port) }} />
+          <p className="vela-basic-detail-note">{t('pages.inbounds.form.listenHelp')}</p>
+        </>
+      ) },
     { key: 'share', label: t('pages.inbounds.form.shareAddrStrategy'),
       value: (shareAddrStrategy === 'custom' && wShareAddress?.trim()) ||
         t(`pages.inbounds.form.shareAddrStrategyOptions.${shareAddrStrategy}`),
-      icon: <ShareAltOutlined />, content: basicShare, hidden: protocol === Protocols.MTPROTO,
-      validation: shareAddrStrategy === 'custom' ? 'shareAddr' : undefined },
+      icon: <ShareAltOutlined />, hidden: protocol === Protocols.MTPROTO,
+      validation: shareAddrStrategy === 'custom' ? 'shareAddr' : undefined,
+      content: (
+        <>
+          <InboundBasicField name="shareAddrStrategy" kind="select" options={shareStrategyOptions}
+            label={t('pages.inbounds.form.shareAddrStrategy')} />
+          {shareAddrStrategy === 'custom' && (
+            <InboundBasicField name="shareAddr" kind="text" label={t('pages.inbounds.form.shareAddr')} technical
+              placeholder="edge.example.com" rules={shareAddressRule} />
+          )}
+          <p className="vela-basic-detail-note">
+            {t(shareAddrStrategy === 'custom' ? 'pages.inbounds.form.shareAddrHelp' : 'pages.inbounds.form.shareAddrStrategyHelp')}
+          </p>
+        </>
+      ) },
     { key: 'subscription', label: t('pages.inbounds.form.basicSubscriptionGroup'),
       value: wExcludeFromSub ? t('pages.inbounds.form.excludeFromSub') :
         t('pages.inbounds.form.basicSubscriptionOrder', { index: String(wSortIndex ?? 0) }),
-      icon: <UnorderedListOutlined />, content: basicSubscription },
+      icon: <UnorderedListOutlined />,
+      content: (
+        <>
+          <InboundBasicField name="subSortIndex" kind="number" label={t('pages.inbounds.form.subSortIndex')}
+            note={t('pages.inbounds.form.subSortIndexHelp')} />
+          <InboundBasicField name="excludeFromSub" kind="toggle" label={t('pages.inbounds.form.excludeFromSub')} />
+          {protocol === Protocols.VLESS && (
+            <InboundBasicField name="disableFlow" kind="toggle" label={t('pages.inbounds.form.disableFlow')} />
+          )}
+        </>
+      ) },
     { key: 'traffic', label: t('pages.inbounds.form.basicTrafficGroup'),
       value: [
         wTotal > 0 ? `${Math.round(wTotal / SizeFormatter.ONE_GB * 100) / 100} GB` :
           t('pages.inbounds.form.basicUnlimited'),
         t(`pages.inbounds.periodicTrafficReset.${trafficReset}`),
       ].join(' · '),
-      icon: <DashboardOutlined />, content: basicTraffic,
-      validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined },
+      icon: <DashboardOutlined />,
+      validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined,
+      content: (
+        <>
+          <InboundBasicField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB}
+            label={`${t('pages.inbounds.totalFlow')} (GB)`} note={t('pages.inbounds.meansNoLimit')} />
+          <InboundBasicField name="trafficReset" kind="select" label={t('pages.inbounds.periodicTrafficResetTitle')}
+            options={trafficResetOptions} />
+          {trafficReset === 'monthly' && (
+            <InboundBasicField name="trafficResetDay" kind="number" min={1} max={31}
+              label={t('pages.inbounds.periodicTrafficResetDay')}
+              rules={{ validate: rhfZodValidate(InboundDbFieldsSchema.shape.trafficResetDay) }} />
+          )}
+          {trafficReset !== 'never' && (
+            <InboundBasicField name="preserveClientTraffic" kind="toggle" label={t('pages.inbounds.preserveClientTraffic')} />
+          )}
+        </>
+      ) },
     { key: 'expiry', label: t('pages.inbounds.expireDate'),
       value: wExpiry > 0 ? dayjs(wExpiry).format('YYYY-MM-DD HH:mm') :
         t('pages.inbounds.form.basicNeverExpires'),
-      icon: <CalendarOutlined />, content: basicExpiry },
+      icon: <CalendarOutlined />,
+      content: <InboundBasicField name="expiryTime" kind="date" label={t('pages.inbounds.expireDate')}
+        note={t('pages.inbounds.leaveBlankToNeverExpire')} /> },
   ];
   const basicSettings = basicEntries.filter(({ hidden }) => !hidden);
   const activeBasicSetting = activeTab === 'basic' && editBasicDetail
@@ -1124,11 +1204,11 @@ export default function InboundFormModal({
     key: activeBasicSetting.key,
     label: activeBasicSetting.label,
     back: () => onBasicDetailChange?.(''),
-    complete: activeBasicSetting.key !== 'protocol' ? async () => {
+    complete: ['protocol', 'node'].includes(activeBasicSetting.key) ? undefined : async () => {
       const { validation } = activeBasicSetting;
       if (validation && !await methods.trigger(validation, { shouldFocus: false })) return;
       onBasicDetailChange?.('');
-    } : undefined,
+    },
   };
 
   const basicTab = useSettingsDirectory ? (
@@ -1636,7 +1716,7 @@ export default function InboundFormModal({
 
   const mobileSections = sections.map(({ children, ...section }) => ({
     ...section,
-    children: <Form colon={false} layout="vertical">{children}</Form>,
+    children: section.key === 'basic' ? children : <Form colon={false} layout="vertical">{children}</Form>,
   }));
 
   return (

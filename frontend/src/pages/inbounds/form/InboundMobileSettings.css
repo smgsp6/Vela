@@ -393,60 +393,168 @@
   background: transparent;
 }
 
-.vela-inbound-settings .vela-basic-detail-card > .ant-form-item {
-  padding: 10px 14px;
-}
-
-.vela-inbound-settings .vela-basic-detail-card .ant-form-item-label > label {
-  font-size: 17px;
-  line-height: var(--vela-list-line-height);
-}
-
-.vela-basic-detail-card :is(.ant-input, .ant-input-number-input, .vela-native-date input) {
-  min-block-size: 44px;
-}
-
-.vela-basic-detail-card .ant-form-item:has(.ant-switch) .ant-form-item-row {
+.vela-basic-detail-card:not([hidden]) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-}
-
-.vela-inbound-settings .vela-basic-detail-card .ant-form-item:has(.ant-switch) .ant-form-item-label {
-  padding: 0;
-}
-
-.vela-basic-detail-card .ant-form-item:has(.ant-switch) .ant-form-item-control-input-content {
-  display: grid;
-  place-items: center;
-  min-block-size: 44px;
-  min-inline-size: 44px;
-}
-
-.vela-basic-detail-card .ant-switch::after {
-  position: absolute;
-  inset: -10px -2px;
-  content: "";
-}
-
-.vela-basic-detail-card[data-basic-detail="protocol"] {
+  gap: var(--vela-flow-gap);
   border: 0;
   background: transparent;
 }
 
-.vela-inbound-protocol-choice {
+.vela-basic-field {
+  display: grid;
+  gap: 4px 12px;
+  min-inline-size: 0;
+  padding: 9px 14px;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
+.vela-basic-field > label {
+  align-self: center;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-basic-field p,
+.vela-basic-detail-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
+  overflow-wrap: anywhere;
+}
+
+.vela-basic-detail-note {
+  padding-inline: 14px;
+}
+
+.vela-basic-field p[role="alert"] {
+  color: var(--vi-danger);
+}
+
+.vela-basic-field :is(input, select) {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  padding-inline: 10px;
+  font: inherit;
+  font-size: 16px;
+}
+
+.vela-basic-field :is(input, select)::placeholder {
+  color: var(--vi-muted);
+}
+
+.vela-basic-field :is(input, select)[aria-invalid="true"] {
+  outline: 1px solid var(--vi-danger);
+  outline-offset: -1px;
+}
+
+.vela-basic-select,
+.vela-basic-date {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.vela-basic-select select {
+  appearance: none;
+  padding-inline-end: 32px;
+}
+
+.vela-basic-select > .anticon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 12px;
+  translate: 0 -50%;
+  color: var(--vi-muted);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.vela-basic-date {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.vela-basic-date > input {
+  min-inline-size: 0;
+}
+
+.vela-basic-date > button,
+.vela-basic-field button[role="switch"] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--vi-text);
+  background: transparent;
+  touch-action: manipulation;
+}
+
+.vela-basic-field[data-kind="toggle"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-block-size: var(--vela-list-row);
+  padding-block: 3px;
+}
+
+.vela-basic-field button[role="switch"] > span {
+  display: block;
+  inline-size: 40px;
+  block-size: 24px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--vela-switch-off);
+}
+
+.vela-basic-field button[role="switch"] > span::before {
+  display: block;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--vela-switch-off-knob);
+  content: "";
+}
+
+.vela-basic-field button[role="switch"][aria-checked="true"] > span {
+  background: var(--vela-switch-on);
+}
+
+.vela-basic-field button[role="switch"][aria-checked="true"] > span::before {
+  margin-inline-start: 16px;
+  background: var(--vela-switch-on-knob);
+}
+
+.vela-basic-field :is(input, select, button):focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-inbound-setting-choices {
   display: grid;
   gap: var(--vela-flow-gap);
 }
 
-.vela-inbound-protocol-options {
+.vela-inbound-setting-options {
   overflow: hidden;
   border: 1px solid var(--vi-border);
   border-radius: 18px;
   background: var(--vi-surface);
 }
 
-.vela-inbound-protocol-options button {
+.vela-inbound-setting-options button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -464,21 +572,25 @@
   touch-action: manipulation;
 }
 
-.vela-inbound-protocol-options button + button {
+.vela-inbound-setting-options button + button {
   border-block-start: 1px solid var(--vi-border);
 }
 
-.vela-inbound-protocol-options button[aria-pressed="true"] {
+.vela-inbound-setting-options button[aria-pressed="true"] {
   background: var(--vi-raised);
   font-weight: 700;
 }
 
-.vela-inbound-protocol-options :is(button:focus-visible, button:active) {
+.vela-inbound-setting-options :is(button:focus-visible, button:active) {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }
 
-.vela-inbound-protocol-options p {
+.vela-inbound-setting-options button:disabled:not([aria-pressed="true"]) {
+  color: var(--vi-disabled);
+}
+
+.vela-inbound-setting-options p {
   margin: 0;
   padding: 16px 18px;
   color: var(--vi-muted);

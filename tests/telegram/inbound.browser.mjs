@@ -319,6 +319,7 @@ try {
       assert.equal(new URL(page.url()).searchParams.get('field'), key);
       assert.equal(await basicDirectory.isVisible(), false);
       assert.equal(await editor.locator('[data-basic-detail]:visible').count(), 1);
+      assert.equal(await basicDetail(key).locator('.ant-form-item, .ant-switch, .ant-drawer, .ant-select').count(), 0);
     };
     const basicScroll = editor.locator('.vela-inbound-settings-scroll');
     const basicLayout = () => editor.evaluate((settings) => {
@@ -555,8 +556,16 @@ try {
       await dialog.waitFor({ state: 'hidden' });
     };
 
-    await page.locator('.vela-inbound-phone-searchbar > button').click();
-    await page.getByRole('button', { name: '导入入站规则', exact: true }).click();
+    const operations = page.locator('.vela-inbound-operations');
+    const openOperations = async () => {
+      if (await operations.isVisible()) return;
+      await page.getByRole('button', { name: '入站操作', exact: true }).click();
+      await openTask('operations');
+      assert.equal(await page.locator('.vela-action-sheet, .ant-dropdown').count(), 0);
+    };
+    await openOperations();
+    await page.screenshot({ path: output + '/' + theme + '-inbound-operations.png', animations: 'disabled' });
+    await operations.getByRole('button', { name: '导入入站规则', exact: true }).click();
     await openTask('import');
     const json = taskSurface.locator('textarea');
     await json.fill('{"remark":"中文草稿"}');
@@ -586,7 +595,8 @@ try {
       page.waitForResponse(importRequest),
       taskSurface.getByRole('button', { name: '导入', exact: true }).click(),
     ]);
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/operations');
+    await closeTask();
     const retriedImport = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/import').body);
     assert.equal(retriedImport.get('data'), correctedImport);
 
@@ -605,8 +615,8 @@ try {
     const dismissOrConfirm = async ({ action, label, path, general = false }) => {
       const openConfirmation = async () => {
         if (general) {
-          await page.getByRole('button', { name: '通用操作', exact: true }).click();
-          await sheet.getByRole('button', { name: action, exact: true }).click();
+          await openOperations();
+          await operations.getByRole('button', { name: action, exact: true }).click();
         } else {
           await selectAction(action);
         }
@@ -630,6 +640,7 @@ try {
     };
     await dismissOrConfirm({ action: '重置流量', label: '重置', path: 'inbounds/1/resetTraffic' });
     await dismissOrConfirm({ action: '重置所有入站流量', label: '重置', path: 'inbounds/resetAllTraffics', general: true });
+    await closeTask();
     await dismissOrConfirm({ action: '删除所有用户', label: '删除', path: 'inbounds/1/delAllClients' });
     await dismissOrConfirm({ action: '删除', label: '删除', path: 'inbounds/del/1' });
 
@@ -697,10 +708,12 @@ try {
     assert.match(await taskSurface.locator('textarea').inputValue(), /日常使用/);
     await closeTask();
 
-    await page.getByRole('button', { name: '通用操作', exact: true }).click();
-    await sheet.getByRole('button', { name: '导出链接', exact: true }).click();
+    await openOperations();
+    await operations.getByRole('button', { name: '导出链接', exact: true }).click();
     await openTask('export');
     assert.deepEqual((await taskSurface.locator('textarea').inputValue()).split('\n'), fixtures['inbounds/allLinks']);
+    await taskBack.click();
+    await openTask('operations');
     await closeTask();
 
     const attachRequest = (response) => response.url().endsWith('/clients/bulkAttach');
@@ -798,7 +811,7 @@ try {
     await openBasicDetail('protocol');
     const protocolChoice = basicDetail('protocol');
     const protocolSearch = protocolChoice.getByRole('searchbox');
-    const options = protocolChoice.locator('[data-protocol-option]');
+    const options = protocolChoice.locator('[data-setting-option]');
     assert.equal(await options.count(), 14);
     assert.equal(await protocolChoice.locator('[aria-pressed="true"]').textContent(), 'vless');
     assert.equal(await editor.locator('.ant-drawer, .vela-form-picker').count(), 0);
@@ -806,11 +819,11 @@ try {
     assert.equal(await editSave.isVisible(), false);
     const protocolSizes = await options.evaluateAll((items) => items.map((item) => {
       const style = getComputedStyle(item);
-      return [item.getBoundingClientRect().height, style.fontSize, style.fontWeight, style.color];
+      return [item.getBoundingClientRect().height, style.fontSize, style.fontWeight, style.color, item.getAttribute('aria-pressed') === 'true'];
     }));
     assert.ok(protocolSizes.every(([height, size]) => height === 52 && size === '17px'));
-    assert.equal(protocolSizes[0][2], '700');
-    assert.equal(protocolSizes[0][3], protocolSizes[1][3]);
+    assert.equal(protocolSizes.find((size) => size[4])[2], '700');
+    assert.equal(new Set(protocolSizes.map((size) => size[3])).size, 1);
     assert.equal(await protocolChoice.locator('[aria-pressed="true"] svg').count(), 1);
     await page.screenshot({ path: output + '/' + theme + '-protocol-choice.png', animations: 'disabled' });
     await protocolSearch.fill('VLESS');
@@ -1091,7 +1104,8 @@ try {
     const basic = editor.locator('[data-section="basic"]:visible');
     await basic.waitFor();
     const enable = basic.getByRole('switch', { name: '启用', exact: true });
-    const deploy = basic.getByRole('combobox', { name: '部署到', exact: true });
+    const deploy = basicDetail('node');
+    const chooseNode = (name) => deploy.getByRole('button', { name, exact: true });
     const listen = basic.getByRole('textbox', { name: '地址', exact: true });
     const strategy = basic.getByLabel('分享地址策略', { exact: true });
     const shareAddress = basic.getByRole('textbox', { name: '自定义分享地址', exact: true });
@@ -1117,24 +1131,25 @@ try {
     await options.filter({ hasText: /^VLESS$/i }).click();
     await basicDirectory.waitFor();
     await openBasicDetail('node');
-    await deploy.click();
-    assert.equal(await picker.getByRole('button', { name: /离线样例/ }).isDisabled(), true);
-    await picker.getByRole('button', { name: '演示节点', exact: true }).click();
-    await deploy.getByText('演示节点', { exact: true }).waitFor();
-    await deploy.click();
-    await picker.getByRole('button', { name: '清除', exact: true }).click();
-    await deploy.getByText('本地面板', { exact: true }).waitFor();
-    await deploy.click();
-    await picker.getByRole('button', { name: '演示节点', exact: true }).click();
-    await finishBasic();
+    assert.equal(await deploy.getByRole('button', { name: /离线样例/ }).isDisabled(), true);
+    await chooseNode('演示节点').click();
+    await basicDirectory.waitFor();
+    assert.match(await basicLink('node').textContent(), /演示节点/);
+    await openBasicDetail('node');
+    await chooseNode('本地面板').click();
+    await basicDirectory.waitFor();
+    assert.match(await basicLink('node').textContent(), /本地面板/);
+    await openBasicDetail('node');
+    await chooseNode('演示节点').click();
+    await basicDirectory.waitFor();
     await openBasicDetail('listen');
     await listen.fill('@vela-fixture');
     await port.fill('0');
     await port.blur();
     assert.equal(await port.inputValue(), '0');
-    assert.equal(await port.getAttribute('aria-valuemin'), '0');
+    assert.equal(await port.getAttribute('min'), '0');
     await listen.fill('192.0.2.10');
-    assert.equal(await port.getAttribute('aria-valuemin'), '1');
+    assert.equal(await port.getAttribute('min'), '1');
     await port.fill('45678');
     await port.blur();
     await finishBasic();
@@ -1147,7 +1162,7 @@ try {
     await shareAddress.blur();
     const beforeBasic = posts.filter((post) => post.key === 'inbounds/add').length;
     await editSave.click();
-    const shareError = basicDetail('share').locator('.ant-form-item-explain-error').filter({ hasText: '不带协议和端口' });
+    const shareError = basicDetail('share').getByRole('alert').filter({ hasText: '不带协议和端口' });
     await shareError.waitFor();
     assert.equal(await shareAddress.getAttribute('aria-invalid'), 'true');
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
@@ -1192,7 +1207,7 @@ try {
     assert.equal(await basicScroll.evaluate((el) => el.scrollTop), 0);
     await expiry.fill(expiryInput);
     await expiry.blur();
-    await basic.locator('.vela-native-date').getByRole('button').click();
+    await basic.locator('.vela-basic-date').getByRole('button').click();
     assert.equal(await expiry.inputValue(), '');
     await expiry.fill(expiryInput);
     await expiry.blur();
@@ -1214,7 +1229,7 @@ try {
         const toggle = basicDetail(key).getByRole('switch', { name, exact: true });
         await toggle.scrollIntoViewIfNeeded();
         const measured = await toggle.evaluate((element) => {
-          const row = element.closest('.ant-form-item');
+          const row = element.closest('.vela-basic-field');
           const label = row.querySelector('label');
           const { x, y, width, height } = element.getBoundingClientRect();
           const mid = y + height / 2;
@@ -1271,7 +1286,7 @@ try {
     assert.equal(await options.first().getAttribute('aria-pressed'), 'true');
     await backToBasic();
     await openBasicDetail('node');
-    assert.equal(await deploy.isDisabled(), true);
+    assert.equal(await chooseNode('本地面板').isDisabled(), true);
     await backToBasic();
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);

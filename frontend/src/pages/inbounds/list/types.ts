@@ -85,6 +85,7 @@ export interface InboundListProps {
   hosts: HostRecord[];
   onAddInbound: () => void;
   onGeneralAction: (key: GeneralAction) => void;
+  onOpenActions: () => void;
   onRowAction: (action: { key: RowAction; dbInbound: DBInboundRecord }) => void;
   onBulkDelete: (ids: number[]) => Promise<boolean>;
   onStats: (record: DBInboundRecord) => void;

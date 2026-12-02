@@ -344,6 +344,7 @@
       "updatedAt": "Updated",
       "resetTraffic": "Reset Traffic",
       "addInbound": "Add Inbound",
+      "inboundActions": "Inbound actions",
       "generalActions": "General Actions",
       "modifyInbound": "Modify Inbound",
       "deleteConfirmTitle": "Delete inbound \"{remark}\"?",

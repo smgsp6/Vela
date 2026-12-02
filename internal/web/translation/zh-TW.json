@@ -327,6 +327,7 @@
       "updatedAt": "更新時間",
       "resetTraffic": "重置流量",
       "addInbound": "新增入站",
+      "inboundActions": "入站操作",
       "generalActions": "通用操作",
       "modifyInbound": "修改入站",
       "deleteConfirmTitle": "刪除入站「{remark}」？",

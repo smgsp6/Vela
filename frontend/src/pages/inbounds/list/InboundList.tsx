@@ -19,6 +19,7 @@ import MobileActionSheet from '@/components/MobileActionSheet';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
 import {
   PlusOutlined,
+  ControlOutlined,
   MenuOutlined,
   MoreOutlined,
   ExportOutlined,
@@ -62,6 +63,7 @@ export default function InboundList({
   hosts,
   onAddInbound,
   onGeneralAction,
+  onOpenActions,
   onRowAction,
   onBulkDelete,
   onStats,
@@ -69,7 +71,7 @@ export default function InboundList({
   const { t } = useTranslation();
   const pendingIds = useRef(new Set<number>());
   const [enablePending, setEnablePending] = useState(() => new Map<number, boolean>());
-  const [actionTarget, setActionTarget] = useState<DBInboundRecord | 'general' | null>(null);
+  const [actionTarget, setActionTarget] = useState<DBInboundRecord | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
   // Node filter (#4997): 'all' shows everything, 0 is the local-panel
@@ -247,11 +249,12 @@ export default function InboundList({
         <MobileDirectorySearch value={searchKey} onChange={setSearchKey} placeholder={t('search')} />
         <button
           type="button"
-          className="vela-inbound-phone-icon"
-          aria-label={t('pages.inbounds.generalActions')}
-          onClick={() => setActionTarget('general')}
+          className="vela-inbound-phone-icon vela-inbound-phone-actions-link"
+          aria-label={t('pages.inbounds.inboundActions')}
+          onClick={onOpenActions}
         >
-          <MoreOutlined aria-hidden />
+          <ControlOutlined aria-hidden />
+          <span>{t('pages.index.actions')}</span>
         </button>
       </div>
       {filter(true)}
@@ -433,10 +436,8 @@ export default function InboundList({
 
       {isMobile && actionTarget && (
         <MobileActionSheet
-          title={actionTarget === 'general'
-            ? t('pages.inbounds.generalActions')
-            : actionTarget.remark || t('more')}
-          items={actionTarget === 'general' ? generalActionsMenu.items : buildRowActionsMenu({
+          title={actionTarget.remark || t('more')}
+          items={buildRowActionsMenu({
             record: actionTarget,
             subEnable,
             t,
@@ -444,10 +445,7 @@ export default function InboundList({
             hasClients: (clientCount[actionTarget.id]?.clients || 0) > 0,
           })}
           onClose={() => setActionTarget(null)}
-          onSelect={(key) => {
-            if (actionTarget === 'general') onGeneralAction(key as GeneralAction);
-            else onRowAction({ key: key as RowAction, dbInbound: actionTarget });
-          }}
+          onSelect={(key) => onRowAction({ key: key as RowAction, dbInbound: actionTarget })}
         />
       )}
 

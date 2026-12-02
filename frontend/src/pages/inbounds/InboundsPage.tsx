@@ -19,7 +19,10 @@ import {
 import TrafficAmount from '@/components/utility/TrafficAmount';
 
 import { setMessageInstance } from '@/utils/messageBus';
-import { PieChartOutlined, BarsOutlined } from '@ant-design/icons';
+import {
+  PieChartOutlined, BarsOutlined, DownloadOutlined, LinkOutlined,
+  ReloadOutlined, RightOutlined, UploadOutlined,
+} from '@ant-design/icons';
 
 import { HttpUtil, SizeFormatter, RandomUtil } from '@/utils';
 import { buildClonePayload } from '@/lib/xray/inbound-clone';
@@ -81,7 +84,7 @@ interface ClientMatchTarget {
   password?: string;
 }
 
-type InboundTask = 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
+type InboundTask = 'operations' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
 
 interface EditNavigation {
   fromList?: boolean;
@@ -326,9 +329,9 @@ export default function InboundsPage() {
 
   const openTaskPage = useCallback((task: InboundTask) => {
     if (!isMobile) return;
-    listOffset.current = listViewport.current?.scrollTop ?? null;
+    if (!taskPage) listOffset.current = listViewport.current?.scrollTop ?? null;
     void navigate(`/inbounds/actions/${task}`, { state: { fromList: true } });
-  }, [isMobile, navigate]);
+  }, [isMobile, navigate, taskPage]);
 
   const closeTaskPage = useCallback(() => {
     if (!taskPage || subpageEntry.current !== entryKey) return;
@@ -954,7 +957,9 @@ export default function InboundsPage() {
     ],
   );
 
+  const choosingOperation = taskName === 'operations' || taskName === 'export-options';
   const hasRoutedTask =
+    choosingOperation ||
     (taskName === 'info' && infoOpen) ||
     (taskName === 'stats' && statsRecord !== null) ||
     (taskName === 'attach' && attachOpen) ||
@@ -965,8 +970,40 @@ export default function InboundsPage() {
     (taskName === 'export' && textOpen) ||
     (taskName === 'import' && promptOpen);
   const taskIsOpen = (name: InboundTask, open: boolean) => open && (!isMobile || name === taskName);
+  const operationLinks = taskName === 'export-options'
+    ? [
+      { key: 'links', label: t('pages.inbounds.export'), icon: <LinkOutlined />, select: () => onGeneralAction('export') },
+      ...(subSettings.enable
+        ? [{ key: 'subscriptions', label: t('pages.inbounds.exportSubsTitle'), icon: <DownloadOutlined />,
+          select: () => onGeneralAction('subs') }]
+        : []),
+    ]
+    : [
+      { key: 'import', label: t('pages.inbounds.importInbound'), icon: <UploadOutlined />,
+        select: () => onGeneralAction('import') },
+      { key: 'export', label: t('pages.inbounds.export'), icon: <DownloadOutlined />,
+        select: () => subSettings.enable ? openTaskPage('export-options') : onGeneralAction('export') },
+      { key: 'reset', label: t('pages.inbounds.resetAllTraffic'), icon: <ReloadOutlined />,
+        select: () => onGeneralAction('resetInbounds') },
+    ];
+
   const taskContent = (
     <>
+      {choosingOperation && (
+        <MobilePanelSurface mode="screen" className="vela-inbound-operations"
+          title={t(taskName === 'export-options' ? 'pages.inbounds.export' : 'pages.inbounds.inboundActions')}
+          onClose={closeTaskPage} telegramBack={false}>
+          <div className="vela-inbound-operation-links">
+            {operationLinks.map(({ key, label, icon, select }) => (
+              <button type="button" key={key} onClick={select}>
+                <span className="vela-inbound-operation-icon" aria-hidden>{icon}</span>
+                <span>{label}</span>
+                <RightOutlined aria-hidden />
+              </button>
+            ))}
+          </div>
+        </MobilePanelSurface>
+      )}
       {taskName === 'stats' && statsRecord && (
         <InboundStatsModal
           open
@@ -1189,6 +1226,7 @@ export default function InboundsPage() {
                       hosts={hosts}
                       onAddInbound={onAddInbound}
                       onGeneralAction={onGeneralAction}
+                      onOpenActions={() => openTaskPage('operations')}
                       onRowAction={({ key, dbInbound }) =>
                         onRowAction({ key, dbInbound: dbInbound as unknown as DBInbound })
                       }

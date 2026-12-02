@@ -3,19 +3,21 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
 
-interface InboundProtocolChoiceProps {
-  options: readonly { value: string; label: string }[];
-  value: string;
+interface InboundSettingChoicesProps<Value extends string | number> {
+  options: readonly { value: Value; label: string; disabled?: boolean }[];
+  value: Value;
+  label: string;
   readOnly: boolean;
-  onChoose: (value: string) => void;
+  onChoose: (value: Value) => void;
 }
 
-export default function InboundProtocolChoice({
+export default function InboundSettingChoices<Value extends string | number>({
   options,
   value,
+  label,
   readOnly,
   onChoose,
-}: InboundProtocolChoiceProps) {
+}: InboundSettingChoicesProps<Value>) {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const search = query.trim().toLowerCase();
@@ -24,17 +26,17 @@ export default function InboundProtocolChoice({
     : options.filter((option) => option.label.toLowerCase().includes(search));
 
   return (
-    <div className="vela-inbound-protocol-choice">
+    <div className="vela-inbound-setting-choices">
       {!readOnly && (
         <MobileDirectorySearch placeholder={t('search')} value={query} onChange={setQuery} />
       )}
-      <div className="vela-inbound-protocol-options" aria-label={t('pages.inbounds.protocol')} role="group">
+      <div className="vela-inbound-setting-options" aria-label={label} role="group">
         {choices.map((choice) => (
           <button
             key={choice.value}
             type="button"
-            data-protocol-option={choice.value}
-            disabled={readOnly}
+            data-setting-option={choice.value}
+            disabled={readOnly || choice.disabled}
             aria-pressed={choice.value === value}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onChoose(choice.value)}

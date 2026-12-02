@@ -345,6 +345,7 @@
       "updatedAt": "更新时间",
       "resetTraffic": "重置流量",
       "addInbound": "添加入站",
+      "inboundActions": "入站操作",
       "generalActions": "通用操作",
       "modifyInbound": "修改入站",
       "deleteConfirmTitle": "删除入站 \"{remark}\"？",
