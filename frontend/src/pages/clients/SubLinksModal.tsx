@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import { useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Modal, Table, Tooltip, Typography, message } from 'antd';
+import { Alert, Button, Table, Tooltip, Typography, message } from 'antd';
 import type { TableColumnType } from 'antd';
 import { CopyOutlined, DownloadOutlined } from '@ant-design/icons';
 
@@ -37,6 +38,7 @@ export default function SubLinksModal({
   onOpenChange,
 }: SubLinksModalProps) {
   const { t } = useTranslation();
+  const mobile = useContext(ClientTaskScope);
   const [messageApi, messageContextHolder] = message.useMessage();
 
   const enabled = !!subSettings?.enable && !!subSettings?.subURI;
@@ -148,13 +150,13 @@ export default function SubLinksModal({
   return (
     <>
       {messageContextHolder}
-      <Modal
+      <ClientTaskModal
         open={open}
         title={t('pages.clients.subLinksTitle', { count: rows.length })}
         width={780}
         footer={
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <Button onClick={() => onOpenChange(false)}>{t('close')}</Button>
+            {!mobile && <Button onClick={() => onOpenChange(false)}>{t('close')}</Button>}
             <div style={{ display: 'flex', gap: 8 }}>
               <Button
                 icon={<CopyOutlined aria-hidden />}
@@ -195,7 +197,20 @@ export default function SubLinksModal({
             style={{ marginBottom: 12 }}
           />
         )}
-        {rows.length > 0 && (
+        {rows.length > 0 && (mobile ? (
+          <ul className="vela-client-rows">
+            {rows.map((row) => (
+              <li className="vela-client-card vela-client-link-card" key={row.key}>
+                <strong>{row.email}</strong>
+                <Button icon={<CopyOutlined aria-hidden />} onClick={() => copy(row.link, t('copied'))}>
+                  {t('pages.clients.subLinks')}
+                </Button>
+                {row.jsonLink && <Button icon={<CopyOutlined aria-hidden />}
+                  onClick={() => copy(row.jsonLink, t('copied'))}>JSON</Button>}
+              </li>
+            ))}
+          </ul>
+        ) : (
           <Table<Row>
             dataSource={rows}
             columns={columns}
@@ -203,8 +218,8 @@ export default function SubLinksModal({
             pagination={false}
             scroll={{ y: 360 }}
           />
-        )}
-      </Modal>
+        ))}
+      </ClientTaskModal>
     </>
   );
 }

@@ -1,4 +1,5 @@
-import type { MouseEvent } from 'react';
+import { useContext, useState, type MouseEvent } from 'react';
+import ClientTaskModal, { ClientTaskScope } from './ClientTaskModal';
 import { useTranslation } from 'react-i18next';
 import { Button, Collapse, Popover, Tag, Tooltip, message } from 'antd';
 import { CopyOutlined, DownloadOutlined, QrcodeOutlined } from '@ant-design/icons';
@@ -27,6 +28,8 @@ export default function ConfigBlock({
   defaultOpen = false,
 }: ConfigBlockProps) {
   const { t } = useTranslation();
+  const clientTask = useContext(ClientTaskScope);
+  const [qrOpen, setQrOpen] = useState(false);
   const [messageApi, messageContextHolder] = message.useMessage();
 
   async function copy() {
@@ -53,7 +56,10 @@ export default function ConfigBlock({
           onClick={() => FileManager.downloadTextFile(text, fileName)}
         />
       </Tooltip>
-      {showQr && (
+      {showQr && (clientTask ? (
+        <Button icon={<QrcodeOutlined aria-hidden />} aria-label={t('pages.clients.qrCode')}
+          onClick={() => setQrOpen(true)} />
+      ) : (
         <Popover
           trigger="click"
           placement="left"
@@ -68,13 +74,18 @@ export default function ConfigBlock({
             />
           </Tooltip>
         </Popover>
-      )}
+      ))}
     </div>
   );
 
   return (
     <>
       {messageContextHolder}
+      {clientTask && qrOpen && (
+        <ClientTaskModal detail open title={label} onCancel={() => setQrOpen(false)} footer={null}>
+          <QrPanel value={text} remark={qrRemark || label} size={220} />
+        </ClientTaskModal>
+      )}
       <Collapse
         className="config-block"
         collapsible="header"

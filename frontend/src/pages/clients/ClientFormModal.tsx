@@ -1,4 +1,7 @@
-import MobileEditor from '@/components/form/MobileEditor';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { RightOutlined } from '@ant-design/icons';
+import ClientTaskModal from '@/components/clients/ClientTaskModal';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -118,6 +121,8 @@ interface ClientFormModalProps {
   ) => Promise<ApiMsg | null>;
   resetTraffic?: (client: ClientRecord) => Promise<ApiMsg | null>;
   onOpenChange: (open: boolean) => void;
+  mobileSection: string;
+  onMobileSectionChange: (section: string) => void;
 }
 
 type Values = ClientFormValues & {
@@ -251,6 +256,8 @@ export default function ClientFormModal({
   save,
   resetTraffic,
   onOpenChange,
+  mobileSection,
+  onMobileSectionChange,
 }: ClientFormModalProps) {
   const { t } = useTranslation();
   const uid = useId();
@@ -280,6 +287,8 @@ export default function ClientFormModal({
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
   const { isMobile } = useMediaQuery();
+  const [mobileModal, mobileModalHolder] = Modal.useModal();
+  const { confirm: confirmMobile, dialog: mobileConfirmDialog } = useInboundConfirmation(isMobile, mobileModal, messageApi);
   const [resetting, setResetting] = useState(false);
   const [clientIps, setClientIps] = useState<ClientIpInfo[]>([]);
   const [ipsLoading, setIpsLoading] = useState(false);
@@ -696,6 +705,7 @@ export default function ClientFormModal({
         });
       }
       setActiveTab('links');
+      if (isMobile) onMobileSectionChange('links');
       return;
     }
     const unchangedLegacyKeepAlive =
@@ -1522,22 +1532,46 @@ export default function ClientFormModal({
   return (
     <>
       {messageContextHolder}
+      {mobileModalHolder}
+      {mobileConfirmDialog}
       {isMobile ? (
         <FormProvider {...methods}>
-          <MobileEditor
-            open={open}
-            title={isEdit ? t('pages.clients.editClient') : t('pages.clients.addClient')}
-            zIndex={CLIENT_FORM_MODAL_Z_INDEX}
-            onClose={close}
-            afterClose={() => setActiveTab('basic')}
-            activeKey={activeTab}
-            onSectionChange={setActiveTab}
-            sections={sections.map(({ children, ...section }) => ({
-              ...section,
-              children: <Form layout="vertical">{children}</Form>,
-            }))}
-            footer={renderFooter(false)}
-          />
+          {open && (
+            <MobilePanelSurface mode="screen"
+              title={sections.find((section) => section.key === mobileSection)?.label ??
+                (isEdit ? t('pages.clients.editClient') : t('pages.clients.addClient'))}
+              onClose={mobileSection ? () => onMobileSectionChange('') : close}
+              footer={<Button type="primary" loading={submitting} onClick={onSubmit}>{isEdit ? t('save') : t('create')}</Button>}
+              scrollKey={mobileSection}>
+              {mobileSection ? (
+                <div className="vela-client-task-body">
+                  <Form layout="vertical">{sections.find((section) => section.key === mobileSection)?.children}</Form>
+                </div>
+              ) : (
+                <div className="vela-client-action-group">
+                  {sections.map(({ key, label }) => (
+                    <button type="button" key={key} className="vela-client-settings-row" data-client-section={key} onClick={() => onMobileSectionChange(key)}>
+                      <span>{label}</span><RightOutlined aria-hidden />
+                    </button>
+                  ))}
+                  {isEdit && client?.email && (
+                    <button type="button" className="vela-client-settings-row" onClick={() => setUsageHistoryOpen(true)}>
+                      <span>{t('pages.clients.usageHistory')}</span><RightOutlined aria-hidden />
+                    </button>
+                  )}
+                  {isEdit && resetTraffic && (
+                    <button type="button" className="vela-client-settings-row" disabled={resetting}
+                      onClick={() => confirmMobile({
+                        title: t('pages.inbounds.resetTraffic'), content: t('pages.inbounds.resetTrafficContent'),
+                        okText: t('reset'), cancelText: t('cancel'), onOk: onResetTraffic,
+                      })}>
+                      {t('pages.inbounds.resetTraffic')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </MobilePanelSurface>
+          )}
         </FormProvider>
       ) : (
         <Modal
@@ -1563,7 +1597,8 @@ export default function ClientFormModal({
         </Modal>
       )}
 
-      <Modal
+      <ClientTaskModal
+        detail
         open={ipsModalOpen}
         title={`${t('pages.clients.ipLog')}${client?.email ? ` — ${client.email}` : ''}`}
         width={440}
@@ -1620,7 +1655,7 @@ export default function ClientFormModal({
         ) : (
           <Tag>{t('tgbot.noIpRecord')}</Tag>
         )}
-      </Modal>
+      </ClientTaskModal>
 
       <ClientHwidListModal
         open={hwidsModalOpen}

@@ -1,5 +1,6 @@
+import ClientTaskModal from './ClientTaskModal';
 import { useTranslation } from 'react-i18next';
-import { Modal, Spin, Table, Tag, Typography } from 'antd';
+import { Spin, Table, Tag, Typography } from 'antd';
 
 import TrafficAmount from '@/components/utility/TrafficAmount';
 
@@ -174,7 +175,8 @@ export default function ClientUsageHistoryModal({
       history.changes.length > 0);
 
   return (
-    <Modal
+    <ClientTaskModal
+      detail
       open={open}
       title={`${t('pages.clients.usageHistory')}${email ? ` — ${email}` : ''}`}
       width={720}
@@ -272,6 +274,6 @@ export default function ClientUsageHistoryModal({
           )}
         </div>
       )}
-    </Modal>
+    </ClientTaskModal>
   );
 }

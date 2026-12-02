@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useContext, useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -17,6 +17,7 @@ import {
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 
+import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 import { selectTagRender } from '@/components/form';
 import type { InboundOption } from '@/hooks/useClients';
 import type { NodeRecord } from '@/schemas/node';
@@ -48,6 +49,7 @@ export default function FilterDrawer({
 }: FilterDrawerProps) {
   const { t } = useTranslation();
   const uid = useId();
+  const mobilePage = useContext(MobilePanelPageContext);
 
   function patch<K extends keyof ClientFilters>(key: K, value: ClientFilters[K]) {
     onChange({ ...filters, [key]: value });
@@ -84,24 +86,7 @@ export default function FilterDrawer({
     filters.expiryTo ? dayjs(filters.expiryTo) : null,
   ];
 
-  return (
-    <Drawer
-      title={t('pages.clients.filterTitle')}
-      open={open}
-      onClose={() => onOpenChange(false)}
-      size={420}
-      destroyOnHidden
-      footer={
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <Button onClick={() => onChange(emptyFilters())} danger>
-            {t('pages.clients.clearAllFilters')}
-          </Button>
-          <Button type="primary" onClick={() => onOpenChange(false)}>
-            {t('done')}
-          </Button>
-        </div>
-      }
-    >
+  const fields = (
       <Form layout="vertical">
         <Form.Item label={<Typography.Text strong>{t('status')}</Typography.Text>}>
           <Checkbox.Group value={filters.buckets} onChange={(v) => patch('buckets', v as string[])}>
@@ -258,6 +243,36 @@ export default function FilterDrawer({
           />
         </Form.Item>
       </Form>
+  );
+
+  if (mobilePage) {
+    return (
+      <MobilePanelSurface mode="screen" title={t('pages.clients.filterTitle')} onClose={() => onOpenChange(false)}
+        footer={<Button danger onClick={() => onChange(emptyFilters())}>{t('pages.clients.clearAllFilters')}</Button>}>
+        <div className="vela-client-filter-fields">{fields}</div>
+      </MobilePanelSurface>
+    );
+  }
+
+  return (
+    <Drawer
+      title={t('pages.clients.filterTitle')}
+      open={open}
+      onClose={() => onOpenChange(false)}
+      size={420}
+      destroyOnHidden
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <Button onClick={() => onChange(emptyFilters())} danger>
+            {t('pages.clients.clearAllFilters')}
+          </Button>
+          <Button type="primary" onClick={() => onOpenChange(false)}>
+            {t('done')}
+          </Button>
+        </div>
+      }
+    >
+      {fields}
     </Drawer>
   );
 }

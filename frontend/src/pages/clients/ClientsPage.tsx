@@ -1,7 +1,7 @@
 import PanelLoading from '@/components/feedback/PanelLoading';
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
+import { useLocation, useMatch, useNavigate, useSearchParams } from 'react-router';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
 import { useTranslation } from 'react-i18next';
 import {
@@ -29,11 +29,13 @@ import {
   Typography,
   message,
 } from 'antd';
-import type { MenuProps } from 'antd';
 import type { ColumnsType, TableProps } from 'antd/es/table';
 import {
   CheckCircleOutlined,
+  CheckSquareOutlined,
   ClockCircleOutlined,
+  CloseOutlined,
+  ControlOutlined,
   DeleteOutlined,
   DisconnectOutlined,
   DownloadOutlined,
@@ -41,9 +43,11 @@ import {
   FilterOutlined,
   InfoCircleOutlined,
   LinkOutlined,
+  LeftOutlined,
   MoreOutlined,
   PlusOutlined,
   QrcodeOutlined,
+  RightOutlined,
   RestOutlined,
   RetweetOutlined,
   SearchOutlined,
@@ -52,6 +56,7 @@ import {
   TagsOutlined,
   TeamOutlined,
   UploadOutlined,
+  UnorderedListOutlined,
   UsergroupAddOutlined,
   UsergroupDeleteOutlined,
 } from '@ant-design/icons';
@@ -74,6 +79,13 @@ import type {
 import ClientTrafficCell from '@/components/clients/ClientTrafficCell';
 import ClientSpeedTag, { isActiveSpeed } from '@/components/clients/ClientSpeedTag';
 import ClientCardComment from '@/components/clients/ClientCardComment';
+import { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from '@/components/MobilePanelSurface';
+import { MobileDirectorySearch } from '@/components/MobileDirectory';
+import { CLIENT_TASK_ROUTE } from '@/routes/panelRoutes';
+import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import AppSidebar from '@/layouts/AppSidebar';
 import { IntlUtil, SizeFormatter } from '@/utils';
 import { setMessageInstance } from '@/utils/messageBus';
@@ -106,6 +118,28 @@ import './ClientsPage.css';
 const FILTER_STATE_KEY = 'clientsFilterState';
 const DISABLED_PAGE_SIZE = 200;
 const DEFAULT_TABLE_PAGE_SIZE = 25;
+
+type ClientTask = 'operations' | 'record' | 'batch' | 'bulk-actions' | 'sort' | 'filter'
+  | 'new' | 'edit' | 'info' | 'qr' | 'bulk-add' | 'bulk-adjust' | 'bulk-links' | 'bulk-group'
+  | 'bulk-attach' | 'bulk-detach' | 'import' | 'export';
+
+const clientActionTasks = ['operations', 'record', 'bulk-actions', 'sort'];
+const clientSelectionTasks = ['batch', 'bulk-actions', 'bulk-adjust', 'bulk-links', 'bulk-group', 'bulk-attach', 'bulk-detach'];
+
+function ClientActionRow({ icon, children, onClick, danger, disabled, next = true }: {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+  next?: boolean;
+}) {
+  return (
+    <button type="button" className="vela-client-action" data-danger={danger || undefined} disabled={disabled} onClick={onClick}>
+      <span aria-hidden>{icon}</span><span>{children}</span>{next && <RightOutlined aria-hidden />}
+    </button>
+  );
+}
 
 function UngroupIcon() {
   return (
@@ -330,6 +364,48 @@ export default function ClientsPage() {
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm: confirmClient, dialog: confirmationDialog } = useInboundConfirmation(isMobile, modal, messageApi);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const taskMatch = useMatch(CLIENT_TASK_ROUTE);
+  const task = isMobile ? taskMatch?.params.task : undefined;
+  const taskState = location.state as { fromClients?: boolean; email?: string; fromClientForm?: boolean } | null;
+  const selecting = clientSelectionTasks.includes(task ?? '');
+  const taskVisible = Boolean(task && task !== 'batch');
+  const listViewport = useRef<HTMLElement>(null);
+  const listScroll = useRef<number | null>(null);
+  const entry = useRef(location.key);
+  const [taskHost, setTaskHost] = useState<HTMLDivElement | null>(null);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const mobileSearchId = useId();
+
+  useLayoutEffect(() => { entry.current = location.key; }, [location.key]);
+  useLayoutEffect(() => {
+    if (!taskVisible && listViewport.current && listScroll.current !== null) {
+      listViewport.current.scrollTop = listScroll.current;
+      if (!selecting) listScroll.current = null;
+    }
+  }, [selecting, taskVisible]);
+
+  const openClientTask = useCallback((next: ClientTask, email?: string) => {
+    if (!task) listScroll.current = listViewport.current?.scrollTop ?? null;
+    void navigate('/clients/actions/' + next, { state: { fromClients: true, email } });
+  }, [navigate, task]);
+  const openDialog = useCallback((next: ClientTask, setOpen: (open: boolean) => void) => {
+    setOpen(true);
+    if (isMobile) openClientTask(next);
+  }, [isMobile, openClientTask]);
+
+  const closeClientTask = useCallback(() => {
+    if (entry.current !== location.key) return;
+    entry.current = '';
+    if (taskState?.fromClients || taskState?.fromClientForm) void navigate(-1);
+    else void navigate(task === 'batch' ? '/clients/actions/operations' : '/clients', { replace: true });
+  }, [location.key, navigate, task, taskState?.fromClientForm, taskState?.fromClients]);
+
+  useEffect(() => {
+    if (!isMobile && taskMatch) void navigate('/clients', { replace: true });
+  }, [isMobile, navigate, taskMatch]);
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
@@ -420,9 +496,12 @@ export default function ClientsPage() {
   const [bulkGroupOpen, setBulkGroupOpen] = useState(false);
   const [bulkAttachOpen, setBulkAttachOpen] = useState(false);
   const [bulkDetachOpen, setBulkDetachOpen] = useState(false);
-  const [selecting, setSelecting] = useState(false);
-  const [listMenu, setListMenu] = useState<'main' | 'sort' | 'more' | null>(null);
   const [selectedRowKeys, setSelectedRowKeys] = useState<string[]>([]);
+  const [wasSelecting, setWasSelecting] = useState(selecting);
+  if (wasSelecting !== selecting) {
+    setWasSelecting(selecting);
+    if (!selecting) setSelectedRowKeys([]);
+  }
 
   const [textOpen, setTextOpen] = useState(false);
   const [textTitle, setTextTitle] = useState('');
@@ -438,9 +517,18 @@ export default function ClientsPage() {
   >(null);
 
   const initial = readFilterState();
-  const location = useLocation();
   const [searchParams] = useSearchParams();
   const searchParam = searchParams.get('search');
+  const mobileFormSection = searchParams.get('section') ?? '';
+  const onClientFormSection = (section: string) => {
+    if (!section && taskState?.fromClientForm) {
+      closeClientTask();
+      return;
+    }
+    void navigate({
+      pathname: location.pathname, search: section ? new URLSearchParams({ section }).toString() : '',
+    }, { replace: Boolean(mobileFormSection), state: { ...taskState, fromClientForm: !mobileFormSection } });
+  };
   const [searchKey, setSearchKey] = useState(
     searchParam !== null ? searchParam : initial.searchKey,
   );
@@ -611,19 +699,6 @@ export default function ClientsPage() {
     [expireDiff, trafficDiff],
   );
 
-  function bucketBadgeStatus(bucket: Bucket | null): 'success' | 'warning' | 'error' | 'default' {
-    switch (bucket) {
-      case 'depleted':
-        return 'error';
-      case 'expiring':
-        return 'warning';
-      case 'active':
-        return 'success';
-      default:
-        return 'default';
-    }
-  }
-
   // The list page renders rows the server already sorted, filtered, and
   // paginated. Local filtering is gone — keep the variable name so the rest
   // of the file (table dataSource, mobile cards, select-all) doesn't need
@@ -697,7 +772,7 @@ export default function ClientsPage() {
     setEditingAttachedIds([]);
     setEditingExternalLinks([]);
     setEditingTunnelAllowedIPs({});
-    setFormOpen(true);
+    openDialog('new', setFormOpen);
   }
 
   const onEdit = useCallback(
@@ -707,23 +782,25 @@ export default function ClientsPage() {
       setFormMode('edit');
       // Paged list omits per-client secrets to keep the row payload tiny;
       // edit needs them, so fetch the full record first.
+      const origin = entry.current;
       const full = await hydrate(row.email);
+      if (entry.current !== origin) return;
       const merged: ClientRecord = full ? { ...row, ...full.client } : { ...row };
       setEditingClient(merged);
       const ids = full?.inboundIds ?? (Array.isArray(row.inboundIds) ? row.inboundIds : []);
       setEditingAttachedIds([...ids]);
       setEditingExternalLinks(Array.isArray(full?.externalLinks) ? [...full.externalLinks] : []);
       setEditingTunnelAllowedIPs(full?.tunnelAllowedIPs ?? {});
-      setFormOpen(true);
+      openDialog('edit', setFormOpen);
     },
-    [hydrate],
+    [hydrate, openDialog],
   );
 
   const onDelete = useCallback(
     (email: string) => {
       const row = rowsByEmail.current.get(email);
       if (!row) return;
-      modal.confirm({
+      confirmClient({
         title: t('pages.clients.deleteConfirmTitle', { email: row.email }),
         content: t('pages.clients.deleteConfirmContent'),
         okText: t('delete'),
@@ -735,7 +812,7 @@ export default function ClientsPage() {
         },
       });
     },
-    [modal, t, remove, messageApi],
+    [confirmClient, t, remove, messageApi],
   );
 
   const onResetTraffic = useCallback(
@@ -745,7 +822,7 @@ export default function ClientsPage() {
         messageApi.warning(t('pages.clients.resetNotPossible'));
         return;
       }
-      modal.confirm({
+      confirmClient({
         title: `${t('pages.inbounds.resetTraffic')} — ${row.email}`,
         content: t('pages.inbounds.resetTrafficContent'),
         okText: t('reset'),
@@ -756,31 +833,35 @@ export default function ClientsPage() {
         },
       });
     },
-    [modal, t, resetTraffic, messageApi],
+    [confirmClient, t, resetTraffic, messageApi],
   );
 
   const onShowInfo = useCallback(
     async (email: string) => {
       const row = rowsByEmail.current.get(email);
       if (!row) return;
+      const origin = entry.current;
       const full = await hydrate(row.email);
+      if (entry.current !== origin) return;
       setInfoClient(full ? { ...row, ...full.client, inboundIds: full.inboundIds } : row);
       setViewingTunnelAllowedIPs(full?.tunnelAllowedIPs ?? {});
-      setInfoOpen(true);
+      openDialog('info', setInfoOpen);
     },
-    [hydrate],
+    [hydrate, openDialog],
   );
 
   const onShowQr = useCallback(
     async (email: string) => {
       const row = rowsByEmail.current.get(email);
       if (!row) return;
+      const origin = entry.current;
       const full = await hydrate(row.email);
+      if (entry.current !== origin) return;
       setQrClient(full ? { ...row, ...full.client, inboundIds: full.inboundIds } : row);
       setViewingTunnelAllowedIPs(full?.tunnelAllowedIPs ?? {});
-      setQrOpen(true);
+      openDialog('qr', setQrOpen);
     },
-    [hydrate],
+    [hydrate, openDialog],
   );
 
   const [refreshing, setRefreshing] = useState(false);
@@ -819,22 +900,26 @@ export default function ClientsPage() {
   const onPromptConfirm = useCallback(
     async (value: string) => {
       if (!promptHandler) {
-        setPromptOpen(false);
+        if (isMobile) closeClientTask();
+        else setPromptOpen(false);
         return;
       }
       setPromptLoading(true);
       try {
         const ok = await promptHandler(value);
-        if (ok !== false) setPromptOpen(false);
+        if (ok !== false) {
+          if (isMobile) closeClientTask();
+          else setPromptOpen(false);
+        }
       } finally {
         setPromptLoading(false);
       }
     },
-    [promptHandler],
+    [closeClientTask, isMobile, promptHandler],
   );
 
   function onResetAllTraffics() {
-    modal.confirm({
+    confirmClient({
       title: t('pages.clients.resetAllTrafficsTitle'),
       content: t('pages.clients.resetAllTrafficsContent'),
       okText: t('reset'),
@@ -848,7 +933,7 @@ export default function ClientsPage() {
   }
 
   function onDelDepleted() {
-    modal.confirm({
+    confirmClient({
       title: t('pages.clients.delDepletedConfirmTitle'),
       content: t('pages.clients.delDepletedConfirmContent'),
       okText: t('delete'),
@@ -865,7 +950,7 @@ export default function ClientsPage() {
   }
 
   function onDeleteOrphans() {
-    modal.confirm({
+    confirmClient({
       title: t('pages.clients.delOrphansConfirmTitle'),
       content: t('pages.clients.delOrphansConfirmContent'),
       okText: t('delete'),
@@ -882,13 +967,15 @@ export default function ClientsPage() {
   }
 
   async function onExportClients() {
+    const origin = entry.current;
     const items = await exportClients();
-    if (!items) return;
+    if (!items || origin !== entry.current) return;
     openText({
       title: t('pages.clients.exportClients'),
       content: JSON.stringify(items, null, 2),
       fileName: 'clients-export.json',
     });
+    if (isMobile) openClientTask('export');
   }
 
   function onImportClients() {
@@ -914,12 +1001,13 @@ export default function ClientsPage() {
         return true;
       },
     });
+    if (isMobile) openClientTask('import');
   }
 
   function onBulkUngroup() {
     const emails = [...selectedRowKeys];
     if (emails.length === 0) return;
-    modal.confirm({
+    confirmClient({
       title: t('pages.clients.ungroupConfirmTitle', { count: emails.length }),
       content: t('pages.clients.ungroupConfirmContent'),
       okText: t('confirm'),
@@ -940,7 +1028,7 @@ export default function ClientsPage() {
   function onBulkSetEnable(enable: boolean) {
     const emails = [...selectedRowKeys];
     if (emails.length === 0) return;
-    modal.confirm({
+    confirmClient({
       title: t(
         enable ? 'pages.clients.bulkEnableConfirmTitle' : 'pages.clients.bulkDisableConfirmTitle',
         { count: emails.length },
@@ -951,7 +1039,7 @@ export default function ClientsPage() {
           : 'pages.clients.bulkDisableConfirmContent',
       ),
       okText: t('confirm'),
-      okType: enable ? 'primary' : 'danger',
+      okType: enable ? undefined : 'danger',
       cancelText: t('cancel'),
       onOk: async () => {
         const msg = enable ? await bulkEnable(emails) : await bulkDisable(emails);
@@ -982,7 +1070,7 @@ export default function ClientsPage() {
   function onBulkDelete() {
     const emails = [...selectedRowKeys];
     if (emails.length === 0) return;
-    modal.confirm({
+    confirmClient({
       title: t('pages.clients.bulkDeleteConfirmTitle', { count: emails.length }),
       content: t('pages.clients.bulkDeleteConfirmContent'),
       okText: t('delete'),
@@ -1327,27 +1415,27 @@ export default function ClientsPage() {
     setSortOrder(option?.order ?? null);
   }
 
-  const directoryActions: MenuProps['items'] =
+  const directoryActions =
     selectedRowKeys.length > 0
       ? [
           {
             key: 'attach',
             icon: <UsergroupAddOutlined aria-hidden />,
             label: t('pages.clients.attach'),
-            onClick: () => setBulkAttachOpen(true),
+            onClick: () => openDialog('bulk-attach', setBulkAttachOpen),
           },
           {
             key: 'detach',
             icon: <UsergroupDeleteOutlined aria-hidden />,
             label: t('pages.clients.detach'),
             danger: true,
-            onClick: () => setBulkDetachOpen(true),
+            onClick: () => openDialog('bulk-detach', setBulkDetachOpen),
           },
           {
             key: 'addToGroup',
             icon: <TagsOutlined aria-hidden />,
             label: t('pages.clients.addToGroup'),
-            onClick: () => setBulkGroupOpen(true),
+            onClick: () => openDialog('bulk-group', setBulkGroupOpen),
           },
           {
             key: 'ungroup',
@@ -1374,13 +1462,13 @@ export default function ClientsPage() {
             key: 'adjust',
             icon: <ClockCircleOutlined aria-hidden />,
             label: t('pages.clients.adjust'),
-            onClick: () => setBulkAdjustOpen(true),
+            onClick: () => openDialog('bulk-adjust', setBulkAdjustOpen),
           },
           {
             key: 'subLinks',
             icon: <LinkOutlined aria-hidden />,
             label: t('pages.clients.subLinks'),
-            onClick: () => setSubLinksOpen(true),
+            onClick: () => openDialog('bulk-links', setSubLinksOpen),
           },
         ]
       : [
@@ -1388,7 +1476,7 @@ export default function ClientsPage() {
             key: 'bulk',
             icon: <UsergroupAddOutlined aria-hidden />,
             label: t('pages.clients.bulk'),
-            onClick: () => setBulkAddOpen(true),
+            onClick: () => openDialog('bulk-add', setBulkAddOpen),
           },
           {
             key: 'export',
@@ -1439,72 +1527,380 @@ export default function ClientsPage() {
     />
   );
 
-  const returnToList = {
-    key: 'list',
-    label: t('appearance.backToListActions', { defaultValue: 'Back to list actions' }),
+  const batchTitle = t('pages.inbounds.mobile.batchManage', { defaultValue: 'Manage multiple' });
+  const operationsTitle = t('appearance.listActions', { defaultValue: 'List actions' });
+  const mobileSearchVisible = mobileSearchOpen || Boolean(searchKey);
+  const openRecord = taskState?.email ? clients.find((row) => row.email === taskState.email) : undefined;
+  const toggleMobileSearch = () => {
+    if (mobileSearchVisible) {
+      if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
+      setSearchKey('');
+      setMobileSearchOpen(false);
+    } else setMobileSearchOpen(true);
   };
-  const listActions: MenuProps['items'] =
-    listMenu === 'sort'
-      ? [
-          returnToList,
-          ...SORT_OPTIONS.map(({ value, labelKey }) => ({
-            key: 'sort-' + value,
-            label: t(labelKey),
-            icon:
-              value === sortValueFor(sortColumn, sortOrder) ? (
-                <CheckCircleOutlined aria-hidden />
-              ) : undefined,
-            onClick: () => applySort(value),
-          })),
-        ]
-      : listMenu === 'more'
-        ? [returnToList, ...directoryActions]
-        : selecting
-          ? [
-              ...directoryActions,
-              { type: 'divider' },
-              {
-                key: 'delete',
-                icon: <DeleteOutlined aria-hidden />,
-                label: t('delete'),
-                danger: true,
-                onClick: onBulkDelete,
-              },
-            ]
-          : [
-              {
-                key: 'filter',
-                icon: <FilterOutlined aria-hidden />,
-                label: activeCount ? `${t('filter')} (${activeCount})` : t('filter'),
-                onClick: () => setFilterDrawerOpen(true),
-              },
-              { key: 'sort', icon: <SortAscendingOutlined aria-hidden />, label: t('sort') },
-              {
-                key: 'select',
-                label: t('appearance.select'),
-                disabled: filteredClients.length === 0,
-                onClick: () => setSelecting(true),
-              },
-              { key: 'more', icon: <MoreOutlined aria-hidden />, label: t('more') },
-            ];
+  const onMobileActions = () => {
+    if (task === 'batch' && selectedRowKeys.length === 0) closeClientTask();
+    else openClientTask(task === 'batch' ? 'bulk-actions' : 'operations');
+  };
+  const mobileDirectory = (
+    <section className="vela-client-list" aria-label={t('appearance.allClients')}>
+      <div className="vela-client-tools">
+        <header className="vela-client-heading">
+          {!mobileSearchVisible && <h2><UnorderedListOutlined aria-hidden /><span>{t('appearance.allClients')}</span></h2>}
+          <button type="button" className="vela-client-search-toggle"
+            aria-expanded={mobileSearchVisible} aria-controls={mobileSearchId}
+            aria-label={mobileSearchVisible ? t('close') : t('search')} onClick={toggleMobileSearch}>
+            {mobileSearchVisible ? <CloseOutlined aria-hidden /> : <SearchOutlined aria-hidden />}
+          </button>
+          <div id={mobileSearchId} className="vela-client-search" data-vela-search-anchor hidden={!mobileSearchVisible}>
+            {mobileSearchVisible && <MobileDirectorySearch value={searchKey} onChange={setSearchKey}
+              placeholder={t('search')} clearable={false} />}
+          </div>
+        </header>
+        <button type="button" className="vela-client-toolbar-actions" aria-label={operationsTitle} onClick={onMobileActions}>
+          <ControlOutlined aria-hidden /> <span>{t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}</span>
+        </button>
+      </div>
+      {(activeCount > 0 || debouncedSearch.trim()) && (
+        <div className="vela-client-filter-summary">
+          <span>{t('pages.clients.showingCount', { shown: filtered, total })}</span>
+          {activeCount > 0 && <button type="button" onClick={() => setFilters(emptyFilters())}>{t('pages.clients.clearAllFilters')}</button>}
+        </div>
+      )}
+      {filteredClients.length === 0 && <p role="status" className="vela-client-empty">{t('noData')}</p>}
+      <ul className="vela-client-rows">
+        {selecting && filteredClients.length > 0 && (
+          <li className="vela-client-card">
+            <Checkbox className="vela-client-choice" checked={allSelected} indeterminate={someSelected}
+              onChange={(event) => selectAll(event.target.checked)}>{t('pages.clients.selectAll')}</Checkbox>
+          </li>
+        )}
+        {filteredClients.map((row) => {
+          const bucket = clientBucket(row);
+          const status = !row.enable ? t('disabled')
+            : bucket === 'depleted' ? t('depleted') : bucket === 'expiring' ? t('depletingSoon')
+            : isOnline(row.email) ? t('online') : t('pages.clients.offline');
+          const title = (
+            <span className="vela-client-name">
+              <strong>{row.email}</strong>
+              {row.comment && <small>{row.comment}</small>}
+            </span>
+          );
+          const speed = clientSpeed[row.email];
+          return (
+            <li className="vela-client-card" key={row.email}>
+              {selecting ? (
+                <Checkbox className="vela-client-choice" checked={selectedRowKeys.includes(row.email)}
+                  aria-label={row.email} onChange={(event) => toggleSelect(row.email, event.target.checked)}>
+                  {title}
+                </Checkbox>
+              ) : (
+                <button type="button" className="vela-client-record" onClick={() => openClientTask('record', row.email)}>
+                  {title}
+                  <span className="vela-client-state" data-status={row.enable && !isOnline(row.email) && !['depleted', 'expiring'].includes(bucket ?? '') ? 'offline' : bucket || undefined}>{status}<RightOutlined aria-hidden /></span>
+                </button>
+              )}
+              <div className="vela-client-usage">
+                <ClientTrafficCell compact up={row.traffic?.up} down={row.traffic?.down} total={row.totalGB}
+                  enabled={row.enable} trafficDiff={trafficDiff} />
+                {isActiveSpeed(speed) && <ClientSpeedTag speed={speed} />}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {filtered > tablePageSize && (
+        <Pagination className="vela-client-pagination" current={currentPage} pageSize={tablePageSize} total={filtered}
+          showSizeChanger pageSizeOptions={['10', '25', '50', '100', '200']} size="small" showTotal={(n) => String(n)}
+          onChange={(page, size) => {
+            setCurrentPage(page);
+            if (size !== tablePageSize) setPageSizeChoice(size);
+          }} />
+      )}
+      {task === 'batch' && (
+        <div className="vela-client-batch-bar vela-mobile-bottom-bar">
+          <button type="button" className="vela-client-batch-back" onClick={closeClientTask}><LeftOutlined aria-hidden />{t('appearance.back')}</button>
+          <span role="status">{t('pages.clients.selectedCount', { count: selectedRowKeys.length })}</span>
+          <button type="button" disabled={!selectedRowKeys.length} onClick={() => openClientTask('bulk-actions')}>
+            {t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+
+  const renderActionRows = () => directoryActions.map((item, index) => 'type' in item ? (
+    <hr className="vela-client-action-divider" key={index} />
+  ) : (
+    <ClientActionRow key={item.key} icon={item.icon} danger={item.danger} onClick={() => { void item.onClick(); }}>
+      {item.label}
+    </ClientActionRow>
+  ));
+  const taskTitle = task === 'record' ? openRecord?.email || t('pages.clients.clientInfo')
+    : task === 'sort' ? t('sort') : task === 'filter' ? t('pages.clients.filterTitle')
+    : task === 'bulk-actions' ? batchTitle : operationsTitle;
+  const actionPage = (
+    <MobilePanelSurface mode="screen" title={taskTitle} onClose={closeClientTask} scrollKey={location.key}>
+      {task === 'operations' && <>
+        <div className="vela-client-action-group">
+          <ClientActionRow icon={<FilterOutlined />} onClick={() => openClientTask('filter')}>
+            {activeCount ? t('filter') + ' (' + activeCount + ')' : t('filter')}
+          </ClientActionRow>
+          <ClientActionRow icon={<SortAscendingOutlined />} onClick={() => openClientTask('sort')}>{t('sort')}</ClientActionRow>
+          <ClientActionRow icon={<CheckSquareOutlined />} disabled={filteredClients.length === 0}
+            onClick={() => openClientTask('batch')}>{batchTitle}</ClientActionRow>
+        </div>
+        <div className="vela-client-action-group">{renderActionRows()}</div>
+      </>}
+      {task === 'bulk-actions' && (
+        <div className="vela-client-action-group">
+          {selectedRowKeys.length > 0 && renderActionRows()}
+          <ClientActionRow icon={<DeleteOutlined />} danger disabled={!selectedRowKeys.length} onClick={onBulkDelete} next={false}>{t('delete')}</ClientActionRow>
+        </div>
+      )}
+      {task === 'sort' && (
+        <div className="vela-client-action-group">
+          {SORT_OPTIONS.map(({ value, labelKey }) => (
+            <ClientActionRow key={value} icon={value === sortValueFor(sortColumn, sortOrder) ? <CheckCircleOutlined /> : <SortAscendingOutlined />}
+              onClick={() => { applySort(value); closeClientTask(); }} next={false}>{t(labelKey)}</ClientActionRow>
+          ))}
+        </div>
+      )}
+      {task === 'record' && (openRecord ? (
+        <div className="vela-client-action-group">
+          <label className="vela-client-switch"><span>{t('pages.clients.enabled')}</span>
+            <Switch checked={!!openRecord.enable} loading={togglingEmail === openRecord.email}
+              aria-label={t('pages.clients.enabled')} onChange={(on) => onToggleEnable(openRecord, on)} />
+          </label>
+          <ClientActionRow icon={<InfoCircleOutlined />} onClick={() => void onShowInfo(openRecord.email)}>{t('pages.clients.clientInfo')}</ClientActionRow>
+          <ClientActionRow icon={<EditOutlined />} onClick={() => void onEdit(openRecord.email)}>{t('edit')}</ClientActionRow>
+          <ClientActionRow icon={<QrcodeOutlined />} onClick={() => void onShowQr(openRecord.email)}>{t('pages.clients.qrCode')}</ClientActionRow>
+          <ClientActionRow icon={<RetweetOutlined />} onClick={() => onResetTraffic(openRecord.email)} next={false}>{t('pages.inbounds.resetTraffic')}</ClientActionRow>
+          <ClientActionRow icon={<DeleteOutlined />} onClick={() => onDelete(openRecord.email)} danger next={false}>{t('delete')}</ClientActionRow>
+        </div>
+      ) : <p className="vela-client-empty">{t('noData')}</p>)}
+    </MobilePanelSurface>
+  );
+
+  const closeDialog = (setOpen: (open: boolean) => void) => (open: boolean) => {
+    if (isMobile && !open) closeClientTask();
+    else setOpen(open);
+  };
+  const closeFormDialog = (open: boolean) => {
+    if (!open && isMobile && taskState?.fromClientForm) {
+      if (entry.current !== location.key) return;
+      entry.current = '';
+      if (taskState.fromClients) void navigate(-2);
+      else void navigate('/clients', { replace: true });
+      return;
+    }
+    closeDialog(setFormOpen)(open);
+  };
+  const formVisible = formOpen || task === 'new';
+  const dialogTasks = new Set([
+    ...(formVisible ? ['new', 'edit'] : []),
+    ...(infoOpen ? ['info'] : []),
+    ...(qrOpen ? ['qr'] : []),
+    ...(bulkAddOpen ? ['bulk-add'] : []),
+    ...(bulkAdjustOpen ? ['bulk-adjust'] : []),
+    ...(subLinksOpen ? ['bulk-links'] : []),
+    ...(bulkGroupOpen ? ['bulk-group'] : []),
+    ...(bulkAttachOpen ? ['bulk-attach'] : []),
+    ...(bulkDetachOpen ? ['bulk-detach'] : []),
+    ...(textOpen ? ['export'] : []),
+    ...(promptOpen ? ['import'] : []),
+  ]);
+  const taskDialogs = (
+    <>
+        <LazyMount when={formVisible && (!isMobile || (task === 'new' || task === 'edit'))} fallback={isMobile ? null : undefined}>
+          <ClientFormModal
+            open={formVisible}
+            mode={task === 'new' ? 'add' : formMode}
+            client={editingClient}
+            attachedIds={editingAttachedIds}
+            attachedExternalLinks={editingExternalLinks}
+            tunnelAllowedIPs={editingTunnelAllowedIPs}
+            inbounds={inbounds}
+            tgBotEnable={tgBotEnable}
+            groups={allGroups}
+            save={onSave}
+            resetTraffic={resetTraffic}
+            onOpenChange={closeFormDialog}
+            mobileSection={mobileFormSection} onMobileSectionChange={onClientFormSection}
+          />
+        </LazyMount>
+        <LazyMount when={infoOpen && (!isMobile || (task === 'info'))}>
+          <ClientInfoModal
+            open={infoOpen}
+            client={infoClient}
+            inboundsById={inboundsById}
+            tunnelAllowedIPs={viewingTunnelAllowedIPs}
+            isOnline={infoClient ? isOnline(infoClient.email) : false}
+            subSettings={subSettings}
+            hosts={hosts}
+            onOpenChange={closeDialog(setInfoOpen)}
+          />
+        </LazyMount>
+        <LazyMount when={qrOpen && (!isMobile || (task === 'qr'))}>
+          <ClientQrModal
+            open={qrOpen}
+            client={qrClient}
+            inboundsById={inboundsById}
+            tunnelAllowedIPs={viewingTunnelAllowedIPs}
+            subSettings={subSettings}
+            hosts={hosts}
+            onOpenChange={closeDialog(setQrOpen)}
+          />
+        </LazyMount>
+        <LazyMount when={bulkAddOpen && (!isMobile || (task === 'bulk-add'))}>
+          <ClientBulkAddModal
+            open={bulkAddOpen}
+            inbounds={inbounds}
+            groups={allGroups}
+            onOpenChange={closeDialog(setBulkAddOpen)}
+            onSaved={() => closeDialog(setBulkAddOpen)(false)}
+          />
+        </LazyMount>
+        <LazyMount when={bulkAdjustOpen && (!isMobile || (task === 'bulk-adjust'))}>
+          <ClientBulkAdjustModal
+            open={bulkAdjustOpen}
+            count={selectedRowKeys.length}
+            onOpenChange={closeDialog(setBulkAdjustOpen)}
+            onSubmit={async (addDays, addBytes, flow, limitHwid, adTag, externalLinks) => {
+              const msg = await bulkAdjust(
+                [...selectedRowKeys],
+                addDays,
+                addBytes,
+                flow,
+                limitHwid,
+                adTag,
+                externalLinks,
+              );
+              if (msg?.success) {
+                setSelectedRowKeys([]);
+                return msg.obj ?? { adjusted: 0 };
+              }
+              return null;
+            }}
+          />
+        </LazyMount>
+        <LazyMount when={subLinksOpen && (!isMobile || (task === 'bulk-links'))}>
+          <SubLinksModal
+            open={subLinksOpen}
+            emails={selectedRowKeys}
+            clients={clients}
+            subSettings={subSettings}
+            onOpenChange={closeDialog(setSubLinksOpen)}
+          />
+        </LazyMount>
+        <LazyMount when={bulkGroupOpen && (!isMobile || (task === 'bulk-group'))}>
+          <BulkAddToGroupModal
+            mobileRootClassName="vela-client-task-surface"
+            open={bulkGroupOpen}
+            count={selectedRowKeys.length}
+            groups={allGroups}
+            onOpenChange={closeDialog(setBulkGroupOpen)}
+            onSubmit={async (group) => {
+              const msg = await bulkAddToGroup([...selectedRowKeys], group);
+              if (msg?.success) {
+                setSelectedRowKeys([]);
+                return (msg.obj as { affected?: number } | undefined) ?? { affected: 0 };
+              }
+              return null;
+            }}
+          />
+        </LazyMount>
+        <LazyMount when={bulkAttachOpen && (!isMobile || (task === 'bulk-attach'))}>
+          <BulkAttachInboundsModal
+            open={bulkAttachOpen}
+            count={selectedRowKeys.length}
+            inbounds={inbounds}
+            onOpenChange={closeDialog(setBulkAttachOpen)}
+            onSubmit={async (inboundIds) => {
+              const msg = await bulkAttach([...selectedRowKeys], inboundIds);
+              if (msg?.success) {
+                setSelectedRowKeys([]);
+                return msg.obj ?? { attached: [], skipped: [], errors: [] };
+              }
+              return null;
+            }}
+          />
+        </LazyMount>
+        <LazyMount when={bulkDetachOpen && (!isMobile || (task === 'bulk-detach'))}>
+          <BulkDetachInboundsModal
+            open={bulkDetachOpen}
+            count={selectedRowKeys.length}
+            inbounds={inbounds}
+            onOpenChange={closeDialog(setBulkDetachOpen)}
+            onSubmit={async (inboundIds) => {
+              const msg = await bulkDetach([...selectedRowKeys], inboundIds);
+              if (msg?.success) {
+                setSelectedRowKeys([]);
+                return msg.obj ?? { detached: [], skipped: [], errors: [] };
+              }
+              return null;
+            }}
+          />
+        </LazyMount>
+        <LazyMount when={filterDrawerOpen}>
+          <FilterDrawer
+            open={filterDrawerOpen}
+            onOpenChange={setFilterDrawerOpen}
+            filters={filters}
+            onChange={setFilters}
+            inbounds={inbounds}
+            protocols={protocolOptions}
+            groups={groupOptions}
+            nodes={nodes}
+          />
+        </LazyMount>
+        <LazyMount when={textOpen && (!isMobile || (task === 'export'))}>
+          <TextModal
+            open={textOpen}
+            mobileRootClassName="vela-client-task-surface"
+            onClose={() => closeDialog(setTextOpen)(false)}
+            title={textTitle}
+            content={textContent}
+            fileName={textFileName}
+            json
+          />
+        </LazyMount>
+        <LazyMount when={promptOpen && (!isMobile || (task === 'import'))}>
+          <PromptModal
+            open={promptOpen}
+            mobileRootClassName="vela-client-task-surface"
+            onClose={() => closeDialog(setPromptOpen)(false)}
+            title={promptTitle}
+            okText={promptOkText}
+            type={isMobile ? 'textarea' : undefined}
+            initialValue={promptInitial}
+            loading={promptLoading}
+            json
+            onConfirm={onPromptConfirm}
+          />
+        </LazyMount>
+    </>
+  );
 
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
-      <Layout className={pageClass}>
+      {confirmationDialog}
+      <Layout className={pageClass} data-client-subpage={taskVisible || undefined}>
         <AppSidebar />
 
         <Layout className="content-shell">
           <Layout.Content
             id="content-layout"
+            ref={listViewport}
             className={isMobile ? 'content-area vela-directory' : 'content-area'}
           >
             {isMobile && (
               <MobileSlideAdd
                 label={t('pages.clients.addClients')}
                 variant="user"
-                editorOpen={formOpen}
+                editorOpen={task === 'edit' || task === 'new'}
                 onPrepare={() => { void loadClientForm().catch(() => {}); }}
                 onAdd={fetched && hostsFetched && !fetchError && !hostsError ? onAdd : undefined}
               />
@@ -1603,10 +1999,9 @@ export default function ClientsPage() {
                   </Col>
 
                   <Col span={24} className="vela-list-region">
-                    <Card
+                    {isMobile ? mobileDirectory : <Card
                       size="small"
-                      hoverable={!isMobile}
-                      className={isMobile ? 'vela-client-directory' : undefined}
+                      hoverable
                       title={
                         !isMobile && (
                           <div className="card-toolbar">
@@ -1818,7 +2213,6 @@ export default function ClientsPage() {
                         </div>
                       )}
 
-                      {!isMobile ? (
                         <Table<ClientRecord>
                           columns={columns}
                           dataSource={sortedClients}
@@ -1842,228 +2236,7 @@ export default function ClientsPage() {
                             ),
                           }}
                         />
-                      ) : (
-                        <Spin aria-live="off" spinning={transitioning} delay={200}>
-                          <div className="vela-directory-section">
-                            <h2 aria-live={selecting ? 'polite' : undefined}>
-                              {selecting
-                                ? t('pages.clients.selectedCount', {
-                                    count: selectedRowKeys.length,
-                                  })
-                                : t('appearance.allClients')}
-                            </h2>
-                            <div className="vela-directory-section-actions">
-                              {(!selecting || selectedRowKeys.length > 0) && (
-                                <Dropdown
-                                  trigger={['click']}
-                                  placement="bottomRight"
-                                  open={listMenu !== null}
-                                  onOpenChange={(open, info) => {
-                                    if (info.source === 'trigger')
-                                      setListMenu(open ? 'main' : null);
-                                  }}
-                                  menu={{
-                                    items: listActions,
-                                    onClick: ({ key }) => {
-                                      setListMenu(
-                                        key === 'sort' || key === 'more'
-                                          ? key
-                                          : key === 'list'
-                                            ? 'main'
-                                            : null,
-                                      );
-                                    },
-                                  }}
-                                >
-                                  <Button icon={<MoreOutlined aria-hidden />}>
-                                    {t('appearance.listActions', { defaultValue: 'List actions' })}
-                                  </Button>
-                                </Dropdown>
-                              )}
-                              {selecting && (
-                                <Button
-                                  onClick={() => {
-                                    setSelectedRowKeys([]);
-                                    setSelecting(false);
-                                  }}
-                                >
-                                  {t('done')}
-                                </Button>
-                              )}
-                            </div>
-                          </div>
-                          <div className="client-cards">
-                            {selecting && filteredClients.length > 0 && (
-                              <div className="card-bulk-bar">
-                                <Checkbox
-                                  checked={allSelected}
-                                  indeterminate={someSelected}
-                                  onChange={(e) => selectAll(e.target.checked)}
-                                >
-                                  {t('pages.clients.selectAll')}
-                                </Checkbox>
-                              </div>
-                            )}
-                            {filteredClients.length === 0 && (
-                              <div className="card-empty">
-                                <TeamOutlined aria-hidden style={{ fontSize: 28, opacity: 0.5 }} />
-                                <div>{t('noData')}</div>
-                              </div>
-                            )}
-                            {filteredClients.length > 0 && (
-                              <div className="card-pagination">
-                                <Pagination
-                                  current={currentPage}
-                                  pageSize={tablePageSize}
-                                  total={filtered}
-                                  showSizeChanger={filtered > 10}
-                                  pageSizeOptions={['10', '25', '50', '100', '200']}
-                                  hideOnSinglePage={filtered <= tablePageSize}
-                                  size="small"
-                                  showTotal={(n) => `${n}`}
-                                  onChange={(p, s) => {
-                                    setCurrentPage(p);
-                                    if (s && s !== tablePageSize) setPageSizeChoice(s);
-                                  }}
-                                />
-                              </div>
-                            )}
-                            {filteredClients.map((row) => {
-                              const bucket = clientBucket(row);
-                              const cardClass = ['client-card'];
-                              if (selectedRowKeys.includes(row.email))
-                                cardClass.push('is-selected');
-                              if (bucket === 'depleted' || bucket === 'expiring')
-                                cardClass.push(`is-${bucket}`);
-                              return (
-                                <div key={row.email} className={cardClass.join(' ')}>
-                                  <div className="card-head">
-                                    {selecting && (
-                                      <Checkbox
-                                        checked={selectedRowKeys.includes(row.email)}
-                                        onChange={(e) => toggleSelect(row.email, e.target.checked)}
-                                      />
-                                    )}
-                                    <span className="vela-directory-row-icon">
-                                      <TeamOutlined aria-hidden />
-                                    </span>
-                                    {row.enable && bucket !== 'depleted' && isOnline(row.email) ? (
-                                      <span className="online-dot" style={{ marginInlineEnd: 0 }} />
-                                    ) : (
-                                      <Badge status={bucketBadgeStatus(bucket)} />
-                                    )}
-                                    <div className="vela-directory-row-title">
-                                      <span className="tag-name">{row.email}</span>
-                                      <ClientCardComment comment={row.comment} />
-                                    </div>
-                                    {bucket === 'depleted' && (
-                                      <Tag color="error" className="status-tag">
-                                        {t('depleted')}
-                                      </Tag>
-                                    )}
-                                    {bucket === 'expiring' && (
-                                      <Tag color="warning" className="status-tag">
-                                        {t('depletingSoon')}
-                                      </Tag>
-                                    )}
-                                    <div className="card-actions">
-                                      <Tooltip title={t('pages.clients.clientInfo')}>
-                                        <Button
-                                          type="text"
-                                          className="row-action-trigger"
-                                          icon={<InfoCircleOutlined aria-hidden />}
-                                          aria-label={t('pages.clients.clientInfo')}
-                                          onClick={() => onShowInfo(row.email)}
-                                        />
-                                      </Tooltip>
-                                      <Switch
-                                        checked={!!row.enable}
-                                        size="small"
-                                        loading={togglingEmail === row.email}
-                                        aria-label={t('pages.clients.enabled')}
-                                        onChange={(next) => onToggleEnable(row, next)}
-                                      />
-                                      <Dropdown
-                                        trigger={['click']}
-                                        placement="bottomRight"
-                                        menu={{
-                                          items: [
-                                            {
-                                              key: 'qr',
-                                              label: (
-                                                <>
-                                                  <QrcodeOutlined aria-hidden />{' '}
-                                                  {t('pages.clients.qrCode')}
-                                                </>
-                                              ),
-                                              onClick: () => onShowQr(row.email),
-                                            },
-                                            {
-                                              key: 'reset',
-                                              label: (
-                                                <>
-                                                  <RetweetOutlined aria-hidden />{' '}
-                                                  {t('pages.inbounds.resetTraffic')}
-                                                </>
-                                              ),
-                                              onClick: () => onResetTraffic(row.email),
-                                            },
-                                            {
-                                              key: 'edit',
-                                              label: (
-                                                <>
-                                                  <EditOutlined aria-hidden /> {t('edit')}
-                                                </>
-                                              ),
-                                              onClick: () => onEdit(row.email),
-                                            },
-                                            {
-                                              key: 'delete',
-                                              danger: true,
-                                              label: (
-                                                <>
-                                                  <DeleteOutlined aria-hidden /> {t('delete')}
-                                                </>
-                                              ),
-                                              onClick: () => onDelete(row.email),
-                                            },
-                                          ],
-                                        }}
-                                      >
-                                        <Button
-                                          type="text"
-                                          size="small"
-                                          className="row-action-trigger"
-                                          icon={<MoreOutlined aria-hidden />}
-                                          aria-label={t('more')}
-                                        />
-                                      </Dropdown>
-                                    </div>
-                                  </div>
-                                  <ClientTrafficCell
-                                    compact
-                                    up={row.traffic?.up}
-                                    down={row.traffic?.down}
-                                    total={row.totalGB}
-                                    enabled={row.enable}
-                                    trafficDiff={trafficDiff}
-                                  />
-                                  {(() => {
-                                    const speed = clientSpeed[row.email];
-                                    if (!isActiveSpeed(speed)) return null;
-                                    return (
-                                      <div className="client-card-speed">
-                                        <ClientSpeedTag speed={speed} />
-                                      </div>
-                                    );
-                                  })()}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </Spin>
-                      )}
-                    </Card>
+                    </Card>}
                   </Col>
                 </Row>
               )}
@@ -2071,169 +2244,31 @@ export default function ClientsPage() {
           </Layout.Content>
         </Layout>
 
-        <LazyMount when={formOpen} fallback={isMobile ? null : undefined}>
-          <ClientFormModal
-            open={formOpen}
-            mode={formMode}
-            client={editingClient}
-            attachedIds={editingAttachedIds}
-            attachedExternalLinks={editingExternalLinks}
-            tunnelAllowedIPs={editingTunnelAllowedIPs}
-            inbounds={inbounds}
-            tgBotEnable={tgBotEnable}
-            groups={allGroups}
-            save={onSave}
-            resetTraffic={resetTraffic}
-            onOpenChange={setFormOpen}
-          />
-        </LazyMount>
-        <LazyMount when={infoOpen}>
-          <ClientInfoModal
-            open={infoOpen}
-            client={infoClient}
-            inboundsById={inboundsById}
-            tunnelAllowedIPs={viewingTunnelAllowedIPs}
-            isOnline={infoClient ? isOnline(infoClient.email) : false}
-            subSettings={subSettings}
-            hosts={hosts}
-            onOpenChange={setInfoOpen}
-          />
-        </LazyMount>
-        <LazyMount when={qrOpen}>
-          <ClientQrModal
-            open={qrOpen}
-            client={qrClient}
-            inboundsById={inboundsById}
-            tunnelAllowedIPs={viewingTunnelAllowedIPs}
-            subSettings={subSettings}
-            hosts={hosts}
-            onOpenChange={setQrOpen}
-          />
-        </LazyMount>
-        <LazyMount when={bulkAddOpen}>
-          <ClientBulkAddModal
-            open={bulkAddOpen}
-            inbounds={inbounds}
-            groups={allGroups}
-            onOpenChange={setBulkAddOpen}
-            onSaved={() => setBulkAddOpen(false)}
-          />
-        </LazyMount>
-        <LazyMount when={bulkAdjustOpen}>
-          <ClientBulkAdjustModal
-            open={bulkAdjustOpen}
-            count={selectedRowKeys.length}
-            onOpenChange={setBulkAdjustOpen}
-            onSubmit={async (addDays, addBytes, flow, limitHwid, adTag, externalLinks) => {
-              const msg = await bulkAdjust(
-                [...selectedRowKeys],
-                addDays,
-                addBytes,
-                flow,
-                limitHwid,
-                adTag,
-                externalLinks,
-              );
-              if (msg?.success) {
-                setSelectedRowKeys([]);
-                return msg.obj ?? { adjusted: 0 };
-              }
-              return null;
-            }}
-          />
-        </LazyMount>
-        <LazyMount when={subLinksOpen}>
-          <SubLinksModal
-            open={subLinksOpen}
-            emails={selectedRowKeys}
-            clients={clients}
-            subSettings={subSettings}
-            onOpenChange={setSubLinksOpen}
-          />
-        </LazyMount>
-        <LazyMount when={bulkGroupOpen}>
-          <BulkAddToGroupModal
-            open={bulkGroupOpen}
-            count={selectedRowKeys.length}
-            groups={allGroups}
-            onOpenChange={setBulkGroupOpen}
-            onSubmit={async (group) => {
-              const msg = await bulkAddToGroup([...selectedRowKeys], group);
-              if (msg?.success) {
-                setSelectedRowKeys([]);
-                return (msg.obj as { affected?: number } | undefined) ?? { affected: 0 };
-              }
-              return null;
-            }}
-          />
-        </LazyMount>
-        <LazyMount when={bulkAttachOpen}>
-          <BulkAttachInboundsModal
-            open={bulkAttachOpen}
-            count={selectedRowKeys.length}
-            inbounds={inbounds}
-            onOpenChange={setBulkAttachOpen}
-            onSubmit={async (inboundIds) => {
-              const msg = await bulkAttach([...selectedRowKeys], inboundIds);
-              if (msg?.success) {
-                setSelectedRowKeys([]);
-                return msg.obj ?? { attached: [], skipped: [], errors: [] };
-              }
-              return null;
-            }}
-          />
-        </LazyMount>
-        <LazyMount when={bulkDetachOpen}>
-          <BulkDetachInboundsModal
-            open={bulkDetachOpen}
-            count={selectedRowKeys.length}
-            inbounds={inbounds}
-            onOpenChange={setBulkDetachOpen}
-            onSubmit={async (inboundIds) => {
-              const msg = await bulkDetach([...selectedRowKeys], inboundIds);
-              if (msg?.success) {
-                setSelectedRowKeys([]);
-                return msg.obj ?? { detached: [], skipped: [], errors: [] };
-              }
-              return null;
-            }}
-          />
-        </LazyMount>
-        <LazyMount when={filterDrawerOpen}>
-          <FilterDrawer
-            open={filterDrawerOpen}
-            onOpenChange={setFilterDrawerOpen}
-            filters={filters}
-            onChange={setFilters}
-            inbounds={inbounds}
-            protocols={protocolOptions}
-            groups={groupOptions}
-            nodes={nodes}
-          />
-        </LazyMount>
-        <LazyMount when={textOpen}>
-          <TextModal
-            open={textOpen}
-            onClose={() => setTextOpen(false)}
-            title={textTitle}
-            content={textContent}
-            fileName={textFileName}
-            json
-          />
-        </LazyMount>
-        <LazyMount when={promptOpen}>
-          <PromptModal
-            open={promptOpen}
-            onClose={() => setPromptOpen(false)}
-            title={promptTitle}
-            okText={promptOkText}
-            initialValue={promptInitial}
-            loading={promptLoading}
-            json
-            onConfirm={onPromptConfirm}
-          />
-        </LazyMount>
+        {!isMobile && taskDialogs}
       </Layout>
+      {taskVisible && (
+        <main className="vela-client-subpage">
+          <ClientTaskScope value>
+            <MobilePanelPageHost value={taskHost}>
+              <MobilePanelPageContext value>
+                {task === 'filter' ? (
+                  <LazyMount when fallback={<PanelLoading />}>
+                    <FilterDrawer open onOpenChange={closeClientTask} filters={filters} onChange={setFilters}
+                      inbounds={inbounds} protocols={protocolOptions} groups={groupOptions} nodes={nodes} />
+                  </LazyMount>
+                ) : clientActionTasks.includes(task ?? '') ? actionPage : dialogTasks.has(task ?? '') ? (
+                  <LazyMount when fallback={<PanelLoading />}>{taskDialogs}</LazyMount>
+                ) : (
+                  <MobilePanelSurface mode="screen" title={t('menu.clients')} onClose={closeClientTask}>
+                    <p className="vela-client-empty">{t('noData')}</p>
+                  </MobilePanelSurface>
+                )}
+              </MobilePanelPageContext>
+              <div className="vela-client-page-host" ref={setTaskHost} />
+            </MobilePanelPageHost>
+          </ClientTaskScope>
+        </main>
+      )}
     </ConfigProvider>
   );
 }

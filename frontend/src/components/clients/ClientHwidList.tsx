@@ -1,4 +1,7 @@
-import { Button, Modal, Popconfirm, Tag, Typography } from 'antd';
+import { cloneElement, useContext, type ReactElement } from 'react';
+import ClientTaskModal, { ClientTaskScope } from './ClientTaskModal';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import { Button, Modal, Popconfirm, Tag, Typography, message, type ButtonProps } from 'antd';
 import { DeleteOutlined, ReloadOutlined, StopOutlined, UnlockOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { ClientHwidInfo } from '@/lib/clients/hwid-log';
@@ -39,9 +42,24 @@ export default function ClientHwidListModal({
   onClose,
 }: ClientHwidListModalProps) {
   const { t } = useTranslation();
+  const clientTask = useContext(ClientTaskScope);
+  const [modal, modalHolder] = Modal.useModal();
+  const [messageApi, messageHolder] = message.useMessage();
+  const { confirm, dialog } = useInboundConfirmation(clientTask, modal, messageApi);
+  function guarded(title: string, label: string, action: () => void | Promise<void>, button: ReactElement<ButtonProps>, danger = true) {
+    if (clientTask) return cloneElement(button, {
+      onClick: () => confirm({ title, okText: label, okType: danger ? 'danger' : undefined,
+        cancelText: t('cancel'), onOk: async () => { await action(); } }),
+    });
+    return <Popconfirm title={title} okText={label} okType={danger ? 'danger' : 'primary'}
+      cancelText={t('cancel')} onConfirm={action}>{button}</Popconfirm>;
+  }
 
   return (
-    <Modal
+    <>
+    {modalHolder}{messageHolder}{dialog}
+    <ClientTaskModal
+      detail
       open={open}
       title={`${t('pages.clients.hwidLog')}${email ? ` — ${email}` : ''}`}
       width={520}
@@ -56,30 +74,14 @@ export default function ClientHwidListModal({
         >
           {t('refresh')}
         </Button>,
-        <Popconfirm
-          key="clear"
-          title={t('pages.clients.clearHwidsConfirm')}
-          onConfirm={onClearAll}
-          okType="danger"
-          okText={t('delete')}
-          cancelText={t('cancel')}
-        >
-          <Button
-            danger
-            loading={clearing}
-            disabled={
-              loading ||
-              blockingId !== null ||
-              deletingId !== null ||
-              !hwids.some((entry) => !entry.blocked)
-            }
-          >
+        guarded(t('pages.clients.clearHwidsConfirm'), t('delete'), onClearAll,
+          <Button key="clear" danger loading={clearing}
+            disabled={loading || blockingId !== null || deletingId !== null || !hwids.some((entry) => !entry.blocked)}>
             {t('pages.clients.clearAll')}
-          </Button>
-        </Popconfirm>,
-        <Button key="close" type="primary" onClick={onClose}>
-          {t('close')}
-        </Button>,
+          </Button>),
+        ...(!clientTask ? [
+          <Button key="close" type="primary" onClick={onClose}>{t('close')}</Button>,
+        ] : []),
       ]}
     >
       <Typography.Paragraph type="secondary">
@@ -132,58 +134,24 @@ export default function ClientHwidListModal({
                   </>
                 )}
               </div>
-              <Popconfirm
-                title={t(
-                  entry.blocked
-                    ? 'pages.clients.unblockHwidConfirm'
-                    : 'pages.clients.blockHwidConfirm',
-                )}
-                onConfirm={() => onSetBlocked(entry.id, !entry.blocked)}
-                okType={entry.blocked ? 'primary' : 'danger'}
-                okText={t(entry.blocked ? 'pages.clients.unblockHwid' : 'pages.clients.blockHwid')}
-                cancelText={t('cancel')}
-              >
-                <Button
-                  danger={!entry.blocked}
-                  size="small"
-                  icon={
-                    entry.blocked ? <UnlockOutlined aria-hidden /> : <StopOutlined aria-hidden />
-                  }
-                  loading={blockingId === entry.id}
-                  disabled={clearing || loading || deletingId !== null || blockingId !== null}
-                >
+              {guarded(t(entry.blocked ? 'pages.clients.unblockHwidConfirm' : 'pages.clients.blockHwidConfirm'),
+                t(entry.blocked ? 'pages.clients.unblockHwid' : 'pages.clients.blockHwid'),
+                () => onSetBlocked(entry.id, !entry.blocked),
+                <Button danger={!entry.blocked} icon={entry.blocked ? <UnlockOutlined aria-hidden /> : <StopOutlined aria-hidden />}
+                  loading={blockingId === entry.id} disabled={clearing || loading || deletingId !== null || blockingId !== null}>
                   {t(entry.blocked ? 'pages.clients.unblockHwid' : 'pages.clients.blockHwid')}
-                </Button>
-              </Popconfirm>
-              <Popconfirm
-                title={t('pages.clients.deleteHwidConfirm')}
-                onConfirm={() => onDelete(entry.id)}
-                okType="danger"
-                okText={t('delete')}
-                cancelText={t('cancel')}
-              >
-                <Button
-                  danger
-                  type="text"
-                  size="small"
-                  aria-label={t('pages.clients.deleteHwid')}
-                  icon={<DeleteOutlined aria-hidden />}
+                </Button>, !entry.blocked)}
+              {guarded(t('pages.clients.deleteHwidConfirm'), t('delete'), () => onDelete(entry.id),
+                <Button danger type="text" aria-label={t('pages.clients.deleteHwid')} icon={<DeleteOutlined aria-hidden />}
                   loading={deletingId === entry.id}
-                  disabled={
-                    entry.blocked ||
-                    clearing ||
-                    loading ||
-                    blockingId !== null ||
-                    deletingId !== null
-                  }
-                />
-              </Popconfirm>
+                  disabled={entry.blocked || clearing || loading || blockingId !== null || deletingId !== null} />)}
             </div>
           ))}
         </div>
       ) : (
         <Tag>{t('pages.clients.noHwids')}</Tag>
       )}
-    </Modal>
+    </ClientTaskModal>
+    </>
   );
 }

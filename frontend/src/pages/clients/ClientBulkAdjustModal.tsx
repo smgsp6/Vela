@@ -1,6 +1,7 @@
+import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Form, Input, InputNumber, Modal, Select, Tabs, message } from 'antd';
+import { Alert, Form, Input, InputNumber, Select, Tabs, message } from 'antd';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import {
@@ -130,7 +131,7 @@ export default function ClientBulkAdjustModal({
   return (
     <>
       {messageContextHolder}
-      <Modal
+      <ClientTaskModal
         open={open}
         title={t('pages.clients.bulkAdjustTitle', { count })}
         okText={t('confirm')}
@@ -218,7 +219,7 @@ export default function ClientBulkAdjustModal({
             />
           </Form>
         </FormProvider>
-      </Modal>
+      </ClientTaskModal>
     </>
   );
 }

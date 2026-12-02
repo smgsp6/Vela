@@ -38,6 +38,9 @@ export const routes: RouteObject[] = [
             ],
           };
         }
+        if (route.path === '/clients') {
+          return { path: 'clients', element, children: [{ path: 'actions/:task', element: null }] };
+        }
         return route.path === '/'
           ? { index: true, element }
           : { path: route.path.slice(1), element };

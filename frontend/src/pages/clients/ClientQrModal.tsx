@@ -1,8 +1,9 @@
+import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
 import { useClientWireguardDevices } from '@/hooks/useClientWireguardDevices';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { Alert, Button, Collapse, Empty, Modal, Segmented, Spin, Tag, Typography } from 'antd';
+import { Alert, Button, Collapse, Empty, Segmented, Spin, Tag, Typography } from 'antd';
 import { LockOutlined } from '@ant-design/icons';
 import { HttpUtil } from '@/utils';
 import type { HappLinkResult } from '@/generated/types';
@@ -321,11 +322,12 @@ function ClientQrModalContent({
     setHappAttempt((attempt) => attempt + 1);
   }, [canGenerateHapp]);
 
+  const clientTask = useContext(ClientTaskScope);
   const openHappSettings = useCallback(() => {
     // This path only exposes the operator gate; authorization and saving remain explicit in Settings.
-    onOpenChange(false);
+    if (!clientTask) onOpenChange(false);
     navigate(HAPP_SETTINGS_PATH);
-  }, [navigate, onOpenChange]);
+  }, [clientTask, navigate, onOpenChange]);
 
   const wgInbounds = useMemo(
     () => findWireguardInbounds(client, inboundsById),
@@ -565,7 +567,7 @@ function ClientQrModalContent({
   }
 
   return (
-    <Modal
+    <ClientTaskModal
       open={open}
       title={client ? `${t('qrCode')} — ${client.email}` : t('qrCode')}
       footer={null}
@@ -594,6 +596,6 @@ function ClientQrModalContent({
           />
         )}
       </Spin>
-    </Modal>
+    </ClientTaskModal>
   );
 }

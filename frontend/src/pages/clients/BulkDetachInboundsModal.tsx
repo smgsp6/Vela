@@ -1,6 +1,7 @@
+import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Modal, Select, Typography, message } from 'antd';
+import { Alert, Select, Typography, message } from 'antd';
 
 import { SelectAllClearButtons, selectTagRender } from '@/components/form';
 import type { InboundOption } from '@/hooks/useClients';
@@ -82,7 +83,7 @@ export default function BulkDetachInboundsModal({
   return (
     <>
       {messageContextHolder}
-      <Modal
+      <ClientTaskModal
         open={open}
         title={t('pages.clients.detachFromInboundsTitle', { count })}
         okText={t('pages.clients.detach')}
@@ -118,7 +119,7 @@ export default function BulkDetachInboundsModal({
             />
           </>
         )}
-      </Modal>
+      </ClientTaskModal>
     </>
   );
 }

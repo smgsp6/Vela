@@ -1,3 +1,4 @@
+import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -6,7 +7,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Space,
   Switch,
@@ -242,7 +242,7 @@ export default function ClientBulkAddModal({
   return (
     <>
       {messageContextHolder}
-      <Modal
+      <ClientTaskModal
         open={open}
         title={t('pages.clients.bulk')}
         okText={t('create')}
@@ -466,7 +466,7 @@ export default function ClientBulkAddModal({
             )}
           </Form>
         </FormProvider>
-      </Modal>
+      </ClientTaskModal>
     </>
   );
 }

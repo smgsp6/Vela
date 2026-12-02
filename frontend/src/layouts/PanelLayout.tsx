@@ -10,6 +10,7 @@ import CommandPalette from '@/components/command-palette/CommandPalette';
 import VelaBrandHeader from '@/components/VelaBrandHeader';
 import { MobilePanelNav } from '@/layouts/AppSidebar';
 import {
+  CLIENT_TASK_ROUTE,
   INBOUND_EDIT_ROUTE,
   INBOUND_NEW_ROUTE,
   INBOUND_TASK_ROUTE,
@@ -28,7 +29,8 @@ export default function PanelLayout() {
   const inboundEdit = useMatch(INBOUND_EDIT_ROUTE);
   const inboundNew = useMatch(INBOUND_NEW_ROUTE);
   const inboundTask = useMatch(INBOUND_TASK_ROUTE);
-  const inboundSubpage = Boolean(inboundEdit || inboundNew || inboundTask);
+  const clientTask = useMatch(CLIENT_TASK_ROUTE);
+  const phoneSubpage = Boolean(inboundEdit || inboundNew || inboundTask || clientTask);
   const backToMore = useCallback(() => {
     if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
     if ((state as PanelBackState | null)?.panelBackTo === '/more') void navigate(-1);
@@ -39,9 +41,9 @@ export default function PanelLayout() {
   useEffect(() => markTelegramReady(), []);
 
   useEffect(() => {
-    if (!isMobile || inboundSubpage || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
+    if (!isMobile || phoneSubpage || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
     return registerTelegramBackAction(backToMore);
-  }, [backToMore, inboundSubpage, isMobile, pathname]);
+  }, [backToMore, phoneSubpage, isMobile, pathname]);
 
   useEffect(() => {
     if (!window.matchMedia('(max-width: 768px)').matches) return;
@@ -61,7 +63,7 @@ export default function PanelLayout() {
       <div className="vela-panel-surface">
         {isMobile && <VelaBrandHeader panel />}
         <Outlet />
-        {isMobile && !inboundSubpage && <MobilePanelNav />}
+        {isMobile && !phoneSubpage && <MobilePanelNav />}
         {pullLabel && (
           <div className="vela-pull-indicator" role="status">
             {pullLabel}

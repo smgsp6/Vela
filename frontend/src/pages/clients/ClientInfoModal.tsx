@@ -1,8 +1,9 @@
+import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import ClientWireguardDevices from './ClientWireguardDevices';
 import { useClientWireguardDevices } from '@/hooks/useClientWireguardDevices';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Modal, Popover, Tag, Tooltip, message } from 'antd';
+import { Button, Divider, Popover, Tag, Tooltip, message } from 'antd';
 import {
   CopyOutlined,
   DownloadOutlined,
@@ -300,7 +301,7 @@ export default function ClientInfoModal({
   return (
     <>
       {messageContextHolder}
-      <Modal
+      <ClientTaskModal
         open={open}
         title={
           client
@@ -835,9 +836,10 @@ export default function ClientInfoModal({
             )}
           </>
         )}
-      </Modal>
+      </ClientTaskModal>
 
-      <Modal
+      <ClientTaskModal
+        detail
         open={ipsModalOpen}
         title={`${t('pages.inbounds.IPLimitlog')}${client?.email ? ` — ${client.email}` : ''}`}
         width={440}
@@ -893,7 +895,7 @@ export default function ClientInfoModal({
         ) : (
           <Tag>{t('tgbot.noIpRecord')}</Tag>
         )}
-      </Modal>
+      </ClientTaskModal>
 
       <ClientHwidListModal
         open={hwidsModalOpen}

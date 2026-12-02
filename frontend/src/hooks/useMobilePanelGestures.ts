@@ -67,7 +67,7 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
       }
       const page = content.closest('.vela-inbound-settings, .vela-mobile-panel-page');
       const button = (page ?? content).querySelector<HTMLButtonElement>(
-        page ? inboundBack : '.vela-inbound-batch-back',
+        page ? inboundBack : '.vela-inbound-batch-back, .vela-client-batch-back',
       );
       if ((page && !button) || button?.disabled) return;
       const touch = event.touches[0];
