@@ -124,3 +124,18 @@ REALITY 的目标、SNI 和 uTLS 同页显示。扫描继续走现有的目标�
 
 - [浅色截图](previews/vela-iphone14-security-light.png)
 - [深色截图](previews/vela-iphone14-security-dark.png)
+
+## 嗅探手机端
+
+「启用」、目标覆盖、「仅元数据」和「仅路由」共用一张卡。HTTP、TLS、QUIC 和 FakeDNS 同排点选，窄屏自动两列。排除的 IP 和域名在同一张卡，可用逗号或回车录入，也可逐项移除。关闭嗅探后页面只显示开关，重新开启可继续上一次编辑。关闭状态的保存请求仍只提交 `enabled: false`。
+
+按 Vela 的 `frontend/src/styles/vi.css` 和已验收的安全页核对。iPhone 14 的 390 × 844 CSS px 深浅视口中，左右边距和卡间距为 12 px，三个开关行高 52 px，设置标签 17 px，点击和输入区域至少 44 × 44 CSS px。本地 Chromium 另核对了中文文本录入、320 px 换行和减少透明度设置。截图只使用合成数据。
+
+回退点为 `84b000af3861a2d29ee8fc0dc804f8d39da0f421`。正式发布仍为 App 26，VPS 版本和 iPhone Telegram 真机待验。
+
+候选源码为 `8e03e6b5cbd2386632f7c6fbedb696c93931d71d`。GitHub 测试分支通过锁定依赖审查、类型检查、构建、Telegram 事件测试和深浅浏览器回归。验证范围包括目标多选、IP 与域名录入和移除、键盘先收再返回、关闭时收起控件，以及开关两种状态各自的提交数据。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46826825924)
+
+截图左侧为开启，右侧为关闭。
+
+- [浅色截图](previews/vela-iphone14-sniffing-light.png)
+- [深色截图](previews/vela-iphone14-sniffing-dark.png)
