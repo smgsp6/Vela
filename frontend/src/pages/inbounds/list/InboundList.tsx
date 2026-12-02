@@ -253,7 +253,6 @@ export default function InboundList({
             aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
             <ControlOutlined aria-hidden />
             <span>{t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}</span>
-            <RightOutlined aria-hidden />
           </button>
         </div>
         {nodeFilterOptions.length > 0 && (
@@ -281,7 +280,7 @@ export default function InboundList({
             </li>
           )}
           {visibleInbounds.length === 0 && (
-            <li className="card-empty" role="status">
+            <li className="vela-inbound-phone-empty" role="status">
               {searchKey.trim() || nodeFilter !== 'all'
                 ? t('pages.inbounds.mobile.noResults', { defaultValue: 'No matching inbounds' })
                 : t('noData')}

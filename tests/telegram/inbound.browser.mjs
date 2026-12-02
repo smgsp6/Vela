@@ -315,7 +315,11 @@ try {
     assert.equal(boxes.tools.y - boxes.card.bottom, 12);
     assert.equal(boxes.tools.x, boxes.card.x);
     assert.equal(boxes.tools.width, boxes.card.width);
-    assert.equal(boxes.actions.y, boxes.listHeader.bottom);
+    assert.equal(boxes.listHeader.x, boxes.tools.x);
+    assert.equal(boxes.actions.x - boxes.listHeader.x - boxes.listHeader.width, 12);
+    assert.equal(boxes.actions.x + boxes.actions.width, boxes.tools.x + boxes.tools.width);
+    assert.ok(Math.abs(boxes.listHeader.width - 2 * boxes.actions.width) <= 0.05);
+    assert.equal(boxes.actions.y, boxes.listHeader.y);
     assert.equal(boxes.listHeader.height, 52);
     assert.equal(boxes.searchButton.height, 44);
     assert.equal(boxes.actions.height, 52);
@@ -338,6 +342,7 @@ try {
       document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect().top,
       document.querySelector('.vela-inbound-summary').getBoundingClientRect().top,
       document.querySelector('.vela-inbound-phone-section').getBoundingClientRect().top,
+      document.querySelector('.vela-inbound-phone-actions').getBoundingClientRect().top,
       document.querySelector('.vela-inbound-phone-rows').getBoundingClientRect().top,
       document.querySelector('.inbounds-page .content-area').scrollTop,
     ]);
@@ -359,7 +364,7 @@ try {
     await search.fill('没有匹配的入站');
     assert.equal(await rows.count(), 0);
     const recordList = page.locator('.vela-inbound-phone-records');
-    assert.equal(await recordList.locator('.card-empty').textContent(), '没有匹配的入站');
+    assert.equal(await recordList.getByRole('status').textContent(), '没有匹配的入站');
     await search.fill('');
     assert.equal(await rows.count(), 3);
 
@@ -2670,7 +2675,7 @@ try {
     exposeFilterTargets = false;
     exposeCloneTargets = false;
     await page.goto(origin + '/panel/inbounds', { waitUntil: 'domcontentloaded' });
-    await recordList.locator('.card-empty').getByText('无数据。', { exact: true }).waitFor();
+    await recordList.getByRole('status').getByText('无数据。', { exact: true }).waitFor();
     const listAction = page.getByRole('button', { name: '入站操作', exact: true });
     await listAction.waitFor();
     assert.equal(await rows.count(), 0);
@@ -2717,7 +2722,7 @@ try {
       bulkConfirmation.getByRole('button', { name: '删除', exact: true }).click(),
     ]);
     await bulkConfirmation.waitFor({ state: 'hidden' });
-    await recordList.locator('.card-empty').waitFor();
+    await recordList.getByRole('status').waitFor();
     await batchBar.waitFor({ state: 'hidden' });
     assert.equal(await listAction.isVisible(), true);
     await openOperations();
