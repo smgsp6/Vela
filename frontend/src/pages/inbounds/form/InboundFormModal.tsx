@@ -2,7 +2,19 @@ import InboundMobileSettings from './InboundMobileSettings';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useRef, useState, useId } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import {
+  ApiOutlined,
+  CalendarOutlined,
+  CloudServerOutlined,
+  DashboardOutlined,
+  EditOutlined,
+  NodeIndexOutlined,
+  PoweroffOutlined,
+  RightOutlined,
+  ShareAltOutlined,
+  UnorderedListOutlined,
+} from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 
 import dayjs from 'dayjs';
@@ -210,6 +222,8 @@ interface InboundFormModalProps {
   availableNodesFetched?: boolean;
   editSection?: string;
   onEditSectionChange?: (section: string) => void;
+  editBasicDetail?: string;
+  onBasicDetailChange?: (key: string) => void;
   onEditNotice?: (notice: string) => void;
 }
 
@@ -271,13 +285,19 @@ export default function InboundFormModal({
   availableNodesFetched = true,
   editSection,
   onEditSectionChange,
+  editBasicDetail,
+  onBasicDetailChange,
   onEditNotice,
 }: InboundFormModalProps) {
   const { t } = useTranslation();
   const uid = useId();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [modal, modalContextHolder] = Modal.useModal();
-  const methods = useForm<InboundFormValues>({ defaultValues: buildAddModeValues() });
+  const useSettingsDirectory = editSection !== undefined && onEditSectionChange !== undefined;
+  const methods = useForm<InboundFormValues>({
+    defaultValues: buildAddModeValues(),
+    shouldFocusError: !useSettingsDirectory,
+  });
   const { errors: fieldErrors } = methods.formState;
   const setV = methods.setValue as unknown as (name: string, value: unknown) => void;
   const getV = methods.getValues as unknown as (name?: string) => unknown;
@@ -287,7 +307,6 @@ export default function InboundFormModal({
   const [scanning, setScanning] = useState(false);
   const [scanResult, setScanResult] = useState<RealityScanResult | null>(null);
   const { isMobile } = useMediaQuery();
-  const useSettingsDirectory = editSection !== undefined && onEditSectionChange !== undefined;
   const [localTab, setLocalTab] = useState('basic');
   const [advancedSlice, setAdvancedSlice] = useState('all');
   const invalidAdvancedDrafts = useRef(new Set<string>());
@@ -309,7 +328,7 @@ export default function InboundFormModal({
   const setActiveTab = onEditSectionChange ?? setLocalTab;
   const basicErrorField = editError?.basicField;
   const visibleEditError = basicErrorField &&
-    (activeTab === 'basic' || !fieldErrors[basicErrorField]) ? null : editError;
+    ((activeTab === 'basic' && editBasicDetail) || !fieldErrors[basicErrorField]) ? null : editError;
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -381,6 +400,11 @@ export default function InboundFormModal({
     protocol !== Protocols.TUNNEL &&
     protocol !== Protocols.TUIC;
 
+  const wEnabled = useWatch({ control, name: 'enable' });
+  const wRemark = useWatch({ control, name: 'remark' });
+  const wShareAddress = useWatch({ control, name: 'shareAddr' });
+  const wSortIndex = useWatch({ control, name: 'subSortIndex' });
+  const wExcludeFromSub = useWatch({ control, name: 'excludeFromSub' });
   const wPort = useWatch({ control, name: 'port' });
   const wListen = (useWatch({ control, name: 'listen' }) ?? '') as string;
   const isUdsListen = wListen.startsWith('/') || wListen.startsWith('@');
@@ -804,18 +828,26 @@ export default function InboundFormModal({
     </FormField>
   );
 
-  const basicConnection = (
+  const basicEnable = (
     <>
       {mode === 'add' && (
         <FormField name="enable" label={t('enable')} valueProp="checked">
           <Switch id="inbound-enable" />
         </FormField>
       )}
+    </>
+  );
 
+  const basicRemark = (
+    <>
       <FormField name="remark" label={t('pages.inbounds.remark')}>
         <Input placeholder={useSettingsDirectory ? t('pages.inbounds.form.basicRemarkPlaceholder') : undefined} />
       </FormField>
+    </>
+  );
 
+  const basicNode = (
+    <>
       {selectableNodes.length > 0 && isNodeEligible && (
         <FormField name="nodeId" label={t('pages.inbounds.deployTo')}>
           <Select
@@ -833,7 +865,11 @@ export default function InboundFormModal({
           />
         </FormField>
       )}
+    </>
+  );
 
+  const basicProtocol = (
+    <>
       <FormField name="protocol" label={t('pages.inbounds.protocol')}>
         {isMobile ? (
           <Select
@@ -850,7 +886,11 @@ export default function InboundFormModal({
           <NativeSelect id="protocol" disabled={mode === 'edit'} options={PROTOCOL_OPTIONS} />
         )}
       </FormField>
+    </>
+  );
 
+  const basicListen = (
+    <>
       <FormField
         name="listen"
         label={t('pages.inbounds.address')}
@@ -858,10 +898,10 @@ export default function InboundFormModal({
       >
         <Input placeholder={t(useSettingsDirectory ? 'pages.inbounds.form.basicListenAny' : 'pages.inbounds.monitorDesc')} />
       </FormField>
-
     </>
   );
-  const basicSharing = (
+
+  const basicShare = (
     <>
       {protocol !== Protocols.MTPROTO && (
         <>
@@ -896,7 +936,11 @@ export default function InboundFormModal({
           )}
         </>
       )}
+    </>
+  );
 
+  const basicSubscription = (
+    <>
       <FormField
         name="subSortIndex"
         label={t('pages.inbounds.form.subSortIndex')}
@@ -924,10 +968,10 @@ export default function InboundFormModal({
           <Switch />
         </FormField>
       )}
-
     </>
   );
-  const basicUsage = (
+
+  const basicTraffic = (
     <>
       <Form.Item
         htmlFor={`${uid}-totalFlow`}
@@ -983,7 +1027,11 @@ export default function InboundFormModal({
           <Switch />
         </FormField>
       )}
+    </>
+  );
 
+  const basicExpiry = (
+    <>
       <Form.Item
         htmlFor={`${uid}-expiryTime`}
         label={t('pages.inbounds.expireDate')}
@@ -1003,28 +1051,103 @@ export default function InboundFormModal({
     </>
   );
 
+  type BasicSetting = {
+    key: string;
+    label: string;
+    value: string;
+    icon: ReactNode;
+    content: ReactNode;
+    validation?: BasicValidatedField;
+    hidden?: boolean;
+  };
+  const basicEntries: BasicSetting[] = [
+    { key: 'enable', label: t('enable'), value: t(wEnabled ? 'enabled' : 'disabled'),
+      icon: <PoweroffOutlined />, content: basicEnable, hidden: mode !== 'add' },
+    { key: 'remark', label: t('pages.inbounds.remark'),
+      value: wRemark?.trim() || t('pages.inbounds.form.basicRemarkPlaceholder'),
+      icon: <EditOutlined />, content: basicRemark },
+    { key: 'node', label: t('pages.inbounds.deployTo'),
+      value: selectableNodes.find(({ id }) => id === wNodeId)?.name ?? t('pages.inbounds.localPanel'),
+      icon: <CloudServerOutlined />, content: basicNode, hidden: !nodeShareOptionAvailable },
+    { key: 'protocol', label: t('pages.inbounds.protocol'), value: protocol,
+      icon: <NodeIndexOutlined />, content: basicProtocol },
+    { key: 'listen', label: t('pages.inbounds.form.basicListenGroup'),
+      value: [wListen || t('pages.inbounds.form.basicListenAny'), !isUdsListen && wPort].filter(Boolean).join(' · '),
+      icon: <ApiOutlined />, content: <>{basicListen}{portField}</>, validation: 'port' },
+    { key: 'share', label: t('pages.inbounds.form.shareAddrStrategy'),
+      value: (shareAddrStrategy === 'custom' && wShareAddress?.trim()) ||
+        t(`pages.inbounds.form.shareAddrStrategyOptions.${shareAddrStrategy}`),
+      icon: <ShareAltOutlined />, content: basicShare, hidden: protocol === Protocols.MTPROTO,
+      validation: shareAddrStrategy === 'custom' ? 'shareAddr' : undefined },
+    { key: 'subscription', label: t('pages.inbounds.form.basicSubscriptionGroup'),
+      value: wExcludeFromSub ? t('pages.inbounds.form.excludeFromSub') :
+        t('pages.inbounds.form.basicSubscriptionOrder', { index: String(wSortIndex ?? 0) }),
+      icon: <UnorderedListOutlined />, content: basicSubscription },
+    { key: 'traffic', label: t('pages.inbounds.form.basicTrafficGroup'),
+      value: [
+        wTotal > 0 ? `${Math.round(wTotal / SizeFormatter.ONE_GB * 100) / 100} GB` :
+          t('pages.inbounds.form.basicUnlimited'),
+        t(`pages.inbounds.periodicTrafficReset.${trafficReset}`),
+      ].join(' · '),
+      icon: <DashboardOutlined />, content: basicTraffic,
+      validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined },
+    { key: 'expiry', label: t('pages.inbounds.expireDate'),
+      value: wExpiry > 0 ? dayjs(wExpiry).format('YYYY-MM-DD HH:mm') :
+        t('pages.inbounds.form.basicNeverExpires'),
+      icon: <CalendarOutlined />, content: basicExpiry },
+  ];
+  const basicSettings = basicEntries.filter(({ hidden }) => !hidden);
+  const activeBasicSetting = activeTab === 'basic' && editBasicDetail
+    ? basicSettings.find(({ key }) => key === editBasicDetail)
+    : undefined;
+  const mobileDetail = activeBasicSetting && {
+    key: activeBasicSetting.key,
+    label: activeBasicSetting.label,
+    back: () => onBasicDetailChange?.(''),
+    complete: async () => {
+      const { validation } = activeBasicSetting;
+      if (validation && !await methods.trigger(validation, { shouldFocus: false })) return;
+      onBasicDetailChange?.('');
+    },
+  };
+
   const basicTab = useSettingsDirectory ? (
-    <div className="vela-basic-cards">
-      <div className="vela-basic-card">
-        <h2>{t('pages.inbounds.form.basicConnectionGroup')}</h2>
-        {basicConnection}
-        {portField}
-      </div>
-      <div className="vela-basic-card">
-        <h2>{t('pages.inbounds.form.basicSharingGroup')}</h2>
-        {basicSharing}
-      </div>
-      <div className="vela-basic-card">
-        <h2>{t('pages.inbounds.form.basicUsageGroup')}</h2>
-        {basicUsage}
-      </div>
-    </div>
+    <>
+      {!activeBasicSetting && (
+        <div className="vela-basic-directory">
+          {basicSettings.map(({ key, label, value, icon, validation }) => (
+            <button key={key} type="button" data-basic-link={key} disabled={saving}
+              onClick={() => onBasicDetailChange?.(key)}>
+              <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
+              <span className="vela-basic-setting-label">
+                <span>{label}</span>
+                <span className="vela-basic-setting-value">
+                  {validation && fieldErrors[validation]?.message ? fieldErrors[validation]?.message : value}
+                </span>
+              </span>
+              <RightOutlined aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
+      {basicSettings.map(({ key, content }) => (
+        <div className="vela-basic-detail-card" key={key} data-basic-detail={key} hidden={key !== activeBasicSetting?.key}>
+          {content}
+        </div>
+      ))}
+    </>
   ) : (
     <>
-      {basicConnection}
-      {basicSharing}
+      {basicEnable}
+      {basicRemark}
+      {basicNode}
+      {basicProtocol}
+      {basicListen}
+      {basicShare}
+      {basicSubscription}
       {portField}
-      {basicUsage}
+      {basicTraffic}
+      {basicExpiry}
     </>
   );
 
@@ -1509,6 +1632,7 @@ export default function InboundFormModal({
                 onClose={onClose}
                 activeKey={activeTab}
                 creating={mode === 'add'}
+                detail={mobileDetail}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}
                 saveLabel={mode === 'add' ? t('create') : t('save')}

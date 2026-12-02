@@ -9,6 +9,7 @@ interface InboundMobileSettingsProps {
   title: string;
   activeKey: string;
   creating: boolean;
+  detail?: { key: string; label: string; complete: () => Promise<void>; back: () => void };
   sections: { key: string; label: ReactNode; children: ReactNode }[];
   onSectionChange: (key: string) => void;
   onClose: () => void;
@@ -31,6 +32,7 @@ export default function InboundMobileSettings({
   title,
   activeKey,
   creating,
+  detail,
   sections,
   onSectionChange,
   onClose,
@@ -43,15 +45,19 @@ export default function InboundMobileSettings({
   const scrollRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const savingNow = useRef(false);
+  const directoryOffsets = useRef(new Map<string, number>());
   const activeIndex = sections.findIndex(({ key }) => key === activeKey);
   const opened = sections[activeIndex];
   const inFlow = activeKey === 'basic' || (creating && !opened);
+  const detailKey = detail?.key;
   const errorSection = sections.find(({ key }) => key === error?.section && key !== activeKey);
 
   useLayoutEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = detailKey ? 0 : directoryOffsets.current.get(activeKey) ?? 0;
+    }
     headingRef.current?.focus({ preventScroll: true });
-  }, [activeKey]);
+  }, [activeKey, detailKey]);
 
   function hideKeyboard() {
     if (!dismissMobileKeyboard()) return false;
@@ -63,7 +69,7 @@ export default function InboundMobileSettings({
     if (savingNow.current || saving || hideKeyboard()) return;
     savingNow.current = true;
     try {
-      await onSave();
+      await (detail ? detail.complete() : onSave());
     } finally {
       savingNow.current = false;
     }
@@ -71,7 +77,8 @@ export default function InboundMobileSettings({
 
   function back() {
     if (savingNow.current || saving || hideKeyboard()) return;
-    if (activeKey) onSectionChange('');
+    if (detail) detail.back();
+    else if (activeKey) onSectionChange('');
     else onClose();
   }
 
@@ -80,7 +87,7 @@ export default function InboundMobileSettings({
 
   useEffect(() => {
     const viewport = scrollRef.current;
-    if (!viewport) return;
+    if (!viewport || detailKey) return;
     let drag: SectionDrag | undefined;
 
     function start(event: TouchEvent) {
@@ -142,7 +149,7 @@ export default function InboundMobileSettings({
       viewport.removeEventListener('touchend', finish);
       viewport.removeEventListener('touchcancel', finish);
     };
-  }, [activeKey]);
+  }, [activeKey, detailKey]);
 
   const backButton = (
     <button
@@ -159,7 +166,7 @@ export default function InboundMobileSettings({
   );
   const heading = (
     <>
-      <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{opened?.label ?? title}</h1>
+      <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{detail?.label ?? opened?.label ?? title}</h1>
       {error && (
         <div className="vela-inbound-settings-feedback" role="alert" tabIndex={0}>
           {errorSection && <>{errorSection.label} · </>}
@@ -184,7 +191,15 @@ export default function InboundMobileSettings({
           <div className="vela-inbound-settings-title">{heading}</div>
         </header>
       )}
-      <div className="vela-inbound-settings-scroll" ref={scrollRef}>
+      <div
+        className="vela-inbound-settings-scroll"
+        ref={scrollRef}
+        onClickCapture={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-basic-link], [data-section-link]')) {
+            directoryOffsets.current.set(activeKey, event.currentTarget.scrollTop);
+          }
+        }}
+      >
         {inFlow && <header className="vela-inbound-flow-heading">{heading}</header>}
         {!opened && (
           <nav className={inFlow ? 'vela-inbound-flow-directory' : 'vela-inbound-settings-directory'} aria-label={title}>
@@ -214,7 +229,7 @@ export default function InboundMobileSettings({
           onClick={save}
         >
           <span className="vela-inbound-settings-save-label">
-            {saving ? <LoadingOutlined aria-hidden /> : saveLabel}
+            {saving ? <LoadingOutlined aria-hidden /> : detail ? t('done') : saveLabel}
           </span>
           <span className="vela-inbound-settings-done-label">{t('done')}</span>
         </button>

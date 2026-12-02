@@ -86,6 +86,7 @@ type InboundTask = 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 
 interface EditNavigation {
   fromList?: boolean;
   fromSettings?: boolean;
+  fromBasic?: boolean;
 }
 
 function InboundSubpage({ task, children }: { task?: string; children: ReactNode }) {
@@ -126,7 +127,7 @@ export default function InboundsPage() {
   const taskMatch = useMatch(INBOUND_TASK_ROUTE);
   const formMatch = editMatch ?? newMatch;
   const navigate = useNavigate();
-  const { key: entryKey, state: navigationState } = useLocation();
+  const { key: entryKey, state: navigationState, search } = useLocation();
   const formPage = isMobile && formMatch !== null;
   const taskPage = isMobile && taskMatch !== null;
   const subpageOpen = formPage || taskPage;
@@ -134,6 +135,7 @@ export default function InboundsPage() {
   const creating = formPage && newMatch !== null;
   const editId = formPage && editMatch ? Number(editMatch.params.inboundId) : null;
   const editSection = formPage ? formMatch?.params.section ?? '' : '';
+  const editBasicDetail = editSection === 'basic' ? new URLSearchParams(search).get('field') ?? '' : '';
   const editBase = creating ? '/inbounds/new' : `/inbounds/${editId}/edit`;
   const editHistory = navigationState as EditNavigation | null;
   const listViewport = useRef<HTMLElement>(null);
@@ -301,6 +303,23 @@ export default function InboundsPage() {
       state: {
         fromList: editHistory?.fromList,
         fromSettings: !editSection || editHistory?.fromSettings,
+      } satisfies EditNavigation,
+    });
+  }
+
+  function goToBasicDetail(detail: string) {
+    if (!detail && editHistory?.fromBasic) {
+      void navigate(-1);
+      return;
+    }
+    void navigate({
+      pathname: `${editBase}/basic`,
+      search: detail ? new URLSearchParams({ field: detail }).toString() : '',
+    }, {
+      replace: Boolean(editBasicDetail),
+      state: {
+        ...editHistory,
+        fromBasic: detail ? !editBasicDetail || editHistory?.fromBasic : false,
       } satisfies EditNavigation,
     });
   }
@@ -1240,6 +1259,8 @@ export default function InboundsPage() {
                 availableNodesFetched={nodesFetched}
                 editSection={editSection}
                 onEditSectionChange={goToEditSection}
+                editBasicDetail={editBasicDetail}
+                onBasicDetailChange={goToBasicDetail}
                 onEditNotice={setEditNotice}
               />
             </LazyMount>

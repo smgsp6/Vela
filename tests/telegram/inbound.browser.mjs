@@ -304,13 +304,29 @@ try {
     const nextHeading = await sections.nth(1).textContent();
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/1/edit/basic');
+    const basicDirectory = editor.locator('.vela-basic-directory:visible');
+    const basicLink = (key) => basicDirectory.locator(`[data-basic-link="${key}"]`);
+    const basicDetail = (key) => editor.locator(`[data-basic-detail="${key}"]:visible`);
+    const backToBasic = async (button = editBack) => {
+      await button.click();
+      await basicDirectory.waitFor();
+      assert.equal(new URL(page.url()).searchParams.has('field'), false);
+    };
+    const finishBasic = () => backToBasic(editSave);
+    const openBasicDetail = async (key) => {
+      await basicLink(key).click();
+      await basicDetail(key).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('field'), key);
+      assert.equal(await basicDirectory.isVisible(), false);
+      assert.equal(await editor.locator('[data-basic-detail]:visible').count(), 1);
+    };
     const basicScroll = editor.locator('.vela-inbound-settings-scroll');
     const basicLayout = () => editor.evaluate((settings) => {
       const body = settings.querySelector('.vela-inbound-settings-scroll');
       const heading = body.querySelector('.vela-inbound-flow-heading');
       const brand = document.querySelector('.vela-brand-header[data-panel]');
       const footer = settings.querySelector('footer');
-      const cards = Array.from(body.querySelectorAll('.vela-basic-card'), (card) => card.getBoundingClientRect());
+      const cards = Array.from(body.querySelectorAll('[data-basic-link]'), (card) => card.getBoundingClientRect());
       return {
         scrollTop: body.getBoundingClientRect().top,
         brandBottom: brand.getBoundingClientRect().bottom,
@@ -331,49 +347,52 @@ try {
     assert.equal(basicStart.oldHeaderCount, 0);
     assert.match(basicStart.bottomMask, /linear-gradient/);
     assert.equal(basicStart.footerTop, basicStart.bodyBottom);
-    assert.deepEqual(basicStart.gaps, [12, 12]);
-    await page.screenshot({ path: output + '/' + theme + '-basic-start-rebuilt.png', animations: 'disabled' });
-    await basicScroll.evaluate((scroll) => { scroll.scrollTop = 88; });
-    const basicMoved = await basicLayout();
-    assert.equal(basicMoved.contentTop, basicStart.contentTop - 88);
-    assert.equal(basicMoved.brandBottom, basicStart.brandBottom);
-    assert.equal(basicMoved.footerTop, basicStart.footerTop);
-    await page.screenshot({ path: output + '/' + theme + '-basic-scroll-rebuilt.png', animations: 'disabled' });
-    await basicScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
+    assert.ok(basicStart.gaps.length >= 6);
+    assert.ok(basicStart.gaps.every((gap) => gap === 12), JSON.stringify(basicStart.gaps));
+    assert.equal(await editor.locator('[data-basic-detail]:visible').count(), 0);
+    const basicRows = await basicDirectory.locator('button').evaluateAll((buttons) => buttons.map((button) => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      const [icon, text, arrow] = button.children;
+      const [title, value] = text.children;
+      const center = (element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.top + rect.height / 2 - y;
+      };
+      return {
+        width, height,
+        titleSize: getComputedStyle(title).fontSize,
+        valueSize: getComputedStyle(value).fontSize,
+        textStart: text.getBoundingClientRect().left - x,
+        iconStart: icon.getBoundingClientRect().left - x,
+        iconCenter: center(icon),
+        arrowCenter: center(arrow),
+        arrowEnd: x + width - arrow.getBoundingClientRect().right,
+        textGap: value.getBoundingClientRect().top - title.getBoundingClientRect().bottom,
+      };
+    }));
+    assert.deepEqual(basicRows, basicRows.map(() => basicRows[0]), JSON.stringify(basicRows));
+    assert.equal(basicRows[0].height, 68);
+    assert.equal(basicRows[0].titleSize, '17px');
+    assert.equal(basicRows[0].valueSize, '15px');
+    assert.equal(basicRows[0].textGap, 3);
+    assert.equal(basicRows[0].iconCenter, 34);
+    assert.equal(basicRows[0].arrowCenter, 34);
+    console.log(theme, 'Vela basic directory row', JSON.stringify(basicRows[0]));
+    await page.screenshot({ path: output + '/' + theme + '-basic-directory.png', animations: 'disabled' });
     const remark = editor.getByRole('textbox', { name: '备注' });
+    await openBasicDetail('remark');
     await remark.fill('中文草稿');
     await remark.blur();
-    const fieldMetrics = await editor.locator('.vela-inbound-app-fields:visible').evaluate((form) => (
-      Array.from(form.querySelectorAll('.ant-form-item')).slice(0, 4).map((row) => {
-        const label = row.querySelector('.ant-form-item-label > label');
-        const field = row.querySelector('.ant-input, .ant-input-number, .vela-form-choice, .native-select');
-        const labelStyle = getComputedStyle(label);
-        const labelRect = label.getBoundingClientRect();
-        const fieldRect = field.getBoundingClientRect();
-        return {
-          labelFont: labelStyle.fontSize,
-          sameRow: Math.abs((labelRect.top + labelRect.height / 2) - (fieldRect.top + fieldRect.height / 2)) <= 1,
-          rowHeight: row.getBoundingClientRect().height,
-          labelGap: fieldRect.left - labelRect.right,
-          controlHeight: fieldRect.height,
-        };
-      })
-    ));
-    assert.equal(fieldMetrics.length, 4);
-    for (const row of fieldMetrics) {
-      assert.equal(row.labelFont, '17px');
-      assert.equal(row.sameRow, true, JSON.stringify(row));
-      assert.ok(row.labelGap >= 8, JSON.stringify(row));
-      assert.ok(row.rowHeight >= 52 && row.rowHeight <= 54, JSON.stringify(row));
-      assert.ok(row.controlHeight >= 44, JSON.stringify(row));
-    }
     assert.equal(await remark.evaluate((input) => getComputedStyle(input).fontSize), '16px');
-    console.log(theme, 'Vela inbound field measurements', JSON.stringify(fieldMetrics));
+    assert.ok((await remark.boundingBox()).height >= 44);
+    await finishBasic();
+    assert.match(await basicLink('remark').textContent(), /中文草稿/);
     const touchInput = await context.newCDPSession(page);
     const swipeSection = async (dx, dy) => {
       const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
       // Start inside the card edge and clear of every input and option.
-      const start = { x: 31, y: Math.round(form.y + 2) };
+      const directory = await basicDirectory.isVisible();
+      const start = { x: 31, y: Math.round(form.y + (directory ? 74 : 2)) };
       if (dx < 0) start.x = 345;
       const trace = await page.evaluate(({ x, y }) => {
         const target = document.elementFromPoint(x, y);
@@ -397,7 +416,7 @@ try {
     await page.waitForURL('**/panel/inbounds/1/edit/protocol');
     await swipeSection(110, 3);
     await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
-    assert.equal(await remark.inputValue(), '中文草稿');
+    assert.match(await basicLink('remark').textContent(), /中文草稿/);
     await swipeSection(-20, 110);
     assert.equal(await editor.locator('h1').textContent(), baseHeading);
     await touchInput.detach();
@@ -410,7 +429,9 @@ try {
       await sections.first().waitFor();
     }
     await sections.first().click();
-    assert.equal(await remark.inputValue(), '中文草稿');
+    assert.match(await basicLink('remark').textContent(), /中文草稿/);
+    await openBasicDetail('listen');
+    await page.screenshot({ path: output + '/' + theme + '-basic-listen-detail.png', animations: 'disabled' });
     const port = editor.getByRole('spinbutton', { name: '端口', exact: true });
     await port.evaluate((input) => input.focus({ preventScroll: true }));
     await page.evaluate(() => window.setPreviewViewport(435, 16));
@@ -436,14 +457,13 @@ try {
     assert.equal(await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => scroll.scrollTop), 0);
 
     await editBack.click();
-    await editBack.click();
-    assert.equal(await editor.isVisible(), true);
-    await page.waitForURL('**/panel/inbounds/1/edit/basic');
-    assert.equal(await remark.inputValue(), '中文草稿');
+    assert.equal(await basicDetail('listen').isVisible(), true);
     assert.equal(await port.evaluate((input) => input === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await page.screenshot({ path: output + '/' + theme + '-fields.png', animations: 'disabled' });
+    await backToBasic();
+    assert.match(await basicLink('remark').textContent(), /中文草稿/);
+    await openBasicDetail('remark');
     await remark.focus();
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
@@ -453,13 +473,16 @@ try {
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
 
+    assert.equal(await basicDetail('remark').isVisible(), true);
+    await finishBasic();
+
     const editorPositions = () => page.evaluate(() => Object.fromEntries([
       '.vela-brand-header[data-panel]',
       '.vela-inbound-flow-heading',
       '.vela-inbound-flow-heading h1',
       '.vela-inbound-settings-save',
       '.vela-inbound-settings-scroll',
-      '.vela-inbound-app-fields:not([hidden]) .ant-form-item',
+      '.vela-basic-directory > button',
     ].map((selector) => {
       const item = document.querySelector(selector);
       const { top, left, width, height } = item.getBoundingClientRect();
@@ -467,10 +490,7 @@ try {
     })));
     await page.screenshot({ path: output + '/' + theme + '-before-save.png', animations: 'disabled' });
     const scroll = editor.locator('.vela-inbound-settings-scroll');
-    assert.equal(await scroll.evaluate((element) => {
-      element.scrollTop = 72;
-      return element.scrollTop;
-    }), 72);
+    await scroll.evaluate((element) => { element.scrollTop = 72; });
     const beforeFailure = await editorPositions();
     const editRequest = (response) => response.url().endsWith('/inbounds/update/1');
     const failedUpdate = page.waitForResponse(editRequest);
@@ -509,7 +529,7 @@ try {
     const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
     assert.equal(rejectedEdits.length, 1);
     assert.equal(new URLSearchParams(rejectedEdits[0].body).get('remark'), '中文草稿');
-    assert.equal(await remark.inputValue(), '中文草稿');
+    assert.match(await basicLink('remark').textContent(), /中文草稿/);
     updateSucceeds = true;
     await Promise.all([page.waitForResponse(editRequest), editSave.click()]);
     await editor.waitFor({ state: 'hidden' });
@@ -776,6 +796,7 @@ try {
       await editBack.click();
       await page.waitForURL('**/panel/inbounds/new');
     };
+    await openBasicDetail('protocol');
     await protocol.click();
     const protocolPage = page.locator('.vela-inbound-page-host .vela-form-picker');
     const protocolSearch = protocolPage.getByRole('searchbox');
@@ -796,7 +817,7 @@ try {
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     await pickerBack.click();
     await protocolPage.waitFor({ state: 'hidden' });
-    await page.waitForURL('**/panel/inbounds/new/basic');
+    assert.equal(new URL(page.url()).searchParams.get('field'), 'protocol');
     await protocol.click();
     await page.screenshot({ path: output + '/' + theme + '-protocol-picker.png', animations: 'disabled' });
     const options = page.locator('.vela-form-picker .vela-form-picker-options button');
@@ -805,6 +826,7 @@ try {
     for (let index = 0; index < 14; index += 1) {
       const name = (await options.nth(index).textContent()).trim();
       await options.nth(index).click();
+      await finishBasic();
       await backToCreate();
       const keys = await editor.locator('[data-section-link]').evaluateAll(
         (links) => links.map((link) => link.dataset.sectionLink),
@@ -924,18 +946,23 @@ try {
       }
       protocolSections[name] = keys;
       await openSection('basic');
+      await openBasicDetail('protocol');
       await protocol.click();
     }
     assert.equal(Object.keys(protocolSections).length, 14);
     console.log('inbound protocol sections', JSON.stringify(protocolSections));
     await options.filter({ hasText: /^VLESS$/i }).click();
+    await finishBasic();
+    await openBasicDetail('remark');
     await remark.fill('合成新增草稿');
-    await remark.blur();
+    await finishBasic();
+    await openBasicDetail('expiry');
     const expiry = editor.locator('input[type="datetime-local"]:visible');
     const expiryInput = '2033-01-02T03:04';
     const expiryMillis = await page.evaluate((input) => new Date(input).getTime(), expiryInput);
     await expiry.fill(expiryInput);
     await expiry.blur();
+    await finishBasic();
     await backToCreate();
     const transport = await openSection('stream');
     const network = transport.locator('select').first();
@@ -1003,13 +1030,13 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-advanced.png', animations: 'disabled' });
     await backToCreate();
     await openSection('basic');
-    assert.equal(await remark.inputValue(), '合成新增草稿');
-    assert.equal(await expiry.inputValue(), expiryInput);
+    assert.match(await basicLink('remark').textContent(), /合成新增草稿/);
+    assert.match(await basicLink('expiry').textContent(), /2033-01-02 03:04/);
     await page.screenshot({ path: output + '/' + theme + '-create.png', animations: 'disabled' });
     const createRequest = (response) => response.url().endsWith('/inbounds/add');
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
     await dismissFailure('创建失败，请稍后重试。');
-    assert.equal(await remark.inputValue(), '合成新增草稿');
+    assert.match(await basicLink('remark').textContent(), /合成新增草稿/);
     const createBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/add').body);
     assert.equal(createBody.get('remark'), '合成新增草稿');
     assert.equal(createBody.get('protocol'), 'vless');
@@ -1071,26 +1098,34 @@ try {
     const reset = basic.getByLabel('流量重置', { exact: true });
     const resetDay = basic.getByRole('spinbutton', { name: '每月重置日', exact: true });
     const preserve = basic.getByRole('switch', { name: '保留用户用量', exact: true });
+    await openBasicDetail('enable');
     assert.equal(await enable.getAttribute('aria-checked'), 'true');
     await enable.click();
+    await finishBasic();
+    await openBasicDetail('protocol');
     await protocol.click();
     await options.filter({ hasText: /^MTPROTO$/i }).click();
-    assert.equal(await strategy.count(), 0);
-    assert.equal(await shareAddress.count(), 0);
+    await finishBasic();
+    assert.equal(await basicLink('share').count(), 0);
+    await openBasicDetail('subscription');
     assert.equal(await disableFlow.count(), 0);
+    await finishBasic();
+    await openBasicDetail('protocol');
     await protocol.click();
     await options.filter({ hasText: /^VLESS$/i }).click();
+    await finishBasic();
+    await openBasicDetail('node');
     await deploy.click();
     assert.equal(await picker.getByRole('button', { name: /离线样例/ }).isDisabled(), true);
     await picker.getByRole('button', { name: '演示节点', exact: true }).click();
     await deploy.getByText('演示节点', { exact: true }).waitFor();
-    await strategy.selectOption({ label: '节点地址' });
-    assert.equal(await shareAddress.count(), 0);
     await deploy.click();
     await picker.getByRole('button', { name: '清除', exact: true }).click();
     await deploy.getByText('本地面板', { exact: true }).waitFor();
     await deploy.click();
     await picker.getByRole('button', { name: '演示节点', exact: true }).click();
+    await finishBasic();
+    await openBasicDetail('listen');
     await listen.fill('@vela-fixture');
     await port.fill('0');
     await port.blur();
@@ -1100,27 +1135,37 @@ try {
     assert.equal(await port.getAttribute('aria-valuemin'), '1');
     await port.fill('45678');
     await port.blur();
+    await finishBasic();
+    assert.match(await basicLink('listen').textContent(), /192.0.2.10 · 45678/);
+    await openBasicDetail('share');
+    await strategy.selectOption({ label: '节点地址' });
+    assert.equal(await shareAddress.count(), 0);
     await strategy.selectOption({ label: '自定义' });
     await shareAddress.fill('https://edge.example.invalid:443');
     await shareAddress.blur();
     const beforeBasic = posts.filter((post) => post.key === 'inbounds/add').length;
+    await editSave.click();
+    const shareError = basicDetail('share').locator('.ant-form-item-explain-error').filter({ hasText: '不带协议和端口' });
+    await shareError.waitFor();
+    assert.equal(await shareAddress.getAttribute('aria-invalid'), 'true');
+    assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
+    await backToBasic();
     await backToCreate();
     await editSave.click();
     await editor.getByRole('alert').filter({ hasText: '请检查自定义分享地址' }).waitFor();
     await openSection('basic');
-    await editSave.click();
-    const shareError = basic.locator('.ant-form-item-explain-error').filter({ hasText: '不带协议和端口' });
-    await shareError.waitFor();
-    assert.equal(await shareAddress.getAttribute('aria-invalid'), 'true');
-    assert.equal(await editor.locator('.vela-inbound-settings-feedback').count(), 0);
-    assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
+    await openBasicDetail('share');
     await shareAddress.fill('edge.example.invalid');
     await shareAddress.blur();
     await shareError.waitFor({ state: 'hidden' });
+    await finishBasic();
+    await openBasicDetail('subscription');
     await sort.fill('3');
     await sort.blur();
     await exclude.click();
     await disableFlow.click();
+    await finishBasic();
+    await openBasicDetail('traffic');
     await total.fill('2');
     await total.blur();
     assert.equal(await resetDay.count(), 0);
@@ -1136,52 +1181,63 @@ try {
     await resetDay.fill('23');
     await resetDay.blur();
     await preserve.click();
+    await page.screenshot({ path: output + '/' + theme + '-basic-traffic-detail.png', animations: 'disabled' });
+    await finishBasic();
+    await basicScroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const scrollBeforeExpiry = await basicScroll.evaluate((el) => el.scrollTop);
+    assert.ok(scrollBeforeExpiry > 0, 'the directory can scroll');
+    await openBasicDetail('expiry');
+    assert.equal(await basicScroll.evaluate((el) => el.scrollTop), 0);
     await expiry.fill(expiryInput);
     await expiry.blur();
     await basic.locator('.vela-native-date').getByRole('button').click();
     assert.equal(await expiry.inputValue(), '');
     await expiry.fill(expiryInput);
     await expiry.blur();
-    await backToCreate();
+    await finishBasic();
+    assert.equal(await basicScroll.evaluate((el) => el.scrollTop), scrollBeforeExpiry);
     assert.equal(await editor.locator('.vela-inbound-settings-feedback').count(), 0);
-    await openSection('basic');
-    assert.equal(await shareAddress.inputValue(), 'edge.example.invalid');
-    assert.equal(await resetDay.inputValue(), '23');
-    assert.equal(await expiry.inputValue(), expiryInput);
-
+    assert.match(await basicLink('share').textContent(), /edge.example.invalid/);
+    assert.match(await basicLink('traffic').textContent(), /2 GB · 每月/);
+    assert.match(await basicLink('expiry').textContent(), /2033-01-02 03:04/);
+    assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
     const switchMetrics = [];
-    for (const name of ['启用', '从订阅中排除', '禁用 XTLS flow', '保留用户用量']) {
-      const toggle = basic.getByRole('switch', { name, exact: true });
-      await toggle.scrollIntoViewIfNeeded();
-      const measured = await toggle.evaluate((element) => {
-        const row = element.closest('.ant-form-item');
-        const label = row.querySelector('label');
-        const { x, y, width, height } = element.getBoundingClientRect();
-        const mid = y + height / 2;
-        const labelRect = label.getBoundingClientRect();
-        return {
-          rowHeight: row.getBoundingClientRect().height,
-          labelSize: getComputedStyle(label).fontSize,
-          sameCenter: Math.abs(labelRect.top + labelRect.height / 2 - mid) <= 1,
-          hit44: [-21, 21].every((offset) =>
-            document.elementFromPoint(x + width / 2, mid + offset)?.closest('[role="switch"]') === element &&
-            document.elementFromPoint(x + width / 2 + offset, mid)?.closest('[role="switch"]') === element,
-          ),
-        };
-      });
-      assert.ok(measured.rowHeight >= 52 && measured.rowHeight <= 54, name + JSON.stringify(measured));
-      assert.equal(measured.labelSize, '17px', name);
-      assert.equal(measured.sameCenter, true, name);
-      assert.equal(measured.hit44, true, name);
-      switchMetrics.push([name, measured]);
+    for (const [key, names] of [
+      ['enable', ['启用']],
+      ['subscription', ['从订阅中排除', '禁用 XTLS flow']],
+      ['traffic', ['保留用户用量']],
+    ]) {
+      await openBasicDetail(key);
+      for (const name of names) {
+        const toggle = basicDetail(key).getByRole('switch', { name, exact: true });
+        await toggle.scrollIntoViewIfNeeded();
+        const measured = await toggle.evaluate((element) => {
+          const row = element.closest('.ant-form-item');
+          const label = row.querySelector('label');
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const mid = y + height / 2;
+          const labelRect = label.getBoundingClientRect();
+          return {
+            rowHeight: row.getBoundingClientRect().height,
+            labelSize: getComputedStyle(label).fontSize,
+            sameCenter: Math.abs(labelRect.top + labelRect.height / 2 - mid) <= 1,
+            hit44: [-21, 21].every((offset) =>
+              document.elementFromPoint(x + width / 2, mid + offset)?.closest('[role="switch"]') === element &&
+              document.elementFromPoint(x + width / 2 + offset, mid)?.closest('[role="switch"]') === element,
+            ),
+          };
+        });
+        assert.ok(measured.rowHeight >= 52, name + JSON.stringify(measured));
+        assert.equal(measured.labelSize, '17px', name);
+        assert.equal(measured.sameCenter, true, name);
+        assert.equal(measured.hit44, true, name);
+        switchMetrics.push([name, measured]);
+      }
+      await finishBasic();
     }
     console.log(theme, 'Vela basic switch measurements', JSON.stringify(switchMetrics));
-    await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => {
-      scroll.scrollTop = scroll.scrollHeight;
-    });
-    await page.screenshot({ path: output + '/' + theme + '-basic-traffic.png', animations: 'disabled' });
-    await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => { scroll.scrollTop = 0; });
-    await page.screenshot({ path: output + '/' + theme + '-basic-network.png', animations: 'disabled' });
+    await basicScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
+    await page.screenshot({ path: output + '/' + theme + '-basic-create-directory.png', animations: 'disabled' });
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
     await page.waitForURL('**/panel/inbounds');
     const basicBody = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/add').body);
@@ -1206,9 +1262,13 @@ try {
 
     await page.goto(origin + '/panel/inbounds/1/edit/basic', { waitUntil: 'domcontentloaded' });
     await basic.waitFor();
+    assert.equal(await basicLink('enable').count(), 0);
+    await openBasicDetail('protocol');
     assert.equal(await protocol.isDisabled(), true);
+    await backToBasic();
+    await openBasicDetail('node');
     assert.equal(await deploy.isDisabled(), true);
-    assert.equal(await enable.count(), 0);
+    await backToBasic();
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     assert.deepEqual(errors, []);
