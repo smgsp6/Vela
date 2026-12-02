@@ -2,6 +2,7 @@ import { finalMaskSections } from '@/lib/xray/forms/transport/FinalMaskForm';
 import { mobileStreamGroups, type StreamGroup } from './transport/mobileStreamGroups';
 import MobileSockopt from './transport/MobileSockopt';
 import InboundMobileSettings from './InboundMobileSettings';
+import { inboundFieldIssues, mobileInboundIssues, tabForValidationPath, type MobileInboundIssue, type BasicValidatedField } from './mobileValidation';
 import InboundSettingField from './InboundSettingField';
 import { mobileProtocolGroups } from './protocols/mobileProtocolGroups';
 import MobileProtocolFallbacks from './protocols/MobileProtocolFallbacks';
@@ -180,46 +181,7 @@ function isValidShareAddrInput(value: string): boolean {
   return SHARE_ADDR_HOSTNAME_RE.test(v);
 }
 
-interface RhfValidationIssue {
-  path: PropertyKey[];
-  message: string;
-}
-
-function firstRhfValidationIssue(
-  value: unknown,
-  path: PropertyKey[] = [],
-): RhfValidationIssue | null {
-  if (!value || typeof value !== 'object') return null;
-  const record = value as Record<string, unknown>;
-  // `type` is what marks a react-hook-form leaf FieldError; anything else is a group.
-  if ('type' in record) {
-    return { path, message: typeof record.message === 'string' ? record.message : '' };
-  }
-  for (const key of Object.keys(record)) {
-    const issue = firstRhfValidationIssue(record[key], [...path, key]);
-    if (issue) return issue;
-  }
-  return null;
-}
-
-function tabForValidationPath(path: PropertyKey[]): string {
-  if (path[0] === 'settings') return 'protocol';
-  if (path[0] === 'sniffing') return 'sniffing';
-  if (path[0] === 'streamSettings') {
-    if (path[1] === 'security' || path[1] === 'realitySettings' || path[1] === 'tlsSettings')
-      return 'security';
-    return 'stream';
-  }
-  return 'basic';
-}
-
-const BASIC_VALIDATED_FIELDS = {
-  shareAddr: 'pages.inbounds.form.shareAddr',
-  port: 'pages.inbounds.port',
-  trafficResetDay: 'pages.inbounds.periodicTrafficResetDay',
-} as const;
-
-type BasicValidatedField = keyof typeof BASIC_VALIDATED_FIELDS;
+type MobileValidation = { issues: MobileInboundIssue[]; source: 'schema' | 'field' | 'rule' | 'draft'; draft?: string };
 
 interface InboundFormModalProps {
   open: boolean;
@@ -231,7 +193,7 @@ interface InboundFormModalProps {
   availableNodes?: NodeRecord[];
   availableNodesFetched?: boolean;
   editSection?: string;
-  onEditSectionChange?: (section: string) => void;
+  onEditSectionChange?: (section: string, detail?: string) => void;
   editDetail?: string;
   onDetailChange?: (key: string) => void;
   onEditNotice?: (notice: string) => void;
@@ -308,7 +270,6 @@ export default function InboundFormModal({
     defaultValues: buildAddModeValues(),
     shouldFocusError: !useSettingsDirectory,
   });
-  const { errors: fieldErrors } = methods.formState;
   const setV = methods.setValue as unknown as (name: string, value: unknown) => void;
   const getV = methods.getValues as unknown as (name?: string) => unknown;
   const control = methods.control;
@@ -321,14 +282,47 @@ export default function InboundFormModal({
   const [advancedSlice, setAdvancedSlice] = useState('all');
   const [invalidAdvancedDrafts, setInvalidAdvancedDrafts] = useState<Set<string>>(() => new Set());
   const invalidXDriveTemplate = useRef(false);
-  const [editError, setEditError] = useState<{
-    text: string;
-    section?: string;
-    invalidStreamTemplate?: boolean;
-    invalidJsonSlice?: string;
-    basicField?: BasicValidatedField;
-    securityField?: FieldPath<InboundFormValues>;
-  } | null>(null);
+  const [validation, setValidation] = useState<MobileValidation | null>(null);
+  const [failure, setFailure] = useState<{ text: string; saving: boolean } | null>(null);
+  const activeTab = editSection ?? localTab;
+  const editBasicDetail = activeTab === 'basic' ? editDetail : undefined;
+  const setActiveTab = onEditSectionChange ?? setLocalTab;
+  const activeIssues = validation?.source === 'field'
+    ? validation.issues.filter(({ field }) =>
+      !field || methods.getFieldState(field as FieldPath<InboundFormValues>, methods.formState).invalid)
+    : validation?.issues;
+
+  useEffect(() => {
+    if (validation?.source !== 'schema') return;
+    let pending: ReturnType<typeof setTimeout>;
+    const unsubscribe = methods.subscribe({
+      formState: { values: true },
+      callback: () => {
+        clearTimeout(pending);
+        pending = setTimeout(() => {
+          const values = methods.getValues();
+          const result = InboundFormSchema.safeParse(values);
+          setValidation((current) => {
+            if (current !== validation) return current;
+            if (result.success) return null;
+            const issues = mobileInboundIssues(result.error.issues, values, t);
+            const same = issues.length === current.issues.length && issues.every((issue, index) =>
+              issue.field === current.issues[index].field && issue.text === current.issues[index].text);
+            return same ? current : { ...current, issues };
+          });
+        }, 180);
+      },
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(pending);
+    };
+  }, [methods, t, validation]);
+
+  function clearDraftIssue(draft: string) {
+    setValidation((current) => current?.source === 'draft' && current.draft === draft ? null : current);
+  }
+
   const trackAdvancedDraft = (key: string) => useSettingsDirectory
     ? (invalid: boolean) => {
         setInvalidAdvancedDrafts((current) => {
@@ -338,19 +332,10 @@ export default function InboundFormModal({
           else next.delete(key);
           return next;
         });
-        if (!invalid) {
-          setEditError((previous) => previous?.invalidJsonSlice === key ? null : previous);
-        }
+        if (!invalid) clearDraftIssue(key);
       }
     : undefined;
-  const activeTab = editSection ?? localTab;
-  const editBasicDetail = activeTab === 'basic' ? editDetail : undefined;
-  const setActiveTab = onEditSectionChange ?? setLocalTab;
-  const basicErrorField = editError?.basicField;
-  const basicErrorResolved = basicErrorField &&
-    ((activeTab === 'basic' && editBasicDetail) || !fieldErrors[basicErrorField]);
-  const securityErrorResolved = editError?.securityField && !methods.getFieldState(editError.securityField).invalid;
-  const visibleEditError = basicErrorResolved || securityErrorResolved ? null : editError;
+
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -367,7 +352,8 @@ export default function InboundFormModal({
 
   function reportError(text: string, section?: string) {
     if (useSettingsDirectory) {
-      setEditError({ text, section });
+      if (section) setValidation({ source: 'rule', issues: [{ text, section }] });
+      else setFailure({ text, saving: false });
     } else {
       if (section) setLocalTab(section);
       messageApi.error(text);
@@ -375,16 +361,8 @@ export default function InboundFormModal({
   }
 
   function reportSaveFailure(text: string) {
-    if (!useSettingsDirectory) {
-      reportError(text);
-      return;
-    }
-    modal.error({
-      title: t('somethingWentWrong'),
-      content: text,
-      okText: t('confirm'),
-      mask: { closable: false },
-    });
+    if (useSettingsDirectory) setFailure({ text, saving: true });
+    else reportError(text);
   }
 
   const selectableNodes = (availableNodes || []).filter((n) => n.enable);
@@ -737,7 +715,8 @@ export default function InboundFormModal({
     const parsed = InboundFormSchema.safeParse(values);
     if (!parsed.success) {
       const issues = parsed.error.issues;
-      reportError(formatInboundValidation(issues, values, t), tabForValidationPath(issues[0].path));
+      if (useSettingsDirectory) setValidation({ source: 'schema', issues: mobileInboundIssues(issues, values, t) });
+      else reportError(formatInboundValidation(issues, values, t), tabForValidationPath(issues[0].path));
       return;
     }
     if (saving) return;
@@ -805,56 +784,40 @@ export default function InboundFormModal({
     }
   };
 
-  /*
-   * Field errors render inline, but every tab is force-rendered, so an error on
-   * a hidden tab looks like a dead Save button — jump to it and say what broke.
-   */
   const submitForm = methods.handleSubmit(saveValues, (errors) => {
-    const issue = firstRhfValidationIssue(errors);
-    if (!issue) return;
-    const field = issue.path[0];
-    if (useSettingsDirectory && typeof field === 'string' && Object.hasOwn(BASIC_VALIDATED_FIELDS, field)) {
-      const basicField = field as BasicValidatedField;
-      setEditError({
-        basicField,
-        section: 'basic',
-        text: t('pages.inbounds.toasts.checkBasicField', { field: t(BASIC_VALIDATED_FIELDS[basicField]) }),
-      });
-      return;
+    const issues = inboundFieldIssues(errors);
+    const [first] = issues;
+    if (!first) return;
+    const values = methods.getValues();
+    if (useSettingsDirectory) {
+      setValidation({ source: 'field', issues: mobileInboundIssues(issues, values, t) });
+    } else {
+      reportError(formatInboundIssue(first, values, t), tabForValidationPath(first.path));
     }
-    const section = tabForValidationPath(issue.path);
-    const text = formatInboundIssue(issue, methods.getValues(), t);
-    if (useSettingsDirectory && section === 'security') {
-      setEditError({ text, section, securityField: issue.path.join('.') as FieldPath<InboundFormValues> });
-      return;
-    }
-    reportError(text, section);
   });
 
   function submit() {
     if (useSettingsDirectory) {
+      setFailure(null);
       if (network === 'xdrive' && getV('streamSettings.xdriveSettings.service') === 'template' && invalidXDriveTemplate.current) {
-        setEditError({
-          text: t('pages.inbounds.form.xdrive.templateInvalid'),
-          section: 'stream',
-          invalidStreamTemplate: true,
-        });
+        setValidation({ source: 'draft', draft: 'xdrive-template', issues: [{
+          text: t('pages.inbounds.form.xdrive.templateInvalid'), section: 'stream', detail: 'connection',
+        }] });
         return Promise.resolve();
       }
       const invalidSlice = advancedItems.find(({ key }) => invalidAdvancedDrafts.has(key));
       if (invalidSlice) {
         setAdvancedSlice(invalidSlice.key);
-        setEditError({
+        setValidation({ source: 'draft', draft: invalidSlice.key, issues: [{
           text: t('pages.inbounds.advanced.invalidDraft', {
             slice: invalidSlice.label,
             defaultValue: '{slice}: fix the JSON before saving.',
           }),
           section: 'advanced',
-          invalidJsonSlice: invalidSlice.key,
-        });
+        }] });
         return Promise.resolve();
       }
-      setEditError(null);
+      setValidation(null);
     }
     return submitForm();
   }
@@ -1246,7 +1209,7 @@ export default function InboundFormModal({
 
   const basicTab = useSettingsDirectory ? (
     <div className={activeBasicSetting ? undefined : 'vela-basic-directory'}>
-      {basicSettings.map(({ key, label, link, content, validation }) => (
+      {basicSettings.map(({ key, label, link, content }) => (
         <Fragment key={key}>
           {!activeBasicSetting && link && (
             <button type="button" data-basic-link={key} disabled={saving} onClick={() => onDetailChange?.(key)}>
@@ -1258,7 +1221,7 @@ export default function InboundFormModal({
               <RightOutlined aria-hidden />
             </button>
           )}
-          <div data-basic-detail={key} data-basic-inline={!link || undefined} data-basic-field={validation}
+          <div data-basic-detail={key} data-basic-inline={!link || undefined}
             hidden={activeBasicSetting ? key !== activeBasicSetting.key : Boolean(link)}>
             {key === 'protocol' || key === 'node' ? content : (
               <div className={link ? 'vela-basic-fields' : 'vela-basic-fields vela-inline-settings'}>{content}</div>
@@ -1435,7 +1398,7 @@ export default function InboundFormModal({
    */
   const onNetworkChange = (next: string) => {
     invalidXDriveTemplate.current = false;
-    setEditError((previous) => previous?.invalidStreamTemplate ? null : previous);
+    clearDraftIssue('xdrive-template');
     const ALL = [
       'tcpSettings',
       'kcpSettings',
@@ -1507,7 +1470,7 @@ export default function InboundFormModal({
     ? mobileStreamGroups(t, {
         network, protocol, rawHttp, onInvalidTemplate: (invalid) => {
           invalidXDriveTemplate.current = invalid;
-          if (!invalid) setEditError((previous) => previous?.invalidStreamTemplate ? null : previous);
+          if (!invalid) clearDraftIssue('xdrive-template');
         },
       })
     : [];
@@ -1956,7 +1919,10 @@ export default function InboundFormModal({
                 saveLabel={mode === 'add' ? t('create') : t('save')}
                 saving={saving}
                 onSave={submit}
-                error={visibleEditError}
+                issues={activeIssues}
+                onOpenIssue={(issue) => setActiveTab(issue.section, issue.detail)}
+                failure={failure}
+                onDismissFailure={() => setFailure(null)}
               />
             </MobileChoiceContext>
           </FormProvider>

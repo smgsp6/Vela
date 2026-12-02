@@ -436,6 +436,7 @@ try {
     assert.equal(await page.locator('.inbounds-page').isVisible(), false);
     const editBack = editor.locator('.vela-inbound-settings-back');
     const editSave = editor.locator('.vela-inbound-settings-save');
+    const validation = editor.locator('[data-inbound-validation]');
     const editControls = await editSave.evaluate((button) => {
       const style = getComputedStyle(button);
       const { width, height } = button.getBoundingClientRect();
@@ -688,32 +689,24 @@ try {
     await editSave.evaluate((button) => button.click());
     await failedUpdate;
     await editSave.getByText('保存', { exact: true }).waitFor();
-    const saveError = page.getByRole('dialog').filter({ hasText: '保存失败，请稍后重试。' });
+    const saveError = page.getByRole('dialog', { name: '入站保存失败', exact: true });
     await saveError.getByText('保存失败，请稍后重试。', { exact: true }).waitFor();
-    const errorIcon = saveError.locator('.ant-modal-confirm-body > .anticon');
+    const errorIcon = saveError.locator('.vela-inbound-failure-message > .anticon');
     assert.equal(await errorIcon.evaluate((icon) => getComputedStyle(icon).color), alertPink);
-    await page.waitForFunction(() => {
-      const card = document.querySelector('.ant-modal-confirm-error .ant-modal-container');
-      if (!card) return false;
-      const modal = card.closest('.ant-modal');
-      const wrap = modal.closest('.ant-modal-wrap');
-      const { left, right, top, bottom } = card.getBoundingClientRect();
-      const topElement = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
-      return getComputedStyle(modal).opacity === '1' &&
-        getComputedStyle(wrap).opacity === '1' &&
-        !modal.className.includes('ant-zoom') &&
-        card.contains(topElement);
-    });
+    assert.equal(await page.locator('.ant-modal-confirm-error').count(), 0);
     const dialogOffset = await saveError.evaluate((dialog) => {
-      const card = dialog.querySelector('.ant-modal-container').getBoundingClientRect();
-      const safeArea = dialog.closest('.ant-modal-wrap').getBoundingClientRect();
-      return card.top + card.height / 2 - (safeArea.top + safeArea.height / 2);
+      const card = dialog.getBoundingClientRect();
+      const layer = dialog.parentElement;
+      const safeArea = layer.getBoundingClientRect();
+      const style = getComputedStyle(layer);
+      return card.top + card.height / 2 -
+        (safeArea.top + safeArea.height / 2 + (parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / 2);
     });
     assert.ok(Math.abs(dialogOffset) <= 1, JSON.stringify(dialogOffset));
     assert.deepEqual(await editorPositions(), beforeFailure, 'save errors keep the layout and scroll position');
     assert.equal(await page.locator('.ant-message-notice').count(), 0);
     await page.screenshot({ path: output + '/' + theme + '-save-error.png' });
-    await saveError.getByRole('button', { name: '确定' }).click();
+    await saveError.getByRole('button', { name: '关闭', exact: true }).click();
     await saveError.waitFor({ state: 'hidden' });
     assert.deepEqual(await editorPositions(), beforeFailure, 'dismissing the save dialog keeps the editor position');
     const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
@@ -1762,7 +1755,7 @@ try {
     await closeStreamGroup(editSave);
     const postCountWithInvalidTemplate = posts.filter(({ key }) => key === 'inbounds/add').length;
     await editSave.click();
-    await editor.getByRole('alert').waitFor();
+    await validation.waitFor();
     assert.equal(posts.filter(({ key }) => key === 'inbounds/add').length, postCountWithInvalidTemplate);
     await openStreamGroup('connection');
     assert.equal(await template.inputValue(), '{"config":');
@@ -2239,9 +2232,9 @@ try {
     await slice.selectOption({ label: '传输' });
     await backToCreate();
     await editSave.click();
-    await editor.getByRole('alert').filter({ hasText: '设置的 JSON 无效' }).waitFor();
+    await validation.getByRole('button', { name: /设置的 JSON 无效/ }).click();
+    await page.waitForURL('**/panel/inbounds/new/advanced');
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, 0);
-    await openSection('advanced');
     assert.equal(await advancedJson.inputValue(), '{"settings":');
     await advancedJson.fill('{"settings":[]}');
     await advancedJson.blur();
@@ -2252,7 +2245,7 @@ try {
     await advancedJson.fill(settings);
     await advancedJson.blur();
     assert.equal(await advancedJson.getAttribute('aria-invalid'), null);
-    await editor.locator('.vela-inbound-settings-feedback').waitFor({ state: 'hidden' });
+    await validation.waitFor({ state: 'hidden' });
     await page.screenshot({ path: output + '/' + theme + '-advanced.png', animations: 'disabled' });
     await slice.selectOption({ label: '全部' });
     const fullInbound = JSON.parse(await advancedJson.inputValue());
@@ -2270,7 +2263,8 @@ try {
     assert.equal(await wsPath.inputValue(), '/vela-preview');
     const createRequest = (response) => response.url().endsWith('/inbounds/add');
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
-    await dismissFailure('创建失败，请稍后重试。');
+    const createFailure = page.getByRole('dialog', { name: '入站保存失败', exact: true });
+    await createFailure.getByText('创建失败，请稍后重试。', { exact: true }).waitFor();
     assert.equal(await wsHost.inputValue(), 'ws.example.invalid');
     assert.equal(await wsPath.inputValue(), '/vela-preview');
     const createBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/add').body);
@@ -2300,7 +2294,7 @@ try {
       domainsExcluded: ['domain:preview.example.invalid'],
     });
     addSucceeds = true;
-    await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
+    await Promise.all([page.waitForResponse(createRequest), createFailure.getByRole('button', { name: '重试', exact: true }).click()]);
     await page.waitForURL('**/panel/inbounds');
     await page.goto(origin + '/panel/inbounds/1/edit/basic', { waitUntil: 'domcontentloaded' });
     await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
@@ -2402,8 +2396,8 @@ try {
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
     await backToCreate();
     await editSave.click();
-    await editor.getByRole('alert').filter({ hasText: '请检查自定义分享地址' }).waitFor();
-    await openSection('basic');
+    await validation.getByRole('button', { name: /请检查自定义分享地址/ }).click();
+    await page.waitForURL('**/panel/inbounds/new/basic');
     await basicInline('share');
     await shareAddress.fill('edge.example.invalid');
     await shareAddress.blur();
@@ -2456,7 +2450,7 @@ try {
     assert.equal(await expiry.inputValue(), '');
     await expiry.fill(expiryInput);
     await expiry.blur();
-    assert.equal(await editor.locator('.vela-inbound-settings-feedback').count(), 0);
+    assert.equal(await validation.count(), 0);
     assert.equal(await shareAddress.inputValue(), 'edge.example.invalid');
     assert.equal(await total.inputValue(), '2');
     assert.equal(await reset.inputValue(), 'monthly');
@@ -2605,6 +2599,53 @@ try {
     await nodeChoice.filter({ hasText: '本机（此面板）' }).click();
     await page.waitForURL('**/panel/inbounds');
     assert.deepEqual(await rows.evaluateAll((items) => items.map((row) => row.dataset.inboundId)), ['1', '3']);
+
+    await page.goto(origin + '/panel/inbounds/new/basic', { waitUntil: 'domcontentloaded' });
+    await basicDirectory.waitFor();
+    await openBasicDetail('protocol');
+    await options.filter({ hasText: /^hysteria$/i }).click();
+    await basicDirectory.waitFor();
+    const hysteriaDraft = '合成 Hysteria 入站';
+    await remark.fill(hysteriaDraft);
+    await remark.blur();
+    const beforeHysteria = posts.filter(({ key }) => key === 'inbounds/add').length;
+    await editSave.click();
+    const certIssue = validation.getByRole('button', { name: /第 1 组缺少 TLS 证书/ });
+    const keyIssue = validation.getByRole('button', { name: /第 1 组缺少 TLS 私钥/ });
+    await certIssue.waitFor();
+    assert.equal(await keyIssue.count(), 1);
+    assert.equal(await validation.getByRole('listitem').count(), 2);
+    assert.equal(await validation.getByText(/另有/).count(), 0);
+    const noticeBounds = await validation.boundingBox();
+    assert.ok(noticeBounds.x >= 0 && noticeBounds.x + noticeBounds.width <= 390);
+    const issueButtonBounds = await keyIssue.boundingBox();
+    assert.ok(issueButtonBounds.height >= 44);
+    const noticeColor = await validation.locator('h2 .anticon').evaluate((icon) => getComputedStyle(icon).color);
+    assert.equal(noticeColor, alertPink);
+    await page.screenshot({ path: output + '/' + theme + '-validation-hysteria-basic.png', animations: 'disabled' });
+    await keyIssue.click();
+    await page.waitForURL('**/panel/inbounds/new/security?field=certificates');
+    const hysteriaCert = editor.locator('[data-security-detail="certificates"]:visible');
+    const keyPath = hysteriaCert.getByLabel('私钥', { exact: true });
+    await keyPath.waitFor();
+    const target = hysteriaCert.locator('[data-inbound-field$=".keyFile"]');
+    assert.equal(await target.evaluate((element) => element === document.activeElement), true);
+    assert.notEqual(await keyPath.evaluate((element) => element === document.activeElement), true);
+    await page.screenshot({ path: output + '/' + theme + '-validation-hysteria-certificate.png', animations: 'disabled' });
+    await keyPath.fill('/etc/vela-fixture/hysteria-key.pem');
+    await keyPath.blur();
+    await keyIssue.waitFor({ state: 'hidden' });
+    assert.equal(await certIssue.isVisible(), true);
+    const certPath = hysteriaCert.getByLabel('公钥', { exact: true });
+    await certPath.fill('/etc/vela-fixture/hysteria-cert.pem');
+    await certPath.blur();
+    await validation.waitFor({ state: 'hidden' });
+    await editBack.click();
+    await page.waitForURL('**/panel/inbounds/new/security');
+    await backToCreate();
+    await openSection('basic');
+    assert.equal(await remark.inputValue(), hysteriaDraft);
+    assert.equal(posts.filter(({ key }) => key === 'inbounds/add').length, beforeHysteria);
 
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);

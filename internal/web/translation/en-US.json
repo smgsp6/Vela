@@ -748,6 +748,15 @@
         "shortIds": "Short IDs",
         "realityTargetHint": "Required. Must include a port (e.g. example.com:443). Without a port Xray-core refuses to start.",
         "realityTargetRequired": "REALITY target is required",
+        "mobileFeedback": {
+          "checkSettings": "Check settings",
+          "locateField": "Find field",
+          "missingCertificate": "TLS certificate {index} is missing",
+          "missingKey": "TLS certificate {index} is missing its private key",
+          "goTo": "Go to",
+          "saveFailed": "Could not save inbound",
+          "retry": "Retry"
+        },
         "tlsCertificateRequired": "Import a TLS certificate or enter its file path before saving",
         "tlsPrivateKeyRequired": "Import the TLS private key or enter its file path before saving",
         "tlsServerCertificateRequired": "TLS requires at least one server certificate with its private key (encipherment or issue)",

@@ -706,6 +706,15 @@
         "shortIds": "Short IDs",
         "realityTargetHint": "必填。必須包含連接埠（例如 example.com:443）。沒有連接埠時 Xray-core 將無法啟動。",
         "realityTargetRequired": "REALITY 目標為必填項",
+        "mobileFeedback": {
+          "checkSettings": "檢查設定",
+          "locateField": "定位欄位",
+          "missingCertificate": "第 {index} 組缺少 TLS 憑證",
+          "missingKey": "第 {index} 組缺少 TLS 私鑰",
+          "goTo": "前往",
+          "saveFailed": "入站儲存失敗",
+          "retry": "重試"
+        },
         "tlsCertificateRequired": "請先匯入 TLS 憑證或填寫憑證檔案路徑，再儲存入站",
         "tlsPrivateKeyRequired": "請先匯入 TLS 私鑰或填寫私鑰檔案路徑，再儲存入站",
         "tlsServerCertificateRequired": "TLS 至少需要一組包含私鑰的伺服器憑證（encipherment 或 issue）",

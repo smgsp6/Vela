@@ -213,7 +213,7 @@ export default function InboundSettingField(props: SettingFieldProps) {
   }
 
   return (
-    <div className="vela-basic-field" data-kind={props.kind}>
+    <div className="vela-basic-field" data-kind={props.kind} data-inbound-field={name} tabIndex={-1}>
       <label htmlFor={id}>{label}</label>
       {input}
       {note && <p id={`${id}-note`}>{note}</p>}

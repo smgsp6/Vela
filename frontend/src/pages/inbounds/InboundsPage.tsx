@@ -53,6 +53,7 @@ import { useInbounds } from './useInbounds';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
 import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
+import InboundMobileFailure from './InboundMobileFailure';
 import { InboundList } from './list';
 import { isInboundMultiUser } from './list/helpers';
 import { MobileInboundOperationGroup, MobileInboundOperationRow } from './list/MobileInboundOperationRows';
@@ -213,6 +214,7 @@ export default function InboundsPage() {
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [selectingInbounds, setSelectingInbounds] = useState(false);
+  const [importFailure, setImportFailure] = useState<string | null>(null);
   const { confirm: confirmInbound, dialog: confirmationDialog } = useInboundConfirmation(isMobile, modal, messageApi);
 
   useEffect(() => {
@@ -305,13 +307,20 @@ export default function InboundsPage() {
     }
   }
 
-  function goToEditSection(section: string) {
+  function goToEditSection(section: string, detail?: string) {
     if (!section) {
       if (editHistory?.fromSettings) void navigate(-1);
       else void navigate(editBase, { replace: true, state: { fromList: editHistory?.fromList } });
       return;
     }
-    void navigate(`${editBase}/${section}`, {
+    if (section === editSection && detail) {
+      goToEditDetail(detail);
+      return;
+    }
+    void navigate({
+      pathname: `${editBase}/${section}`,
+      search: detail ? new URLSearchParams({ field: detail }).toString() : '',
+    }, {
       replace: Boolean(editSection),
       state: {
         fromList: editHistory?.fromList,
@@ -687,18 +696,11 @@ export default function InboundsPage() {
           await refresh();
           return true;
         }
-        if (isMobile) {
-          modal.error({
-            title: t('somethingWentWrong'),
-            content: msg?.msg || t('somethingWentWrong'),
-            okText: t('confirm'),
-            mask: { closable: false },
-          });
-        }
+        if (isMobile) setImportFailure(msg?.msg || t('somethingWentWrong'));
         return false;
       },
     });
-  }, [isMobile, modal, openPrompt, refresh, t]);
+  }, [isMobile, openPrompt, refresh, t]);
 
   const onAddInbound = useCallback(() => {
     setFormDbInbound(null);
@@ -1266,6 +1268,7 @@ export default function InboundsPage() {
     <ConfigProvider theme={inboundTheme}>
       {messageContextHolder}
       {modalContextHolder}
+      {isMobile && importFailure && <InboundMobileFailure text={importFailure} onClose={() => setImportFailure(null)} />}
       <Layout
         className={`inbounds-page${isDark ? ' is-dark' : ''}${isUltra ? ' is-ultra' : ''}`}
         inert={subpageOpen}

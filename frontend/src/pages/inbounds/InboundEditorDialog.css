@@ -95,3 +95,24 @@
     color: var(--vi-muted);
   }
 }
+
+.vela-inbound-failure-message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-failure-message .anticon {
+  color: var(--vi-danger);
+}
+
+.vela-inbound-failure-message p {
+  margin: 0;
+}
+
+.vela-inbound-failure .vela-mobile-panel-footer button[data-retry] {
+  background: var(--vela-main-button);
+  color: var(--vela-main-ink);
+}

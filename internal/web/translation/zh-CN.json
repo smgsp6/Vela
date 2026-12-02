@@ -774,6 +774,15 @@
         "shortIds": "Short IDs",
         "realityTargetHint": "必填。必须包含端口（例如 example.com:443）。没有端口时 Xray-core 将无法启动。",
         "realityTargetRequired": "REALITY 目标为必填项",
+        "mobileFeedback": {
+          "checkSettings": "检查配置",
+          "locateField": "定位字段",
+          "missingCertificate": "第 {index} 组缺少 TLS 证书",
+          "missingKey": "第 {index} 组缺少 TLS 私钥",
+          "goTo": "前往",
+          "saveFailed": "入站保存失败",
+          "retry": "重试"
+        },
         "tlsCertificateRequired": "请先导入 TLS 证书或填写证书文件路径，再保存入站",
         "tlsPrivateKeyRequired": "请先导入 TLS 私钥或填写私钥文件路径，再保存入站",
         "tlsServerCertificateRequired": "TLS 至少需要一组包含私钥的服务端证书（encipherment 或 issue）",
