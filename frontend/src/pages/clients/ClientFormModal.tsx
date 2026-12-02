@@ -1,3 +1,4 @@
+import ClientIpLogRecords from '@/components/clients/ClientIpLogRecords';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { RightOutlined } from '@ant-design/icons';
 import ClientTaskModal from '@/components/clients/ClientTaskModal';
@@ -19,7 +20,6 @@ import {
   Space,
   Switch,
   Tabs,
-  Tag,
   Tooltip,
   Typography,
   message,
@@ -1037,6 +1037,7 @@ export default function ClientFormModal({
                 <Form.Item label={t('pages.clients.expiryTime')} htmlFor={`${uid}-expiry`}>
                   <DateTimePicker
                     id={`${uid}-expiry`}
+                    nativeOnMobile
                     value={expiryDayjs}
                     onChange={(d) => methods.setValue('expiryDate', d ? d.valueOf() : 0)}
                   />
@@ -1622,39 +1623,14 @@ export default function ClientFormModal({
           >
             {t('pages.clients.clearAll')}
           </Button>,
+          ...(!isMobile ? [
           <Button key="close" type="primary" onClick={() => setIpsModalOpen(false)}>
             {t('close')}
           </Button>,
+          ] : []),
         ]}
       >
-        {clientIps.length > 0 ? (
-          <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-            {clientIps.map((entry, idx) => (
-              <Tag
-                key={idx}
-                color="blue"
-                style={{
-                  display: 'block',
-                  width: 'fit-content',
-                  maxWidth: '100%',
-                  marginBottom: 6,
-                  padding: '2px 8px',
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                }}
-              >
-                {entry.ip}
-                {entry.time ? ` (${entry.time})` : ''}
-                {entry.node ? (
-                  <span style={{ marginInlineStart: 6, opacity: 0.85, fontWeight: 600 }}>
-                    @ {entry.node}
-                  </span>
-                ) : null}
-              </Tag>
-            ))}
-          </div>
-        ) : (
-          <Tag>{t('tgbot.noIpRecord')}</Tag>
-        )}
+        <ClientIpLogRecords entries={clientIps} mobile={isMobile} />
       </ClientTaskModal>
 
       <ClientHwidListModal

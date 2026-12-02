@@ -13,6 +13,7 @@ interface QrPanelProps {
   downloadName?: string;
   size?: number;
   showQr?: boolean;
+  mobilePage?: boolean;
 }
 
 async function svgToPngBlob(svgEl: SVGSVGElement | null, size: number): Promise<Blob | null> {
@@ -61,6 +62,7 @@ export default function QrPanel({
   downloadName = '',
   size = 360,
   showQr = true,
+  mobilePage = false,
 }: QrPanelProps) {
   const { t } = useTranslation();
   const [messageApi, messageContextHolder] = message.useMessage();
@@ -92,6 +94,35 @@ export default function QrPanel({
     const svgEl = qrRef.current?.querySelector('svg') as SVGSVGElement | null;
     const blob = await svgToPngBlob(svgEl, size);
     if (blob) downloadImageBlob(blob, remark);
+  }
+
+  const code = (
+    <QRCode
+      className="qr-code"
+      value={value}
+      size={size}
+      errorLevel="L"
+      marginSize={2}
+      type="svg"
+      bordered={false}
+      color="#000000"
+      bgColor="#ffffff"
+    />
+  );
+
+  if (mobilePage) {
+    return (
+      <div className="vela-mobile-qr">
+        {messageContextHolder}
+        {remark && <p>{remark}</p>}
+        {showQr && <div ref={qrRef} className="qr-panel-canvas">{code}</div>}
+        <div className="vela-mobile-qr-actions">
+          <button type="button" onClick={copy}><CopyOutlined aria-hidden /> {t('copy')}</button>
+          {showQr && <button type="button" onClick={downloadImage}><PictureOutlined aria-hidden /> {t('downloadImage')}</button>}
+          {downloadName && <button type="button" onClick={download}><DownloadOutlined aria-hidden /> {t('download')}</button>}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -141,17 +172,7 @@ export default function QrPanel({
           onKeyDown={(event) => activateOnKey(copyImage)(event)}
         >
           <Tooltip title={t('copy')}>
-            <QRCode
-              className="qr-code"
-              value={value}
-              size={size}
-              errorLevel="L"
-              marginSize={2}
-              type="svg"
-              bordered={false}
-              color="#000000"
-              bgColor="#ffffff"
-            />
+            {code}
           </Tooltip>
         </div>
       )}

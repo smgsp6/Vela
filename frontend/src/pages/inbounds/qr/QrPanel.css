@@ -38,3 +38,50 @@
   height: auto;
   max-width: 360px;
 }
+
+.vela-mobile-qr {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: 14px;
+}
+
+.vela-mobile-qr p {
+  margin: 0;
+  color: var(--vi-muted);
+  overflow-wrap: anywhere;
+}
+
+.vela-mobile-qr .qr-code {
+  max-inline-size: 100%;
+  block-size: auto !important;
+  aspect-ratio: 1;
+  cursor: auto;
+  line-height: 0;
+}
+
+.vela-mobile-qr .qr-panel-canvas {
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.vela-mobile-qr .qr-code svg {
+  width: 100%;
+  height: auto;
+}
+
+.vela-mobile-qr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vela-mobile-qr-actions button {
+  min-block-size: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 12px;
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  font: inherit;
+}

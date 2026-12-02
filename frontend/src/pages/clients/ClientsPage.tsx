@@ -369,7 +369,12 @@ export default function ClientsPage() {
   const location = useLocation();
   const taskMatch = useMatch(CLIENT_TASK_ROUTE);
   const task = isMobile ? taskMatch?.params.task : undefined;
-  const taskState = location.state as { fromClients?: boolean; email?: string; fromClientForm?: boolean } | null;
+  const taskState = location.state as {
+    fromClients?: boolean;
+    email?: string;
+    fromClientForm?: boolean;
+    clientDetailOrigin?: string;
+  } | null;
   const selecting = clientSelectionTasks.includes(task ?? '');
   const taskVisible = Boolean(task && task !== 'batch');
   const listViewport = useRef<HTMLElement>(null);
@@ -1687,15 +1692,15 @@ export default function ClientsPage() {
     if (isMobile && !open) closeClientTask();
     else setOpen(open);
   };
-  const closeFormDialog = (open: boolean) => {
-    if (!open && isMobile && taskState?.fromClientForm) {
+  const closeTaskAfterSubmit = (setOpen: (open: boolean) => void, fromDetail?: boolean) => (open: boolean) => {
+    if (!open && isMobile && fromDetail) {
       if (entry.current !== location.key) return;
       entry.current = '';
-      if (taskState.fromClients) void navigate(-2);
+      if (taskState?.fromClients) void navigate(-2);
       else void navigate('/clients', { replace: true });
       return;
     }
-    closeDialog(setFormOpen)(open);
+    closeDialog(setOpen)(open);
   };
   const formVisible = formOpen || task === 'new';
   const dialogTasks = new Set([
@@ -1726,7 +1731,7 @@ export default function ClientsPage() {
             groups={allGroups}
             save={onSave}
             resetTraffic={resetTraffic}
-            onOpenChange={closeFormDialog}
+            onOpenChange={closeTaskAfterSubmit(setFormOpen, taskState?.fromClientForm)}
             mobileSection={mobileFormSection} onMobileSectionChange={onClientFormSection}
           />
         </LazyMount>
@@ -1766,7 +1771,7 @@ export default function ClientsPage() {
           <ClientBulkAdjustModal
             open={bulkAdjustOpen}
             count={selectedRowKeys.length}
-            onOpenChange={closeDialog(setBulkAdjustOpen)}
+            onOpenChange={closeTaskAfterSubmit(setBulkAdjustOpen, taskState?.clientDetailOrigin === 'adjust')}
             onSubmit={async (addDays, addBytes, flow, limitHwid, adTag, externalLinks) => {
               const msg = await bulkAdjust(
                 [...selectedRowKeys],
@@ -2055,7 +2060,7 @@ export default function ClientsPage() {
                         )
                       }
                     >
-                      <div className={isMobile ? 'filter-bar mobile' : 'filter-bar'}>
+                      <div className="filter-bar">
                         <Input
                           value={searchKey}
                           onChange={(e) => setSearchKey(e.target.value)}

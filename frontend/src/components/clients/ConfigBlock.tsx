@@ -1,5 +1,6 @@
 import { useContext, useState, type MouseEvent } from 'react';
 import ClientTaskModal, { ClientTaskScope } from './ClientTaskModal';
+import { ClientMobileEntry, ClientMobileGroup } from './ClientMobileCards';
 import { useTranslation } from 'react-i18next';
 import { Button, Collapse, Popover, Tag, Tooltip, message } from 'antd';
 import { CopyOutlined, DownloadOutlined, QrcodeOutlined } from '@ant-design/icons';
@@ -30,11 +31,62 @@ export default function ConfigBlock({
   const { t } = useTranslation();
   const clientTask = useContext(ClientTaskScope);
   const [qrOpen, setQrOpen] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
   const [messageApi, messageContextHolder] = message.useMessage();
 
   async function copy() {
     const ok = await ClipboardManager.copyText(text);
     if (ok) messageApi.success(t('copied'));
+  }
+
+  if (clientTask) {
+    return (
+      <>
+        {messageContextHolder}
+        <ClientMobileGroup>
+          <ClientMobileEntry onClick={() => setConfigOpen(true)}>{label}</ClientMobileEntry>
+        </ClientMobileGroup>
+        {configOpen && (
+          <ClientTaskModal
+            detail
+            open
+            title={label}
+            onCancel={() => setConfigOpen(false)}
+            footer={null}
+          >
+            <ClientMobileGroup>
+              <pre>{text}</pre>
+              <div className="vela-client-mobile-link-tools">
+                <button type="button" onClick={copy}>
+                  <CopyOutlined aria-hidden /> {t('copy')}
+                </button>
+                <button type="button" onClick={() => FileManager.downloadTextFile(text, fileName)}>
+                  <DownloadOutlined aria-hidden /> {t('download')}
+                </button>
+                {showQr && (
+                  <button type="button" onClick={() => setQrOpen(true)}>
+                    <QrcodeOutlined aria-hidden /> {t('pages.clients.qrCode')}
+                  </button>
+                )}
+              </div>
+            </ClientMobileGroup>
+          </ClientTaskModal>
+        )}
+        {qrOpen && (
+          <ClientTaskModal
+            detail
+            open
+            title={t('qrCode')}
+            onCancel={() => setQrOpen(false)}
+            footer={null}
+          >
+            <ClientMobileGroup title={label}>
+              <QrPanel value={text} remark={qrRemark || label} size={220} mobilePage />
+            </ClientMobileGroup>
+          </ClientTaskModal>
+        )}
+      </>
+    );
   }
 
   const actions = (
@@ -56,10 +108,7 @@ export default function ConfigBlock({
           onClick={() => FileManager.downloadTextFile(text, fileName)}
         />
       </Tooltip>
-      {showQr && (clientTask ? (
-        <Button icon={<QrcodeOutlined aria-hidden />} aria-label={t('pages.clients.qrCode')}
-          onClick={() => setQrOpen(true)} />
-      ) : (
+      {showQr && (
         <Popover
           trigger="click"
           placement="left"
@@ -74,18 +123,13 @@ export default function ConfigBlock({
             />
           </Tooltip>
         </Popover>
-      ))}
+      )}
     </div>
   );
 
   return (
     <>
       {messageContextHolder}
-      {clientTask && qrOpen && (
-        <ClientTaskModal detail open title={label} onCancel={() => setQrOpen(false)} footer={null}>
-          <QrPanel value={text} remark={qrRemark || label} size={220} />
-        </ClientTaskModal>
-      )}
       <Collapse
         className="config-block"
         collapsible="header"

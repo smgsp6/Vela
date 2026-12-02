@@ -3,7 +3,6 @@ import { Alert, Button, Divider, Dropdown, Input, Modal, Popover, Tag, Tooltip, 
 import {
   CheckOutlined,
   CopyOutlined,
-  ControlOutlined,
   DownloadOutlined,
   MoreOutlined,
   PlusOutlined,
@@ -14,6 +13,7 @@ import { ClipboardManager, FileManager } from '@/utils';
 import { formatTunnelConfigMeta } from '@/lib/inbounds/label';
 import { QrPanel } from '@/pages/inbounds/qr';
 import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import PromptModal from '@/components/feedback/PromptModal';
 import type { useClientWireguardDevices } from '@/hooks/useClientWireguardDevices';
@@ -52,12 +52,11 @@ export default function ClientWireguardDevices({
     void copy(url.toString());
   }
 
-  function submitName(value: string) {
+  async function submitName(value: string) {
     const name = value.trim();
     if (!name || !prompt) return;
-    if (prompt.id) state.update(prompt.id, { name });
-    else state.create(name);
-    setPrompt(null);
+    const saved = await (prompt.id ? state.update(prompt.id, { name }) : state.create(name));
+    if (saved) setPrompt(null);
   }
 
   return (
@@ -65,8 +64,8 @@ export default function ClientWireguardDevices({
       {modalContext}
       {messageContext}
       {dialog}
-      <Divider>{t('pages.clients.wgDevices.title')}</Divider>
-      {configs.map((config) => {
+      {!clientTask && <Divider>{t('pages.clients.wgDevices.title')}</Divider>}
+      {configs.map((config, index) => {
         const { inbound, deviceId, deviceName, text, enabled } = config;
         const name = deviceName || t('pages.clients.wgDevices.primary');
         const meta = formatTunnelConfigMeta(inbound, clientEmail, configs.length, config.endpoint);
@@ -93,7 +92,11 @@ export default function ClientWireguardDevices({
             ? [{ key: 'delete', label: t('pages.clients.wgDevices.remove'), danger: true }]
             : []),
         ];
-        const deviceKey = `${inbound.id}-${deviceId}-${config.endpoint}`;
+        const endpoint = deviceName ? config.endpoint.slice(deviceName.length + 3) : config.endpoint;
+        const deviceKey = `${inbound.id}-${deviceId}-${endpoint}`;
+        const download = () => FileManager.downloadTextFile(
+          text, deviceId === 'primary' ? meta.fileName : meta.fileName.replace(/\.conf$/, `-${deviceId}.conf`),
+        );
         const run = (key: string) => {
           if (key === 'rename') setPrompt({ id: deviceId, name: deviceName });
           if (key === 'enable') state.update(deviceId, { enable: !device?.enable });
@@ -101,9 +104,42 @@ export default function ClientWireguardDevices({
           if (key === 'delete') confirm({
             title: t('pages.clients.wgDevices.deleteConfirm'), okText: t('delete'),
             cancelText: t('cancel'), okType: 'danger',
-            onOk: async () => { await state.remove(deviceId); setDevicePage(null); },
+            onOk: async () => { if (await state.remove(deviceId)) setDevicePage(null); },
           });
         };
+        if (clientTask) {
+          return (
+            <ClientMobileGroup key={deviceKey} title={index === 0 ? t('pages.clients.wgDevices.title') : undefined}>
+              <ClientMobileEntry detail={label} onClick={() => setDevicePage(deviceKey)}>{name}</ClientMobileEntry>
+              {devicePage === deviceKey && (
+                <ClientTaskModal detail open title={name} onCancel={() => setDevicePage(null)}>
+                  <div className="vela-client-mobile-stack" data-client-wireguard-device>
+                    <ClientMobileGroup>
+                      <ClientMobileValue label={t('status')}>{t(enabled ? 'enabled' : 'disabled')}</ClientMobileValue>
+                      {device?.allowedIPs.length ? <ClientMobileValue label="IP">{device.allowedIPs.join(', ')}</ClientMobileValue> : null}
+                    </ClientMobileGroup>
+                    <ClientMobileGroup>
+                      <ClientMobileEntry icon={<CopyOutlined />} disabled={!enabled} next={false} onClick={() => void copy(text)}>{t('copy')}</ClientMobileEntry>
+                      <ClientMobileEntry icon={<DownloadOutlined />} disabled={!enabled} next={false} onClick={download}>{t('download')}</ClientMobileEntry>
+                      <ClientMobileEntry icon={<QrcodeOutlined />} disabled={!enabled} onClick={() => setQrPage({ title: meta.qrRemark || label, text })}>
+                        {t('pages.clients.qrCode')}
+                      </ClientMobileEntry>
+                    </ClientMobileGroup>
+                    {items.length > 0 && <ClientMobileGroup>
+                      {items.map((item) => (
+                        <ClientMobileEntry key={item.key} next={item.key === 'rename'} danger={'danger' in item && item.danger}
+                          icon={'icon' in item ? item.icon : undefined} disabled={state.pending} onClick={() => run(item.key)}>
+                          {item.label}
+                        </ClientMobileEntry>
+                      ))}
+                    </ClientMobileGroup>}
+                    {state.mutationError && <p className="vela-client-mobile-hint" role="alert">{state.mutationError.message}</p>}
+                  </div>
+                </ClientTaskModal>
+              )}
+            </ClientMobileGroup>
+          );
+        }
         return (
           <div className="link-row" key={deviceKey}>
             <Tooltip title={enabled ? 'WireGuard' : t('disabled')}>
@@ -133,20 +169,10 @@ export default function ClientWireguardDevices({
                   aria-label={`${name} ${t('download')}`}
                   icon={<DownloadOutlined aria-hidden />}
                   disabled={!enabled}
-                  onClick={() =>
-                    FileManager.downloadTextFile(
-                      text,
-                      deviceId === 'primary'
-                        ? meta.fileName
-                        : meta.fileName.replace(/\.conf$/, `-${deviceId}.conf`),
-                    )
-                  }
+                  onClick={download}
                 />
               </Tooltip>
-              {clientTask ? (
-                <Button aria-label={`${name} ${t('pages.clients.qrCode')}`} icon={<QrcodeOutlined aria-hidden />}
-                  disabled={!enabled} onClick={() => setQrPage({ title: meta.qrRemark || label, text })} />
-              ) : <Popover
+              <Popover
                 trigger="click"
                 placement="left"
                 destroyOnHidden
@@ -160,12 +186,8 @@ export default function ClientWireguardDevices({
                     disabled={!enabled}
                   />
                 </Tooltip>
-              </Popover>}
-              {clientTask && items.length > 0 && (
-                <Button icon={<ControlOutlined aria-hidden />} disabled={state.pending}
-                  onClick={() => setDevicePage(deviceKey)}>{t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}</Button>
-              )}
-              {!clientTask && items.length > 0 && (
+              </Popover>
+              {items.length > 0 && (
                 <Dropdown
                   trigger={['click']}
                   menu={{
@@ -182,21 +204,13 @@ export default function ClientWireguardDevices({
                 </Dropdown>
               )}
             </div>
-            {clientTask && devicePage === deviceKey && (
-              <ClientTaskModal detail open title={name} onCancel={() => setDevicePage(null)}>
-                <div className="vela-client-action-group">
-                  {items.map((item) => (
-                    <button type="button" className="vela-client-settings-row" key={item.key} onClick={() => run(item.key)}>
-                      {item.label}{'icon' in item && item.icon}
-                    </button>
-                  ))}
-                </div>
-              </ClientTaskModal>
-            )}
           </div>
         );
       })}
-      <Button
+      {clientTask ? <ClientMobileGroup>
+        <ClientMobileEntry icon={<PlusOutlined />} disabled={state.pending || !state.data || deviceCount >= state.data.limit}
+          onClick={() => setPrompt({ id: '', name: '' })}>{t('pages.clients.wgDevices.add')}</ClientMobileEntry>
+      </ClientMobileGroup> : <Button
         size="small"
         icon={<PlusOutlined aria-hidden />}
         loading={state.pending}
@@ -204,12 +218,12 @@ export default function ClientWireguardDevices({
         onClick={() => setPrompt({ id: '', name: '' })}
       >
         {t('pages.clients.wgDevices.add')}
-      </Button>
+      </Button>}
       {state.error && <Alert type="error" title={state.error.message} />}
       {state.mutationError && <Alert type="error" title={state.mutationError.message} />}
       {clientTask && qrPage && (
         <ClientTaskModal detail open title={qrPage.title} onCancel={() => setQrPage(null)}>
-          <QrPanel value={qrPage.text} remark={qrPage.title} size={220} />
+          <QrPanel value={qrPage.text} remark={qrPage.title} size={220} mobilePage />
         </ClientTaskModal>
       )}
       {clientTask ? prompt && (
@@ -217,6 +231,7 @@ export default function ClientWireguardDevices({
           okText={t('save')} onOk={() => submitName(prompt.name)} confirmLoading={state.pending}>
           <Input aria-label={t('pages.clients.wgDevices.name')} value={prompt.name}
             onChange={(event) => setPrompt({ ...prompt, name: event.target.value })} />
+          {state.mutationError && <p role="alert" className="vela-client-mobile-hint">{state.mutationError.message}</p>}
         </ClientTaskModal>
       ) : (
         <PromptModal open={prompt !== null} title={t('pages.clients.wgDevices.name')} initialValue={prompt?.name ?? ''}

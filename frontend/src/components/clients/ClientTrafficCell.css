@@ -87,3 +87,20 @@
 .client-traffic-popover td:first-child {
   color: var(--ant-color-text-secondary);
 }
+.vela-client-usage-card {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.vela-client-usage-card button.client-traffic-cell {
+  inline-size: 100%;
+  min-block-size: 44px;
+  border: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.vela-client-usage-card button.client-traffic-cell:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}

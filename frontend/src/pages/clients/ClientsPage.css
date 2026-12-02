@@ -31,17 +31,6 @@
   margin-bottom: 12px;
 }
 
-.filter-bar.mobile {
-  gap: 6px;
-  margin: 0 -12px 8px;
-  padding: 6px 12px;
-  background: var(--bg-card);
-}
-
-.filter-bar.mobile > * {
-  flex: 0 0 auto;
-}
-
 .filter-count {
   margin-inline-start: auto;
   color: var(--ant-color-text-secondary);
@@ -793,14 +782,9 @@ html[data-vela-keyboard] .vela-client-batch-bar {
   max-width: 100%;
 }
 
-.vela-client-task-body :is(.info-table, pre) {
+.vela-client-task-body pre {
   max-width: 100%;
   overflow-wrap: anywhere;
-}
-
-.vela-client-task-body .info-table.block {
-  border-radius: 18px;
-  background: var(--vi-surface);
 }
 
 .vela-client-subpage .vela-mobile-panel-footer {
@@ -811,6 +795,7 @@ html[data-vela-keyboard] .vela-client-batch-bar {
 
 .vela-client-subpage .vela-mobile-panel-footer > button {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 6px;
   min-block-size: 44px;
@@ -874,15 +859,6 @@ html body .vela-client-subpage .vela-mobile-panel-footer .ant-btn:not(.ant-btn-d
 
 .vela-client-link-card strong {
   grid-column: 1 / -1;
-}
-
-.vela-client-task-body .info-table.block td {
-  padding: 12px;
-}
-
-.vela-client-task-body .info-table.block td .ant-tag {
-  margin-block: 2px;
-  white-space: normal;
 }
 
 html body .vela-panel-surface .vela-client-summary > .ant-card-body {

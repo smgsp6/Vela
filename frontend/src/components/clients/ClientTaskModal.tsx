@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { Button, Modal, type ModalProps } from 'antd';
+import { Modal, type ModalProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
 
@@ -9,9 +9,10 @@ type ClientTaskModalProps = Omit<ModalProps, 'onCancel' | 'onOk'> & {
   onCancel: () => void;
   onOk?: () => void | Promise<void>;
   detail?: boolean;
+  scrollKey?: string;
 };
 
-export default function ClientTaskModal({ detail, ...props }: ClientTaskModalProps) {
+export default function ClientTaskModal({ detail, scrollKey, ...props }: ClientTaskModalProps) {
   const page = useContext(MobilePanelPageContext);
   const clientTask = useContext(ClientTaskScope);
   const { t } = useTranslation();
@@ -19,15 +20,34 @@ export default function ClientTaskModal({ detail, ...props }: ClientTaskModalPro
   if (!props.open) return null;
 
   const submitting = props.confirmLoading || Boolean(props.okButtonProps?.loading);
-  const footer = typeof props.footer === 'function' ? null : props.footer ?? (
-    props.onOk && <Button loading={submitting} disabled={props.okButtonProps?.disabled}
-      onClick={() => { void props.onOk?.(); }}>{props.okText ?? t('confirm')}</Button>
-  );
+  const footer =
+    typeof props.footer === 'function'
+      ? null
+      : (props.footer ??
+        (props.onOk && (
+          <button
+            type="button"
+            aria-busy={submitting || undefined}
+            disabled={submitting || props.okButtonProps?.disabled}
+            onClick={() => {
+              void props.onOk?.();
+            }}
+          >
+            {props.okText ?? t('confirm')}
+          </button>
+        )));
 
   return (
     <MobilePanelPageContext value={!detail}>
-      <MobilePanelSurface mode="screen" title={props.title} onClose={submitting ? undefined : props.onCancel}
-        footer={footer} nestedPage={detail} className="vela-client-task-surface">
+      <MobilePanelSurface
+        mode="screen"
+        title={props.title}
+        onClose={submitting ? undefined : props.onCancel}
+        footer={footer}
+        nestedPage={detail}
+        scrollKey={scrollKey}
+        className="vela-client-task-surface"
+      >
         <div className="vela-client-task-body">{props.children}</div>
       </MobilePanelSurface>
     </MobilePanelPageContext>

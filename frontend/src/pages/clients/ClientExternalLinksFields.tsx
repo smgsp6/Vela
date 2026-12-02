@@ -1,17 +1,25 @@
 import { Button, Input, Switch, Tooltip, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useContext, type ReactNode } from 'react';
 import { Controller, useFieldArray, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { DateTimePicker } from '@/components/form';
 import { FormField, rhfZodValidateAsync } from '@/components/form/rhf';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import { ClientTaskScope } from '@/components/clients/ClientTaskModal';
 import { resolveExternalLinkExpiry } from '@/lib/clients/external-link';
 import {
   ExternalShareLinkValueSchema,
   ExternalSubscriptionValueSchema,
   type ExternalLinksFormValues,
 } from '@/schemas/external-link';
+
+function ExternalLinkCard({ mobile, children }: { mobile: boolean; children: ReactNode }) {
+  if (mobile) return <ClientMobileGroup><div className="vela-client-external-link">{children}</div></ClientMobileGroup>;
+  return <div className="external-link-card">{children}</div>;
+}
 
 export default function ClientExternalLinksFields({
   clientExpiry = 0,
@@ -21,6 +29,7 @@ export default function ClientExternalLinksFields({
   showFetchStatus?: boolean;
 }) {
   const { t } = useTranslation();
+  const mobile = useContext(ClientTaskScope);
   const { control } = useFormContext<ExternalLinksFormValues>();
   const { fields, append, remove } = useFieldArray({ control, name: 'externalLinks' });
 
@@ -30,31 +39,19 @@ export default function ClientExternalLinksFields({
         const rows = fields
           .map((field, index) => ({ field, index }))
           .filter(({ field }) => field.kind === kind);
+        const addLabel = t(kind === 'link' ? 'pages.clients.addExternalLink' : 'pages.clients.addExternalSubscription');
+        const add = () => append({
+          kind, value: '', remark: '', enable: true, expiryTime: 0, namePrefix: '',
+          lastFetchAt: 0, lastFetchError: '',
+        });
         return (
-          <div key={kind} style={{ marginBottom: kind === 'link' ? 24 : 0 }}>
-            <Button
-              type="primary"
-              icon={<PlusOutlined aria-hidden />}
-              onClick={() =>
-                append({
-                  kind,
-                  value: '',
-                  remark: '',
-                  enable: true,
-                  expiryTime: 0,
-                  namePrefix: '',
-                  lastFetchAt: 0,
-                  lastFetchError: '',
-                })
-              }
-            >
-              {t(
-                kind === 'link'
-                  ? 'pages.clients.addExternalLink'
-                  : 'pages.clients.addExternalSubscription',
-              )}
-            </Button>
-            <div style={{ marginTop: 12 }}>
+          <div key={kind} className={mobile ? 'vela-client-mobile-stack' : undefined} style={{ marginBottom: kind === 'link' ? (mobile ? 12 : 24) : 0 }}>
+            {mobile ? (
+              <ClientMobileGroup><ClientMobileEntry next={false} icon={<PlusOutlined />} onClick={add}>{addLabel}</ClientMobileEntry></ClientMobileGroup>
+            ) : (
+              <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={add}>{addLabel}</Button>
+            )}
+            <div className={mobile ? 'vela-client-mobile-stack' : undefined} style={mobile ? undefined : { marginTop: 12 }}>
               {rows.length === 0 ? (
                 <Typography.Text type="secondary">
                   {t(
@@ -65,7 +62,7 @@ export default function ClientExternalLinksFields({
                 </Typography.Text>
               ) : (
                 rows.map(({ field, index }) => (
-                  <div key={field.id} className="external-link-card">
+                  <ExternalLinkCard key={field.id} mobile={mobile}>
                     <div className="external-link-row">
                       <div className="external-link-enable">
                         <FormField
@@ -101,14 +98,14 @@ export default function ClientExternalLinksFields({
                           }
                         />
                       </FormField>
-                      <Tooltip title={t('delete')}>
+                      {!mobile && <Tooltip title={t('delete')}>
                         <Button
                           aria-label={t('delete')}
                           danger
                           icon={<DeleteOutlined aria-hidden />}
                           onClick={() => remove(index)}
                         />
-                      </Tooltip>
+                      </Tooltip>}
                     </div>
                     <div
                       className={`external-link-details ${kind === 'link' ? 'two-cols' : 'three-cols'}`}
@@ -135,6 +132,7 @@ export default function ClientExternalLinksFields({
                           return (
                             <DateTimePicker
                               aria-label={t('pages.clients.expiryTime')}
+                              nativeOnMobile
                               value={displayed > 0 ? dayjs(displayed) : null}
                               onChange={(value) =>
                                 expiryField.onChange(value ? value.valueOf() : 0)
@@ -159,7 +157,10 @@ export default function ClientExternalLinksFields({
                             : t('pages.clients.neverFetched')}
                       </Typography.Text>
                     )}
-                  </div>
+                    {mobile && <div className="vela-client-mobile-link-tools">
+                      <Button danger icon={<DeleteOutlined aria-hidden />} onClick={() => remove(index)}>{t('delete')}</Button>
+                    </div>}
+                  </ExternalLinkCard>
                 ))
               )}
             </div>

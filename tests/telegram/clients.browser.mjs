@@ -5,10 +5,19 @@ import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 const origin = process.env.VELA_TEST_ORIGIN ?? 'http://127.0.0.1:5173';
 const output = process.env.VELA_CLIENT_TEST_OUTPUT ?? 'test-artifacts/clients';
 const records = [
-  { id: 1, email: 'fixture-alex', enable: true, subId: 'fixture-sub', comment: '合成备注', inboundIds: [1], totalGB: 10 ** 9, traffic: { up: 1000, down: 2000 } },
+  { id: 1, email: 'fixture-alex', enable: true, subId: 'fixture-sub', comment: '合成备注', inboundIds: [1, 2],
+    privateKey: 'fixture-only', totalGB: 10 ** 9, traffic: { up: 1000, down: 2000 } },
   { id: 2, email: 'fixture-bao', enable: false, inboundIds: [], totalGB: 0 },
 ];
 const inbound = { id: 1, tag: 'fixture-in', remark: '合成入站', protocol: 'vless', port: 4101, enable: true };
+const wireguard = { id: 2, tag: 'fixture-wg', remark: '合成 WireGuard', protocol: 'wireguard', port: 51820, enable: true };
+const at = Date.UTC(2026, 10, 20);
+const usage = {
+  lifetimeDown: 5000, lifetimeUp: 3500, currentDown: 2000, currentUp: 1000,
+  nodes: [{ nodeId: 1, nodeName: '合成节点', up: 1000, down: 2000 }],
+  windows: [{ id: 1, at, up: 2500, down: 3000, reason: 'reset' }],
+  changes: [{ id: 1, at, field: 'name', oldValue: 'fixture-old', newValue: 'fixture-alex', source: 'fixture' }],
+};
 const summary = {
   total: records.length, active: 1, onlineCount: 0, deactiveCount: 1, online: [],
   depleted: [], expiring: [], deactive: [records[1].email],
@@ -26,6 +35,10 @@ try {
     const queries = [];
     const posts = [];
     let createAttempts = 0;
+    let bulkCreateAttempts = 0;
+    let adjustAttempts = 0;
+    let deviceUpdates = 0;
+    let deviceName = 'fixture-tablet';
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -44,7 +57,7 @@ try {
           email.includes(search) && (!filter || (filter === 'deactive' && !enable)));
         obj = { items, total: records.length, filtered: items.length, page: 1, pageSize: 25, summary, groups: ['合成分组'] };
       } else if (key === 'inbounds/options') {
-        obj = [inbound];
+        obj = [inbound, wireguard];
       } else if (key === 'setting/defaultSettings') {
         obj = { pageSize: 25, subEnable: true, subURI: 'https://subscription.example.invalid/' };
       } else if (key.startsWith('clients/get/')) {
@@ -52,6 +65,13 @@ try {
         obj = { client, inboundIds: client?.inboundIds ?? [] };
       } else if (key === 'clients/onlines') {
         obj = summary.online;
+      } else if (key === 'clients/usageHistory/fixture-alex') {
+        obj = usage;
+      } else if (key === 'clients/ips/fixture-alex') {
+        obj = [{ ip: '2001:db8::1', time: '2026-11-20 08:00', node: '合成节点' }];
+      } else if (key === 'clients/hwids/fixture-alex') {
+        obj = [{ id: 1, blocked: false, firstSeen: at, lastSeen: at, deviceModel: '合成设备',
+          deviceOs: 'iOS', osVersion: '18', userAgent: 'Synthetic client', fingerprint: 'fixture-fingerprint' }];
       } else if (key === 'clients/import') {
         obj = { created: 1, skipped: [] };
       } else if (key === 'clients/export') {
@@ -61,6 +81,27 @@ try {
         assert.deepEqual(request.postDataJSON().inboundIds, [1]);
         success = ++createAttempts > 1;
         obj = { id: 3 };
+      } else if (key === 'clients/bulkAdjust') {
+        assert.equal(request.postDataJSON().addDays, 5);
+        assert.deepEqual(request.postDataJSON().emails, ['fixture-alex']);
+        success = ++adjustAttempts > 1;
+        obj = { adjusted: 1, skipped: [] };
+      } else if (key === 'clients/bulkCreate') {
+        const payload = request.postDataJSON();
+        assert.equal(payload.length, 2);
+        assert.ok(payload.every((entry) => entry.inboundIds.length === 1 && entry.inboundIds[0] === 1));
+        success = ++bulkCreateAttempts > 1;
+        obj = { created: success ? 2 : 0, skipped: [] };
+      } else if (key === 'clients/wireguardDevices') {
+        obj = { limit: 3, inbounds: [{ inboundId: 2, devices: [
+          { id: 'fixture-device', name: deviceName, enable: true, privateKey: 'fixture-only',
+            publicKey: 'fixture-only', preSharedKey: '', allowedIPs: ['192.0.2.2/32'], createdAt: at },
+        ] }] };
+      } else if (key === 'clients/wireguardDevices/fixture-device' && request.method() === 'PATCH') {
+        const { name } = request.postDataJSON();
+        assert.equal(name, 'fixture-renamed');
+        success = ++deviceUpdates > 1;
+        if (success) deviceName = name;
       }
       return route.fulfill({ json: { success, msg: success ? '' : '合成保存失败', obj } });
     });
@@ -110,6 +151,14 @@ try {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     const capture = (name) => page.screenshot({ path: output + '/' + theme + '-' + name + '.png', animations: 'disabled' });
+    const assertMobilePage = async (target) => {
+      await target.waitFor();
+      assert.equal(await target.locator('table, .ant-collapse, .ant-tabs, .ant-popover, .ant-segmented').count(), 0);
+      assert.ok(await target.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+      for (const entry of await target.locator('.vela-client-mobile-entry').all()) {
+        assert.ok((await entry.boundingBox()).height >= 52);
+      }
+    };
     const openOperations = async () => {
       await actions.click();
       await route('operations');
@@ -157,6 +206,11 @@ try {
     });
     assert.deepEqual(sizes, { width: 177, rightWidth: 177, gap: 12, height: 52, rightHeight: 52, nextGap: 12 });
     await capture('clients');
+    const traffic = enabledRow.locator('..').getByRole('button', { name: '流量', exact: true });
+    await traffic.click();
+    assert.equal(await traffic.getAttribute('aria-expanded'), 'true');
+    assert.deepEqual(await enabledRow.locator('..').locator('dt').allTextContents(), ['下载', '上传']);
+    await traffic.click();
     const searchToggle = layout.locator('.vela-client-search-toggle');
     await searchToggle.click();
     const input = layout.locator('.vela-client-search input');
@@ -184,6 +238,12 @@ try {
     await surface.getByRole('button', { name: '筛选 (1)', exact: true }).click();
     await route('filter');
     await surface.getByRole('button', { name: '清除全部', exact: true }).click();
+    const dateRange = surface.locator('.vela-client-mobile-date-range input[type="date"]');
+    await dateRange.first().fill('2026-11-24');
+    await dateRange.last().fill('2026-11-20');
+    assert.deepEqual(await dateRange.evaluateAll((inputs) => inputs.map((input) => input.value)), ['2026-11-20', '2026-11-24']);
+    await capture('filter-dates');
+    await surface.getByRole('button', { name: '清除全部', exact: true }).click();
     await back();
     await route('operations');
     await surface.getByRole('button', { name: '排序', exact: true }).click();
@@ -192,9 +252,44 @@ try {
     await route('operations');
     await surface.getByRole('button', { name: '批量添加', exact: true }).click();
     await route('bulk-add');
-    await surface.locator('form').waitFor();
+    const bulkAdd = surface.locator('[data-client-bulk-add="directory"]');
+    await assertMobilePage(bulkAdd);
+    const footerAlignment = await surface.locator('.vela-mobile-panel-footer').evaluate((footer) => {
+      const bounds = footer.getBoundingClientRect();
+      const [backButton, submitButton] = Array.from(footer.querySelectorAll('button'), (button) => ({
+        bounds: button.getBoundingClientRect(),
+        font: getComputedStyle(button).font,
+        color: getComputedStyle(button).color,
+      }));
+      return { aligned: backButton.bounds.left - bounds.left <= 16 && bounds.right - submitButton.bounds.right <= 16,
+        sameType: backButton.font === submitButton.font && backButton.color === submitButton.color };
+    });
+    assert.deepEqual(footerAlignment, { aligned: true, sameType: true });
     await capture('bulk-add');
+    await bulkAdd.getByRole('button', { name: '关联入站', exact: true }).click();
+    const bulkInbound = surface.locator('[data-client-bulk-add="inbounds"]');
+    await bulkInbound.getByRole('combobox').click();
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成入站' }).click();
+    await bulkInbound.getByRole('combobox').blur();
+    await surface.getByRole('button', { name: '完成', exact: true }).click();
+    await bulkAdd.getByRole('button', { name: '基本', exact: true }).click();
+    const bulkBasics = surface.locator('[data-client-bulk-add="identity"]');
+    await bulkBasics.getByRole('spinbutton').first().fill('2');
+    await bulkBasics.getByRole('spinbutton').first().blur();
     await back();
+    await bulkAdd.getByRole('button', { name: '限额与设置', exact: true }).click();
+    const bulkLimits = surface.locator('[data-client-bulk-add="limits"]');
+    await bulkLimits.locator('input[type="datetime-local"]').scrollIntoViewIfNeeded();
+    await capture('bulk-add-limits');
+    await back();
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      await Promise.all([
+        page.waitForResponse((response) => response.url().endsWith('/clients/bulkCreate')),
+        surface.getByRole('button', { name: '创建', exact: true }).click(),
+      ]);
+      if (attempt === 1) await bulkAdd.waitFor();
+    }
+    assert.equal(bulkCreateAttempts, 2);
     await route('operations');
     await surface.getByRole('button', { name: '导出用户', exact: true }).click();
     await route('export');
@@ -222,6 +317,37 @@ try {
       await surface.getByRole('button', { name, exact: true }).click();
       await route(task);
       await surface.getByRole('heading').waitFor();
+      if (task === 'bulk-adjust') {
+        const directory = surface.locator('[data-client-adjust="directory"]');
+        await assertMobilePage(directory);
+        await directory.getByRole('button', { name: '限额与设置', exact: true }).click();
+        const settings = surface.locator('[data-client-adjust="adjust"]');
+        await assertMobilePage(settings);
+        const days = settings.getByRole('spinbutton').first();
+        await days.fill('5');
+        await days.blur();
+        await capture('bulk-adjust-settings');
+        await back();
+        await directory.getByRole('button', { name: '追加外部链接', exact: true }).click();
+        const external = surface.locator('[data-client-adjust="links"]');
+        await assertMobilePage(external);
+        await external.getByRole('button', { name: '添加外部订阅', exact: true }).click();
+        await external.locator('input[placeholder="https://provider.example/sub/…"]').fill('https://fixture.example.invalid/sub/preview');
+        await external.locator('input[placeholder="https://provider.example/sub/…"]').blur();
+        await external.locator('input[type="datetime-local"]').waitFor();
+        await assertMobilePage(external);
+        await capture('bulk-adjust-links');
+        await back();
+        await directory.getByRole('button', { name: '限额与设置', exact: true }).click();
+        assert.equal(await days.inputValue(), '5');
+        await Promise.all([
+          page.waitForResponse((response) => response.url().endsWith('/clients/bulkAdjust')),
+          surface.getByRole('button', { name: '确定', exact: true }).click(),
+        ]);
+        await surface.getByRole('button', { name: '返回', exact: true }).waitFor();
+        assert.equal(await days.inputValue(), '5');
+        await back();
+      }
       await back();
       await route('bulk-actions');
     }
@@ -261,6 +387,10 @@ try {
     await back();
     await categories.filter({ hasText: '基本' }).click();
     assert.equal(await email.inputValue(), 'fixture-draft');
+    const expires = surface.locator('input[type="datetime-local"]');
+    await expires.fill('2026-12-15T20:30');
+    await expires.blur();
+    await capture('edit-expiry');
     await capture('edit-basics');
     await back();
     for (const item of await categories.all()) {
@@ -271,28 +401,91 @@ try {
       await page.waitForURL((url) => !url.searchParams.has('section'));
     }
     await surface.getByRole('button', { name: '用量与变更记录', exact: true }).click();
-    await surface.getByRole('heading', { name: /用量与变更记录/ }).waitFor();
+    const history = surface.locator('[data-client-history="summary"]');
+    await assertMobilePage(history);
+    await capture('history');
+    for (const [label, key] of [['各节点用量', 'nodes'], ['过往周期', 'windows'], ['变更', 'changes']]) {
+      await history.getByRole('button', { name: new RegExp(label) }).click();
+      await assertMobilePage(surface.locator(`[data-client-history="${key}"]`));
+      await capture(`history-${key}`);
+      if (key === 'nodes') await swipe(surface);
+      else await back();
+      await history.waitFor();
+    }
     await back();
     await categories.first().waitFor();
     await back();
     await route('record');
     await surface.locator('.vela-client-action').first().click();
     await route('info');
-    await surface.locator('.info-table').first().waitFor();
+    const profile = surface.locator('[data-client-profile="overview"]');
+    await assertMobilePage(profile);
     await capture('detail');
+    for (const [label, key] of [['基本', 'basic'], ['凭据', 'credentials'], ['到期时间', 'limits'], ['链接', 'links']]) {
+      await profile.getByRole('button', { name: label, exact: true }).click();
+      const section = surface.locator(`[data-client-profile="${key}"]`);
+      await assertMobilePage(section);
+      await capture(`detail-${key}`);
+      if (key === 'links') {
+        await section.getByRole('button', { name: '二维码', exact: true }).first().click();
+        await surface.locator('canvas, svg[role="img"]').first().waitFor();
+        await back();
+        await section.waitFor();
+        await section.getByRole('button', { name: /fixture-tablet/ }).click();
+        const device = surface.locator('[data-client-wireguard-device]');
+        await assertMobilePage(device);
+        await capture('wireguard-device');
+        await device.getByRole('button', { name: '二维码', exact: true }).click();
+        await surface.locator('.vela-mobile-qr').waitFor();
+        await swipe(surface);
+        await device.getByRole('button', { name: '编辑', exact: true }).click();
+        const deviceNameInput = surface.getByRole('textbox', { name: '设备名称' });
+        await deviceNameInput.fill('fixture-renamed');
+        await deviceNameInput.blur();
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          await Promise.all([
+            page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/wireguardDevices/fixture-device')),
+            surface.getByRole('button', { name: '保存', exact: true }).click(),
+          ]);
+          if (attempt === 1) assert.equal(await deviceNameInput.inputValue(), 'fixture-renamed');
+        }
+        await device.waitFor();
+        assert.equal(deviceUpdates, 2);
+        await back();
+        await section.waitFor();
+      }
+      await back();
+    }
     for (const name of ['IP 日志', 'HWID 设备']) {
       await surface.getByRole('button', { name, exact: true }).click();
       await surface.getByRole('heading', { name: new RegExp(name) }).waitFor();
+      await assertMobilePage(surface.locator(name.startsWith('IP') ? '[data-client-ip-log]' : '[data-client-hwid-log]'));
       await capture(name.startsWith('IP') ? 'ip-log' : 'devices');
       await back();
-      await surface.locator('.info-table').first().waitFor();
+      await profile.waitFor();
     }
     await back();
     await route('record');
     await surface.locator('.vela-client-action').nth(2).click();
     await route('qr');
-    await surface.waitFor();
+    const codes = surface.locator('[data-client-qr="list"]');
+    await assertMobilePage(codes);
     await capture('qr');
+    await codes.getByRole('button').first().click();
+    await assertMobilePage(surface.locator('[data-client-qr="code"]'));
+    const codeGeometry = await surface.locator('.vela-mobile-qr').evaluate((panel) => {
+      const code = panel.querySelector('.qr-code svg').getBoundingClientRect();
+      const bounds = panel.getBoundingClientRect();
+      return Math.abs(code.width - code.height) <= 1 && code.left >= bounds.left + 12 && code.right <= bounds.right - 12;
+    });
+    assert.equal(codeGeometry, true);
+    await page.locator('.ant-message-notice').first().waitFor({ state: 'hidden' });
+    await capture('qr-code');
+    await surface.getByRole('button', { name: 'Happ 加密链接' }).click();
+    await surface.getByRole('button', { name: '前往设置' }).waitFor();
+    await capture('qr-disabled');
+    await back();
+    await codes.waitFor();
     await back();
     await route('record');
     await back();
@@ -323,6 +516,22 @@ try {
     }
     await route();
     assert.equal(createAttempts, 2);
+    await openOperations();
+    await surface.getByRole('button', { name: '批量管理', exact: true }).click();
+    await route('batch');
+    await layout.getByRole('checkbox', { name: 'fixture-alex' }).check();
+    await layout.locator('.vela-client-batch-bar').getByRole('button', { name: '操作', exact: true }).click();
+    await route('bulk-actions');
+    await surface.getByRole('button', { name: '调整', exact: true }).click();
+    await surface.getByRole('button', { name: '限额与设置', exact: true }).click();
+    await surface.getByRole('spinbutton').first().fill('5');
+    await surface.getByRole('spinbutton').first().blur();
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/clients/bulkAdjust')),
+      surface.getByRole('button', { name: '确定', exact: true }).click(),
+    ]);
+    await route('bulk-actions');
+    assert.equal(adjustAttempts, 2);
     assert.deepEqual(errors, []);
     await context.close();
   }

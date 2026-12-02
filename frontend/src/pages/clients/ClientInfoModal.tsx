@@ -1,7 +1,10 @@
-import ClientTaskModal from '@/components/clients/ClientTaskModal';
+import ClientIpLogRecords from '@/components/clients/ClientIpLogRecords';
+import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import { useClientDetail } from '@/components/clients/useClientDetail';
+import ClientMobileProfile, { clientProfileTitles, type ClientMobileSubscription } from './ClientMobileProfile';
 import ClientWireguardDevices from './ClientWireguardDevices';
 import { useClientWireguardDevices } from '@/hooks/useClientWireguardDevices';
-import { useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Divider, Popover, Tag, Tooltip, message } from 'antd';
 import {
@@ -298,21 +301,49 @@ export default function ClientInfoModal({
     if (clientHwids.length === 0) void loadHwids();
   }
 
+  const mobile = useContext(ClientTaskScope);
+  const profile = useClientDetail('profile');
+  const qr = useClientDetail('profileQr');
+  const [mobileQrName, setMobileQrName] = useState('');
+  const profileTitle = profile.detail && Object.hasOwn(clientProfileTitles, profile.detail)
+    ? t(clientProfileTitles[profile.detail]) : t('pages.clients.clientInfo');
+  const mobileSubscriptions: ClientMobileSubscription[] = showSubscription ? [
+    ...(subLink ? [{ format: 'standard' as const, label: t('subscription.title'), url: subLink }] : []),
+    ...(subJsonLink ? [{ format: 'json' as const, label: 'JSON', url: subJsonLink }] : []),
+    ...(subClashLink ? [{ format: 'clash' as const, label: 'Clash / Mihomo', url: subClashLink }] : []),
+  ] : [];
+
   return (
     <>
       {messageContextHolder}
       <ClientTaskModal
         open={open}
-        title={
-          client
-            ? `${t('pages.clients.clientInfo')} — ${client.email}`
-            : t('pages.clients.clientInfo')
-        }
+        title={mobile
+          ? qr.detail ? mobileQrName || t('qrCode') : profile.detail ? profileTitle
+            : client?.email || t('pages.clients.clientInfo')
+          : client ? `${t('pages.clients.clientInfo')} — ${client.email}` : t('pages.clients.clientInfo')}
         footer={null}
         width={640}
-        onCancel={() => onOpenChange(false)}
+        onCancel={mobile && qr.detail ? qr.closeDetail : mobile && profile.detail ? profile.closeDetail : () => onOpenChange(false)}
+        scrollKey={qr.detail ?? profile.detail ?? undefined}
       >
-        {client && (
+        {client && (mobile ? (
+          <ClientMobileProfile client={client} online={isOnline} section={profile.detail} qrKey={qr.detail}
+            onSection={profile.openDetail} onQr={(key, name) => { setMobileQrName(name); qr.openDetail(key); }}
+            expiryLabel={expiryLabel} dateLabel={dateLabel} inboundsById={inboundsById} remaining={remaining}
+            subscriptions={mobileSubscriptions} downloadingFormat={downloadingFormat} onDownload={downloadSubscription}
+            links={links} onCopy={copyValue} onIps={openIpsModal} onHwids={openHwidsModal}
+            devices={wgInbounds.length || awgConfigs.length ? (
+              <>
+                {wgInbounds.length > 0 && <ClientWireguardDevices state={wireguardDevices} subLink={subLink} clientEmail={client.email} configs={wgConfigs} />}
+                {awgConfigs.map(({ inbound, endpoint, text }) => {
+                  const meta = formatTunnelConfigMeta(inbound, client.email, awgConfigs.length, endpoint);
+                  return <ConfigBlock key={`awg-${inbound.id}-${endpoint}`} label={meta.label || t('pages.clients.amneziaWgConfig')}
+                    text={text} fileName={meta.fileName} qrRemark={meta.qrRemark} tagColor="purple" />;
+                })}
+              </>
+            ) : null} />
+        ) : (
           <>
             <table className="info-table block">
               <tbody>
@@ -835,7 +866,7 @@ export default function ClientInfoModal({
               </>
             )}
           </>
-        )}
+        ))}
       </ClientTaskModal>
 
       <ClientTaskModal
@@ -862,39 +893,14 @@ export default function ClientInfoModal({
           >
             {t('pages.clients.clearAll')}
           </Button>,
+          ...(!mobile ? [
           <Button key="close" type="primary" onClick={() => setIpsModalOpen(false)}>
             {t('close')}
           </Button>,
+          ] : []),
         ]}
       >
-        {clientIps.length > 0 ? (
-          <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-            {clientIps.map((entry, idx) => (
-              <Tag
-                key={idx}
-                color="blue"
-                style={{
-                  display: 'block',
-                  width: 'fit-content',
-                  maxWidth: '100%',
-                  marginBottom: 6,
-                  padding: '2px 8px',
-                  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-                }}
-              >
-                {entry.ip}
-                {entry.time ? ` (${entry.time})` : ''}
-                {entry.node ? (
-                  <span style={{ marginInlineStart: 6, opacity: 0.85, fontWeight: 600 }}>
-                    @ {entry.node}
-                  </span>
-                ) : null}
-              </Tag>
-            ))}
-          </div>
-        ) : (
-          <Tag>{t('tgbot.noIpRecord')}</Tag>
-        )}
+        <ClientIpLogRecords entries={clientIps} mobile={mobile} />
       </ClientTaskModal>
 
       <ClientHwidListModal

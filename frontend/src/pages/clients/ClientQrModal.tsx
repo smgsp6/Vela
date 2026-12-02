@@ -4,7 +4,9 @@ import { useContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { Alert, Button, Collapse, Empty, Segmented, Spin, Tag, Typography } from 'antd';
-import { LockOutlined } from '@ant-design/icons';
+import { LockOutlined, QrcodeOutlined } from '@ant-design/icons';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import { useClientDetail } from '@/components/clients/useClientDetail';
 import { HttpUtil } from '@/utils';
 import type { HappLinkResult } from '@/generated/types';
 import { HappLinkResultSchema } from '@/generated/zod';
@@ -89,6 +91,7 @@ interface SubscriptionQrPresentationProps {
   happLoading: boolean;
   happError: HappError;
   happLinkEnabled: boolean;
+  mobile: boolean;
   onVariantChange: (variant: QrVariant) => void;
   onRegenerate: () => void;
   onOpenHappSettings: () => void;
@@ -102,6 +105,7 @@ function SubscriptionQrPresentation({
   happLoading,
   happError,
   happLinkEnabled,
+  mobile,
   onVariantChange,
   onRegenerate,
   onOpenHappSettings,
@@ -111,7 +115,16 @@ function SubscriptionQrPresentation({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <Segmented<QrVariant>
+      {mobile ? (
+        <div className="vela-client-qr-options" role="group" aria-label={t('subscription.title')}>
+          <button type="button" aria-pressed={variant === 'standard'} onClick={() => onVariantChange('standard')}>
+            {t('pages.clients.qrStandard')}
+          </button>
+          <button type="button" aria-pressed={variant === 'happ'} onClick={() => onVariantChange('happ')}>
+            {!happLinkEnabled && <LockOutlined aria-hidden />} {t('pages.clients.happLinkOptionLabel')}
+          </button>
+        </div>
+      ) : <Segmented<QrVariant>
         block
         value={variant}
         options={[
@@ -129,9 +142,9 @@ function SubscriptionQrPresentation({
           },
         ]}
         onChange={onVariantChange}
-      />
+      />}
       {variant === 'standard' ? (
-        <QrPanel value={standardLink} remark={remark} />
+        <QrPanel value={standardLink} remark={remark} mobilePage={mobile} />
       ) : !happLinkEnabled ? (
         <Empty
           image={<LockOutlined aria-hidden style={{ fontSize: 40, opacity: 0.45 }} />}
@@ -177,7 +190,7 @@ function SubscriptionQrPresentation({
                       title={t('pages.clients.happLinkQrTooLong')}
                     />
                   ) : null}
-                  <QrPanel value={happLink} remark={remark} showQr={showHappQr} />
+                  <QrPanel value={happLink} remark={remark} showQr={showHappQr} mobilePage={mobile} />
                 </>
               ) : null}
               {happError ? (
@@ -323,6 +336,7 @@ function ClientQrModalContent({
   }, [canGenerateHapp]);
 
   const clientTask = useContext(ClientTaskScope);
+  const code = useClientDetail('code');
   const openHappSettings = useCallback(() => {
     // This path only exposes the operator gate; authorization and saving remain explicit in Settings.
     if (!clientTask) onOpenChange(false);
@@ -437,6 +451,7 @@ function ClientQrModalContent({
             happLoading={happLoading}
             happError={happError}
             happLinkEnabled={happLinkEnabled}
+            mobile={clientTask}
             onVariantChange={selectVariant}
             onRegenerate={regenerateHappLink}
             onOpenHappSettings={openHappSettings}
@@ -448,7 +463,7 @@ function ClientQrModalContent({
       out.push({
         key: 'subJson',
         label: `${t('subscription.title')} (JSON)`,
-        children: <QrPanel value={subJsonLink} remark={`${client?.email || ''} — JSON`} />,
+        children: <QrPanel value={subJsonLink} remark={`${client?.email || ''} — JSON`} mobilePage={clientTask} />,
       });
     }
     links.forEach((link, idx) => {
@@ -467,6 +482,7 @@ function ClientQrModalContent({
         label,
         children: (
           <QrPanel
+            mobilePage={clientTask}
             value={link}
             remark={parts?.remark || `${client?.email || ''} #${idx + 1}`}
             showQr={!isPostQuantumLink(link)}
@@ -489,6 +505,7 @@ function ClientQrModalContent({
         label,
         children: (
           <QrPanel
+            mobilePage={clientTask}
             value={text}
             remark={meta.qrRemark}
             downloadName={
@@ -513,7 +530,7 @@ function ClientQrModalContent({
       out.push({
         key: `awg-config-${inbound.id}-${endpoint}`,
         label,
-        children: <QrPanel value={text} remark={meta.qrRemark} downloadName={meta.fileName} />,
+        children: <QrPanel value={text} remark={meta.qrRemark} downloadName={meta.fileName} mobilePage={clientTask} />,
       });
     });
     tuicConfigs.forEach(({ endpoint, text }) => {
@@ -531,6 +548,7 @@ function ClientQrModalContent({
         ),
         children: (
           <QrPanel
+            mobilePage={clientTask}
             value={text}
             remark={[name, multi].filter(Boolean).join(' - ')}
             downloadName={`${[name, multi.replace(/[^\w.-]+/g, '_')].filter(Boolean).join('-')}.yaml`}
@@ -542,6 +560,7 @@ function ClientQrModalContent({
   }, [
     subLink,
     subJsonLink,
+    clientTask,
     variant,
     happLink,
     happLoading,
@@ -559,21 +578,23 @@ function ClientQrModalContent({
   ]);
 
   // Expanding the first panel is a render-time adjustment, not a side effect.
-  const firstKey = open && items.length > 0 ? items[0].key : null;
+  const firstKey = open && !clientTask && items.length > 0 ? items[0].key : null;
   const [syncedFirstKey, setSyncedFirstKey] = useState<string | null>(null);
   if (firstKey !== syncedFirstKey) {
     setSyncedFirstKey(firstKey);
     setActiveKey(firstKey ? [firstKey] : []);
   }
+  const selectedCode = code.detail !== null && /^\d+$/.test(code.detail) ? items[Number(code.detail)] : undefined;
 
   return (
     <ClientTaskModal
       open={open}
-      title={client ? `${t('qrCode')} — ${client.email}` : t('qrCode')}
+      title={clientTask && selectedCode ? t('qrCode') : client ? `${t('qrCode')} — ${client.email}` : t('qrCode')}
       footer={null}
       width={520}
       centered
-      onCancel={() => onOpenChange(false)}
+      onCancel={clientTask && code.detail !== null ? code.closeDetail : () => onOpenChange(false)}
+      scrollKey={clientTask ? code.detail ?? 'codes' : undefined}
     >
       <Spin aria-live="off" spinning={loading}>
         {!client?.subId && !loading && (
@@ -586,7 +607,23 @@ function ClientQrModalContent({
             {t('pages.clients.noLinks')}
           </div>
         )}
-        {hasAnything && (
+        {hasAnything && (clientTask ? (
+          selectedCode ? (
+            <div className="vela-client-mobile-stack" data-client-qr="code">
+              <ClientMobileGroup title={selectedCode.label}>{selectedCode.children}</ClientMobileGroup>
+            </div>
+          ) : (
+            <div data-client-qr="list">
+              <ClientMobileGroup>
+                {items.map((item, index) => (
+                  <ClientMobileEntry key={item.key} icon={<QrcodeOutlined />} onClick={() => code.openDetail(String(index))}>
+                    {item.label}
+                  </ClientMobileEntry>
+                ))}
+              </ClientMobileGroup>
+            </div>
+          )
+        ) : (
           <Collapse
             activeKey={activeKey}
             onChange={(keys) =>
@@ -594,7 +631,7 @@ function ClientQrModalContent({
             }
             items={items}
           />
-        )}
+        ))}
       </Spin>
     </ClientTaskModal>
   );

@@ -37,20 +37,28 @@ export function useClientWireguardDevices(email: string | undefined, active: boo
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.clients.root() }),
   });
+  async function change(payload: Parameters<typeof mutation.mutateAsync>[0]) {
+    try {
+      await mutation.mutateAsync(payload);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   return {
     data: query.data,
     loading: query.isLoading,
     error: query.error,
     pending: mutation.isPending,
     mutationError: mutation.error,
-    create: (name: string) => mutation.mutate({ method: 'POST', suffix: '', body: { name } }),
+    create: (name: string) => change({ method: 'POST', suffix: '', body: { name } }),
     update: (id: string, body: { name?: string; enable?: boolean }) =>
-      mutation.mutate({
+      change({
         method: 'PATCH',
         suffix: `/${encodeURIComponent(id)}`,
         body,
       }),
     remove: (id: string) =>
-      mutation.mutate({ method: 'DELETE', suffix: `/${encodeURIComponent(id)}` }),
+      change({ method: 'DELETE', suffix: `/${encodeURIComponent(id)}` }),
   };
 }

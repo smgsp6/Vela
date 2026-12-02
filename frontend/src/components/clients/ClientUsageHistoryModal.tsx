@@ -1,4 +1,12 @@
-import ClientTaskModal from './ClientTaskModal';
+import { useContext } from 'react';
+import ClientTaskModal, { ClientTaskScope } from './ClientTaskModal';
+import {
+  ClientMobileEntry,
+  ClientMobileGroup,
+  ClientMobileTraffic,
+  ClientMobileValue,
+} from './ClientMobileCards';
+import { useClientDetail } from './useClientDetail';
 import { useTranslation } from 'react-i18next';
 import { Spin, Table, Tag, Typography } from 'antd';
 
@@ -62,6 +70,8 @@ export default function ClientUsageHistoryModal({
   onClose,
 }: ClientUsageHistoryModalProps) {
   const { t } = useTranslation();
+  const mobile = useContext(ClientTaskScope);
+  const section = useClientDetail('usage');
   const { data: history, isFetching, isError } = useClientUsageHistoryQuery(email, open);
   const { datepicker } = useDatepicker();
   const formatDate = (ts: number) => IntlUtil.formatDate(ts, datepicker);
@@ -174,14 +184,82 @@ export default function ClientUsageHistoryModal({
       history.nodes.length > 0 ||
       history.changes.length > 0);
 
+  const sections = [
+    { key: 'nodes', label: t('pages.clients.usageByNode'), count: history?.nodes.length },
+    { key: 'windows', label: t('pages.clients.pastCycles'), count: history?.windows.length },
+    { key: 'changes', label: t('pages.clients.changes'), count: history?.changes.length },
+  ].filter(({ count }) => count);
+  const selectedSection = sections.find(({ key }) => key === section.detail);
+  const mobileHistory = history && (
+    <div
+      className="vela-client-mobile-stack"
+      data-client-history={selectedSection?.key ?? 'summary'}
+    >
+      {!selectedSection && (
+        <>
+          <ClientMobileGroup title={t('pages.clients.lifetimeTraffic')}>
+            <ClientMobileTraffic download={history.lifetimeDown} upload={history.lifetimeUp} />
+          </ClientMobileGroup>
+          <ClientMobileGroup title={t('pages.clients.currentCycle')}>
+            <ClientMobileTraffic download={history.currentDown} upload={history.currentUp} />
+          </ClientMobileGroup>
+          {sections.length > 0 && (
+            <ClientMobileGroup>
+              {sections.map(({ key, label, count }) => (
+                <ClientMobileEntry key={key} detail={count} onClick={() => section.openDetail(key)}>
+                  {label}
+                </ClientMobileEntry>
+              ))}
+            </ClientMobileGroup>
+          )}
+        </>
+      )}
+      {selectedSection?.key === 'nodes' &&
+        history.nodes.map((row) => (
+          <ClientMobileGroup key={row.nodeId} title={row.nodeName || `#${row.nodeId}`}>
+            <ClientMobileTraffic download={row.down} upload={row.up} />
+          </ClientMobileGroup>
+        ))}
+      {selectedSection?.key === 'windows' &&
+        history.windows.map((row) => (
+          <ClientMobileGroup key={row.id} title={formatDate(row.at)}>
+            <ClientMobileTraffic download={row.down} upload={row.up} />
+            <ClientMobileValue label={t('pages.clients.reason')}>
+              {REASON_KEYS[row.reason] ? t(REASON_KEYS[row.reason]) : row.reason}
+            </ClientMobileValue>
+          </ClientMobileGroup>
+        ))}
+      {selectedSection?.key === 'changes' &&
+        history.changes.map((row) => (
+          <ClientMobileGroup key={row.id} title={fieldLabel(t, row.field)}>
+            <ClientMobileValue label={t('pages.clients.time')}>
+              {formatDate(row.at)}
+            </ClientMobileValue>
+            <ClientMobileValue label={t('pages.clients.oldValue')}>
+              {changeValueText(row.field, row.oldValue, formatDate)}
+            </ClientMobileValue>
+            <ClientMobileValue label={t('pages.clients.newValue')}>
+              {changeValueText(row.field, row.newValue, formatDate)}
+            </ClientMobileValue>
+            <ClientMobileValue label={t('pages.clients.source')}>{row.source}</ClientMobileValue>
+          </ClientMobileGroup>
+        ))}
+    </div>
+  );
+
   return (
     <ClientTaskModal
       detail
       open={open}
-      title={`${t('pages.clients.usageHistory')}${email ? ` — ${email}` : ''}`}
+      title={
+        mobile && selectedSection
+          ? selectedSection.label
+          : `${t('pages.clients.usageHistory')}${email ? ` — ${email}` : ''}`
+      }
       width={720}
       zIndex={zIndex}
-      onCancel={onClose}
+      onCancel={mobile && section.detail !== null ? section.closeDetail : onClose}
+      scrollKey={mobile ? (section.detail ?? 'history') : undefined}
       footer={null}
       destroyOnHidden
     >
@@ -193,6 +271,8 @@ export default function ClientUsageHistoryModal({
         <Typography.Text type="secondary">{t('pages.clients.historyError')}</Typography.Text>
       ) : !hasContent ? (
         <Typography.Text type="secondary">{t('pages.clients.noUsageHistory')}</Typography.Text>
+      ) : mobile ? (
+        mobileHistory
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <section>

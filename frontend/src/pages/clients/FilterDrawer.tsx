@@ -18,7 +18,7 @@ import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 
 import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
-import { selectTagRender } from '@/components/form';
+import { DateTimePicker, selectTagRender } from '@/components/form';
 import type { InboundOption } from '@/hooks/useClients';
 import type { NodeRecord } from '@/schemas/node';
 import { formatInboundLabel } from '@/lib/inbounds/label';
@@ -85,6 +85,10 @@ export default function FilterDrawer({
     filters.expiryFrom ? dayjs(filters.expiryFrom) : null,
     filters.expiryTo ? dayjs(filters.expiryTo) : null,
   ];
+  function updateDateRange(start: Dayjs | null, end: Dayjs | null) {
+    const [from, to] = start && end && start.isAfter(end, 'day') ? [end, start] : [start, end];
+    onChange({ ...filters, expiryFrom: from?.startOf('day').valueOf(), expiryTo: to?.endOf('day').valueOf() });
+  }
 
   const fields = (
       <Form layout="vertical">
@@ -161,7 +165,16 @@ export default function FilterDrawer({
         </Form.Item>
 
         <Form.Item label={t('pages.clients.expiryTime')} htmlFor={`${uid}-expiry`}>
-          <DatePicker.RangePicker
+          {mobilePage ? (
+            <div className="vela-client-mobile-date-range">
+              <DateTimePicker id={`${uid}-expiry`} aria-label={`${t('pages.clients.expiryTime')} ${t('from')}`}
+                nativeOnMobile showTime={false} value={dateRange[0]}
+                onChange={(date) => updateDateRange(date, dateRange[1])} />
+              <DateTimePicker aria-label={`${t('pages.clients.expiryTime')} ${t('to')}`}
+                nativeOnMobile showTime={false} value={dateRange[1]}
+                onChange={(date) => updateDateRange(dateRange[0], date)} />
+            </div>
+          ) : <DatePicker.RangePicker
             id={`${uid}-expiry`}
             value={dateRange}
             onChange={(range) => {
@@ -171,7 +184,7 @@ export default function FilterDrawer({
             }}
             style={{ width: '100%' }}
             allowEmpty={[true, true]}
-          />
+          />}
         </Form.Item>
 
         <Form.Item label={`${t('pages.clients.traffic')} (GB)`} htmlFor={`${uid}-usage-from`}>

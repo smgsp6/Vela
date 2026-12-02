@@ -1,5 +1,7 @@
-import ClientTaskModal from '@/components/clients/ClientTaskModal';
-import { useEffect, useId, useMemo, useState } from 'react';
+import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import { useClientDetail } from '@/components/clients/useClientDetail';
+import { useContext, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
@@ -13,7 +15,7 @@ import {
   Tooltip,
   message,
 } from 'antd';
-import { ReloadOutlined } from '@ant-design/icons';
+import { ControlOutlined, InboxOutlined, MailOutlined, ReloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
@@ -82,6 +84,8 @@ export default function ClientBulkAddModal({
   onSaved,
 }: ClientBulkAddModalProps) {
   const { t } = useTranslation();
+  const mobile = useContext(ClientTaskScope);
+  const section = useClientDetail('bulkAdd');
   const uid = useId();
   const [messageApi, messageContextHolder] = message.useMessage();
   const { bulkCreate } = useClients({ list: false });
@@ -184,7 +188,9 @@ export default function ClientBulkAddModal({
     const current = methods.getValues();
     const validated = ClientBulkAddFormSchema.safeParse(current);
     if (!validated.success) {
-      messageApi.error(t(validated.error.issues[0]?.message ?? 'somethingWentWrong'));
+      const issue = validated.error.issues[0];
+      messageApi.error(t(issue?.message ?? 'somethingWentWrong'));
+      if (mobile && issue?.path[0] === 'inboundIds') section.openDetail('inbounds');
       return;
     }
     const emails = buildEmails(current);
@@ -232,237 +238,320 @@ export default function ClientBulkAddModal({
             : t('pages.clients.toasts.bulkCreatedMixed', { ok, failed }),
         );
       }
+      if (mobile && !msg?.success && ok === 0) return;
       onSaved?.();
       onOpenChange(false);
+    } catch {
+      messageApi.error(t('somethingWentWrong'));
     } finally {
       setSaving(false);
     }
   }
+
+  const inboundField = (
+    <>
+      <Form.Item label={t('pages.clients.attachedInbounds')} required htmlFor={`${uid}-inbounds`}>
+        <SelectAllClearButtons
+          options={inboundOptions}
+          value={inboundIds}
+          onChange={(v) => methods.setValue('inboundIds', v)}
+        />
+        <Select
+          id={`${uid}-inbounds`}
+          mode="multiple"
+          tagRender={selectTagRender}
+          value={inboundIds}
+          onChange={(v) => methods.setValue('inboundIds', v)}
+          options={inboundOptions}
+          placeholder={t('pages.clients.selectInbound')}
+          showSearch={{
+            filterOption: (input, option) =>
+              ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase()),
+          }}
+        />
+      </Form.Item>
+    </>
+  );
+  const namingFields = (
+    <>
+      <FormField name="emailMethod" label={t('pages.clients.method')}>
+        <Select
+          options={[
+            { value: 0, label: 'Random' },
+            { value: 1, label: 'Random + Prefix' },
+            { value: 2, label: 'Random + Prefix + Num' },
+            { value: 3, label: 'Random + Prefix + Num + Postfix' },
+            { value: 4, label: 'Prefix + Num + Postfix' },
+          ]}
+        />
+      </FormField>
+
+      {emailMethod > 1 && (
+        <>
+          <FormField
+            name="firstNum"
+            label={t('pages.clients.first')}
+            transform={{ output: (v) => Number(v) || 1 }}
+          >
+            <InputNumber min={1} />
+          </FormField>
+          <FormField
+            name="lastNum"
+            label={t('pages.clients.last')}
+            transform={{ output: (v) => Number(v) || 1 }}
+          >
+            <InputNumber min={firstNum} />
+          </FormField>
+        </>
+      )}
+      {emailMethod > 0 && (
+        <FormField name="emailPrefix" label={t('pages.clients.prefix')}>
+          <Input />
+        </FormField>
+      )}
+      {emailMethod > 2 && (
+        <FormField name="emailPostfix" label={t('pages.clients.postfix')}>
+          <Input />
+        </FormField>
+      )}
+      {emailMethod < 2 && (
+        <FormField
+          name="quantity"
+          label={t('pages.clients.clientCount')}
+          transform={{ output: (v) => Number(v) || 1 }}
+        >
+          <InputNumber min={1} max={1000} />
+        </FormField>
+      )}
+
+      <Form.Item label={t('pages.clients.subId')} htmlFor={`${uid}-sub-id`}>
+        <Space.Compact style={{ display: 'flex' }}>
+          <Input
+            id={`${uid}-sub-id`}
+            value={subId}
+            onChange={(e) => methods.setValue('subId', e.target.value)}
+            style={{ flex: 1 }}
+          />
+          <Button
+            aria-label={t('regenerate')}
+            icon={<ReloadOutlined aria-hidden />}
+            onClick={() => methods.setValue('subId', RandomUtil.randomLowerAndNum(16))}
+          />
+        </Space.Compact>
+      </Form.Item>
+
+      <FormField
+        name="group"
+        label={t('pages.clients.group')}
+        tooltip={t('pages.clients.groupDesc')}
+        transform={{ output: (v) => v ?? '' }}
+      >
+        <AutoComplete
+          placeholder={t('pages.clients.groupPlaceholder')}
+          options={groups.map((g) => ({ value: g }))}
+          allowClear
+        />
+      </FormField>
+    </>
+  );
+  const hwidField = (
+    <>
+      <FormField
+        name="limitHwid"
+        label={t('pages.clients.limitHwid')}
+        tooltip={t('pages.clients.limitHwidDesc')}
+        transform={{ output: (v) => Number(v) || 0 }}
+      >
+        <InputNumber min={0} />
+      </FormField>
+    </>
+  );
+  const otherFields = (
+    <>
+      <FormField name="comment" label={t('comment')}>
+        <Input />
+      </FormField>
+
+      {showFlow && (
+        <FormField name="flow" label={t('pages.clients.flow')}>
+          <Select
+            style={{ width: 220 }}
+            options={[
+              { value: '', label: t('none') },
+              ...FLOW_OPTIONS.map((k) => ({ value: k, label: k })),
+            ]}
+          />
+        </FormField>
+      )}
+    </>
+  );
+  const limitsFields = (
+    <>
+      <Form.Item label={t('pages.clients.limitIp')} htmlFor={`${uid}-limit-ip`}>
+        <Tooltip title={limitIpNotice || undefined}>
+          <span style={{ display: 'inline-flex' }}>
+            <InputNumber
+              id={`${uid}-limit-ip`}
+              value={limitIp}
+              min={0}
+              disabled={limitIpDisabled}
+              style={limitIpDisabled ? { pointerEvents: 'none' } : undefined}
+              onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
+            />
+          </span>
+        </Tooltip>
+      </Form.Item>
+
+      <FormField
+        name="totalGB"
+        label={t('pages.clients.totalGB')}
+        tooltip={t('pages.clients.totalGBDesc')}
+        transform={{ output: (v) => Number(v) || 0 }}
+      >
+        <InputNumber min={0} step={1} />
+      </FormField>
+
+      <Form.Item label={t('pages.clients.delayedStart')} htmlFor={`${uid}-delayed-start`}>
+        <Switch
+          id={`${uid}-delayed-start`}
+          checked={delayedStart}
+          onClick={() => {
+            setDelayedStart(!delayedStart);
+            methods.setValue('expiryTime', 0);
+          }}
+        />
+      </Form.Item>
+
+      {delayedStart ? (
+        <Form.Item label={t('pages.clients.expireDays')} htmlFor={`${uid}-expire-days`}>
+          <InputNumber
+            id={`${uid}-expire-days`}
+            value={delayedExpireDays}
+            min={0}
+            onChange={(v) => methods.setValue('expiryTime', -86400000 * (Number(v) || 0))}
+          />
+        </Form.Item>
+      ) : (
+        <Form.Item label={t('pages.inbounds.expireDate')} htmlFor={`${uid}-expiry`}>
+          <DateTimePicker
+            id={`${uid}-expiry`}
+            nativeOnMobile
+            value={expiryDate}
+            onChange={(next) => methods.setValue('expiryTime', next ? next.valueOf() : 0)}
+          />
+        </Form.Item>
+      )}
+
+      <ClientRenewalFields
+        active={open}
+        delayedStart={delayedStart}
+        expiryTime={expiryTime}
+        bulk
+        setExpiry={(expiry) => methods.setValue('expiryTime', expiry)}
+      />
+
+      <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
+        <Select
+          options={TRAFFIC_RESETS.map((r) => ({
+            value: r,
+            label: t(`pages.inbounds.periodicTrafficReset.${r}`),
+          }))}
+        />
+      </FormField>
+
+      {trafficReset === 'monthly' && (
+        <FormField
+          name="trafficResetDay"
+          label={t('pages.inbounds.periodicTrafficResetDay')}
+          transform={{ output: (v) => Number(v) || 1 }}
+        >
+          <InputNumber min={1} max={31} />
+        </FormField>
+      )}
+    </>
+  );
+  const sections = [
+    {
+      key: 'inbounds',
+      label: t('pages.clients.attachedInbounds'),
+      icon: <InboxOutlined />,
+      content: inboundField,
+    },
+    {
+      key: 'identity',
+      label: t('pages.clients.tabBasics'),
+      icon: <MailOutlined />,
+      content: (
+        <>
+          {namingFields}
+          {otherFields}
+        </>
+      ),
+    },
+    {
+      key: 'limits',
+      label: t('pages.clients.bulkAdjustSettings'),
+      icon: <ControlOutlined />,
+      content: (
+        <>
+          {hwidField}
+          {limitsFields}
+        </>
+      ),
+    },
+  ];
+  const currentSection = sections.find(({ key }) => key === section.detail);
 
   return (
     <>
       {messageContextHolder}
       <ClientTaskModal
         open={open}
-        title={t('pages.clients.bulk')}
-        okText={t('create')}
+        title={mobile && currentSection ? currentSection.label : t('pages.clients.bulk')}
+        okText={t(mobile && currentSection ? 'done' : 'create')}
         cancelText={t('close')}
         confirmLoading={saving}
         mask={{ closable: false }}
         width={640}
-        onOk={submit}
-        onCancel={() => onOpenChange(false)}
+        onOk={mobile && currentSection ? section.closeDetail : submit}
+        onCancel={
+          mobile && section.detail !== null ? section.closeDetail : () => onOpenChange(false)
+        }
+        scrollKey={mobile ? (section.detail ?? 'bulk-add') : undefined}
       >
         <FormProvider {...methods}>
-          <Form colon={false} labelCol={{ sm: { span: 8 } }} wrapperCol={{ sm: { span: 14 } }}>
-            <Form.Item
-              label={t('pages.clients.attachedInbounds')}
-              required
-              htmlFor={`${uid}-inbounds`}
-            >
-              <SelectAllClearButtons
-                options={inboundOptions}
-                value={inboundIds}
-                onChange={(v) => methods.setValue('inboundIds', v)}
-              />
-              <Select
-                id={`${uid}-inbounds`}
-                mode="multiple"
-                tagRender={selectTagRender}
-                value={inboundIds}
-                onChange={(v) => methods.setValue('inboundIds', v)}
-                options={inboundOptions}
-                placeholder={t('pages.clients.selectInbound')}
-                showSearch={{
-                  filterOption: (input, option) =>
-                    ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase()),
-                }}
-              />
-            </Form.Item>
-
-            <FormField name="emailMethod" label={t('pages.clients.method')}>
-              <Select
-                options={[
-                  { value: 0, label: 'Random' },
-                  { value: 1, label: 'Random + Prefix' },
-                  { value: 2, label: 'Random + Prefix + Num' },
-                  { value: 3, label: 'Random + Prefix + Num + Postfix' },
-                  { value: 4, label: 'Prefix + Num + Postfix' },
-                ]}
-              />
-            </FormField>
-
-            {emailMethod > 1 && (
-              <>
-                <FormField
-                  name="firstNum"
-                  label={t('pages.clients.first')}
-                  transform={{ output: (v) => Number(v) || 1 }}
-                >
-                  <InputNumber min={1} />
-                </FormField>
-                <FormField
-                  name="lastNum"
-                  label={t('pages.clients.last')}
-                  transform={{ output: (v) => Number(v) || 1 }}
-                >
-                  <InputNumber min={firstNum} />
-                </FormField>
-              </>
-            )}
-            {emailMethod > 0 && (
-              <FormField name="emailPrefix" label={t('pages.clients.prefix')}>
-                <Input />
-              </FormField>
-            )}
-            {emailMethod > 2 && (
-              <FormField name="emailPostfix" label={t('pages.clients.postfix')}>
-                <Input />
-              </FormField>
-            )}
-            {emailMethod < 2 && (
-              <FormField
-                name="quantity"
-                label={t('pages.clients.clientCount')}
-                transform={{ output: (v) => Number(v) || 1 }}
-              >
-                <InputNumber min={1} max={1000} />
-              </FormField>
-            )}
-
-            <Form.Item label={t('pages.clients.subId')} htmlFor={`${uid}-sub-id`}>
-              <Space.Compact style={{ display: 'flex' }}>
-                <Input
-                  id={`${uid}-sub-id`}
-                  value={subId}
-                  onChange={(e) => methods.setValue('subId', e.target.value)}
-                  style={{ flex: 1 }}
-                />
-                <Button
-                  aria-label={t('regenerate')}
-                  icon={<ReloadOutlined aria-hidden />}
-                  onClick={() => methods.setValue('subId', RandomUtil.randomLowerAndNum(16))}
-                />
-              </Space.Compact>
-            </Form.Item>
-
-            <FormField
-              name="group"
-              label={t('pages.clients.group')}
-              tooltip={t('pages.clients.groupDesc')}
-              transform={{ output: (v) => v ?? '' }}
-            >
-              <AutoComplete
-                placeholder={t('pages.clients.groupPlaceholder')}
-                options={groups.map((g) => ({ value: g }))}
-                allowClear
-              />
-            </FormField>
-
-            <FormField
-              name="limitHwid"
-              label={t('pages.clients.limitHwid')}
-              tooltip={t('pages.clients.limitHwidDesc')}
-              transform={{ output: (v) => Number(v) || 0 }}
-            >
-              <InputNumber min={0} />
-            </FormField>
-
-            <FormField name="comment" label={t('comment')}>
-              <Input />
-            </FormField>
-
-            {showFlow && (
-              <FormField name="flow" label={t('pages.clients.flow')}>
-                <Select
-                  style={{ width: 220 }}
-                  options={[
-                    { value: '', label: t('none') },
-                    ...FLOW_OPTIONS.map((k) => ({ value: k, label: k })),
-                  ]}
-                />
-              </FormField>
-            )}
-
-            <Form.Item label={t('pages.clients.limitIp')} htmlFor={`${uid}-limit-ip`}>
-              <Tooltip title={limitIpNotice || undefined}>
-                <span style={{ display: 'inline-flex' }}>
-                  <InputNumber
-                    id={`${uid}-limit-ip`}
-                    value={limitIp}
-                    min={0}
-                    disabled={limitIpDisabled}
-                    style={limitIpDisabled ? { pointerEvents: 'none' } : undefined}
-                    onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
-                  />
-                </span>
-              </Tooltip>
-            </Form.Item>
-
-            <FormField
-              name="totalGB"
-              label={t('pages.clients.totalGB')}
-              tooltip={t('pages.clients.totalGBDesc')}
-              transform={{ output: (v) => Number(v) || 0 }}
-            >
-              <InputNumber min={0} step={1} />
-            </FormField>
-
-            <Form.Item label={t('pages.clients.delayedStart')} htmlFor={`${uid}-delayed-start`}>
-              <Switch
-                id={`${uid}-delayed-start`}
-                checked={delayedStart}
-                onClick={() => {
-                  setDelayedStart(!delayedStart);
-                  methods.setValue('expiryTime', 0);
-                }}
-              />
-            </Form.Item>
-
-            {delayedStart ? (
-              <Form.Item label={t('pages.clients.expireDays')} htmlFor={`${uid}-expire-days`}>
-                <InputNumber
-                  id={`${uid}-expire-days`}
-                  value={delayedExpireDays}
-                  min={0}
-                  onChange={(v) => methods.setValue('expiryTime', -86400000 * (Number(v) || 0))}
-                />
-              </Form.Item>
+          <Form
+            colon={false}
+            layout={mobile ? 'vertical' : 'horizontal'}
+            labelCol={{ sm: { span: 8 } }}
+            wrapperCol={{ sm: { span: 14 } }}
+          >
+            {mobile ? (
+              currentSection ? (
+                <div data-client-bulk-add={currentSection.key}>{currentSection.content}</div>
+              ) : (
+                <div data-client-bulk-add="directory">
+                  <ClientMobileGroup>
+                    {sections.map(({ key, label, icon }) => (
+                      <ClientMobileEntry
+                        key={key}
+                        icon={icon}
+                        onClick={() => section.openDetail(key)}
+                      >
+                        {label}
+                      </ClientMobileEntry>
+                    ))}
+                  </ClientMobileGroup>
+                </div>
+              )
             ) : (
-              <Form.Item label={t('pages.inbounds.expireDate')} htmlFor={`${uid}-expiry`}>
-                <DateTimePicker
-                  id={`${uid}-expiry`}
-                  value={expiryDate}
-                  onChange={(next) => methods.setValue('expiryTime', next ? next.valueOf() : 0)}
-                />
-              </Form.Item>
-            )}
-
-            <ClientRenewalFields
-              active={open}
-              delayedStart={delayedStart}
-              expiryTime={expiryTime}
-              bulk
-              setExpiry={(expiry) => methods.setValue('expiryTime', expiry)}
-            />
-
-            <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
-              <Select
-                options={TRAFFIC_RESETS.map((r) => ({
-                  value: r,
-                  label: t(`pages.inbounds.periodicTrafficReset.${r}`),
-                }))}
-              />
-            </FormField>
-
-            {trafficReset === 'monthly' && (
-              <FormField
-                name="trafficResetDay"
-                label={t('pages.inbounds.periodicTrafficResetDay')}
-                transform={{ output: (v) => Number(v) || 1 }}
-              >
-                <InputNumber min={1} max={31} />
-              </FormField>
+              <>
+                {inboundField}
+                {namingFields}
+                {hwidField}
+                {otherFields}
+                {limitsFields}
+              </>
             )}
           </Form>
         </FormProvider>

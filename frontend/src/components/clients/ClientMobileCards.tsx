@@ -1,0 +1,97 @@
+import type { ReactNode } from 'react';
+import { CopyOutlined, RightOutlined } from '@ant-design/icons';
+import { useTranslation } from 'react-i18next';
+import TrafficAmount from '@/components/utility/TrafficAmount';
+import { SizeFormatter } from '@/utils';
+import './ClientMobileCards.css';
+
+export function ClientMobileGroup({ title, children }: { title?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="vela-client-mobile-group">
+      {title && <h2>{title}</h2>}
+      <div className="vela-client-mobile-card">{children}</div>
+    </section>
+  );
+}
+
+export function ClientMobileValue({
+  label,
+  children,
+  onCopy,
+}: {
+  label: string;
+  children: ReactNode;
+  onCopy?: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="vela-client-mobile-value">
+      <span>{label}</span>
+      <div>{children}</div>
+      {onCopy && (
+        <button type="button" aria-label={`${t('copy')} ${label}`} onClick={onCopy}>
+          <CopyOutlined aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function ClientMobileEntry({
+  children,
+  detail,
+  icon,
+  onClick,
+  disabled,
+  danger = false,
+  next = true,
+}: {
+  children: ReactNode;
+  detail?: ReactNode;
+  icon?: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+  next?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="vela-client-mobile-entry"
+      data-danger={danger || undefined}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {icon && (
+        <span className="vela-client-mobile-entry-icon" aria-hidden>
+          {icon}
+        </span>
+      )}
+      <span className="vela-client-mobile-entry-label">
+        <span>{children}</span>
+        {detail && <small>{detail}</small>}
+      </span>
+      {next && <RightOutlined aria-hidden className="vela-client-mobile-chevron" />}
+    </button>
+  );
+}
+
+export function ClientMobileTraffic({ download, upload }: { download: number; upload: number }) {
+  const { t } = useTranslation();
+  return (
+    <dl className="vela-client-mobile-traffic">
+      <div>
+        <dt>{t('pages.clients.download')}</dt>
+        <dd>
+          <TrafficAmount direction="download">{SizeFormatter.sizeFormat(download)}</TrafficAmount>
+        </dd>
+      </div>
+      <div>
+        <dt>{t('pages.clients.upload')}</dt>
+        <dd>
+          <TrafficAmount direction="upload">{SizeFormatter.sizeFormat(upload)}</TrafficAmount>
+        </dd>
+      </div>
+    </dl>
+  );
+}
