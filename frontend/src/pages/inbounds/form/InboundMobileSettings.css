@@ -537,7 +537,7 @@
   color: var(--vi-danger);
 }
 
-.vela-basic-field :is(input, select, textarea) {
+.vela-basic-field :is(input, select, textarea):not(:where(.vela-form-tag-entry > input)) {
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
@@ -638,7 +638,7 @@
   background: var(--vela-switch-on-knob);
 }
 
-.vela-basic-field :is(input, select, textarea, button):focus-visible {
+.vela-basic-field :is(input, select, textarea, button):not(:where(.vela-form-tag-entry > input)):focus-visible {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }

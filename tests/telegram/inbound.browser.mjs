@@ -1554,6 +1554,23 @@ try {
     assert.deepEqual(sniffingLayout, {
       sides: [12, 12, 12, 12], gap: 12, rowHeights: [52, 52, 52], labels: Array(6).fill('17px'), touchTargets: true,
     });
+    const tagFrames = await sniffingExclusions.locator('.vela-form-tag-entry').evaluateAll((entries) => entries.map((entry) => {
+      const input = entry.querySelector('input');
+      const add = entry.querySelector('button');
+      const outer = entry.getBoundingClientRect();
+      const text = input.getBoundingClientRect();
+      const button = add.getBoundingClientRect();
+      return {
+        border: getComputedStyle(entry).borderLeftWidth,
+        inputFill: getComputedStyle(input).backgroundColor,
+        inputLeft: text.left - outer.left,
+        addRight: outer.right - button.right,
+        inside: text.right <= button.left && text.top >= outer.top && text.bottom <= outer.bottom,
+      };
+    }));
+    assert.deepEqual(tagFrames, Array.from({ length: 2 }, () => ({
+      border: '1px', inputFill: 'rgba(0, 0, 0, 0)', inputLeft: 1, addRight: 1, inside: true,
+    })));
     const sniffingGlass = await editor.evaluate((form) => {
       const brand = document.querySelector('.vela-brand-header[data-panel]');
       const footer = form.querySelector('footer');
@@ -1571,6 +1588,11 @@ try {
     await sniffing.getByRole('button', { name: '移除 198.51.100.0/24', exact: true }).click();
     const excludedDomain = sniffing.getByLabel('排除的域名', { exact: true });
     await excludedDomain.fill('domain:preview.example.invalid');
+    assert.deepEqual(await excludedDomain.evaluate((input) => ({
+      inputOutline: getComputedStyle(input).outlineStyle,
+      frameOutline: getComputedStyle(input.parentElement).outlineWidth,
+    })), { inputOutline: 'none', frameOutline: '2px' });
+    await page.screenshot({ path: output + '/' + theme + '-sniffing-input-focused.png', animations: 'disabled' });
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => {
       if (!document.documentElement.hasAttribute('data-vela-keyboard')) return false;
