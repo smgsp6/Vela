@@ -813,7 +813,7 @@ export default function InboundFormModal({
       )}
 
       <FormField name="remark" label={t('pages.inbounds.remark')}>
-        <Input />
+        <Input placeholder={useSettingsDirectory ? t('pages.inbounds.form.basicRemarkPlaceholder') : undefined} />
       </FormField>
 
       {selectableNodes.length > 0 && isNodeEligible && (
@@ -856,7 +856,7 @@ export default function InboundFormModal({
         label={t('pages.inbounds.address')}
         tooltip={t('pages.inbounds.form.listenHelp')}
       >
-        <Input placeholder={t('pages.inbounds.monitorDesc')} />
+        <Input placeholder={t(useSettingsDirectory ? 'pages.inbounds.form.basicListenAny' : 'pages.inbounds.monitorDesc')} />
       </FormField>
 
     </>

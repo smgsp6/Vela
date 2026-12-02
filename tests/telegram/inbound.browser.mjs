@@ -300,6 +300,8 @@ try {
     assert.deepEqual(rowSizes, Array.from({ length: 6 }, () => [52, '17px']));
     await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
 
+    const baseHeading = await sections.first().textContent();
+    const nextHeading = await sections.nth(1).textContent();
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/1/edit/basic');
     const basicScroll = editor.locator('.vela-inbound-settings-scroll');
@@ -350,19 +352,19 @@ try {
         const fieldRect = field.getBoundingClientRect();
         return {
           labelFont: labelStyle.fontSize,
-          labelLineHeight: labelStyle.lineHeight,
+          sameRow: Math.abs((labelRect.top + labelRect.height / 2) - (fieldRect.top + fieldRect.height / 2)) <= 1,
           rowHeight: row.getBoundingClientRect().height,
-          labelGap: fieldRect.top - labelRect.bottom,
+          labelGap: fieldRect.left - labelRect.right,
           controlHeight: fieldRect.height,
         };
       })
     ));
     assert.equal(fieldMetrics.length, 4);
     for (const row of fieldMetrics) {
-      assert.equal(row.labelFont, '13px');
-      assert.equal(row.labelLineHeight, '16.25px');
-      assert.ok(row.labelGap >= 4 && row.labelGap <= 5, JSON.stringify(row));
-      assert.ok(row.rowHeight >= 68 && row.rowHeight <= 82, JSON.stringify(row));
+      assert.equal(row.labelFont, '17px');
+      assert.equal(row.sameRow, true, JSON.stringify(row));
+      assert.ok(row.labelGap >= 8, JSON.stringify(row));
+      assert.ok(row.rowHeight >= 52 && row.rowHeight <= 54, JSON.stringify(row));
       assert.ok(row.controlHeight >= 44, JSON.stringify(row));
     }
     assert.equal(await remark.evaluate((input) => getComputedStyle(input).fontSize), '16px');
@@ -388,8 +390,6 @@ try {
       await touchInput.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       console.log('settings swipe', { dx, dy, trace, pathname: new URL(page.url()).pathname });
     };
-    const baseHeading = await sections.first().textContent();
-    const nextHeading = await sections.nth(1).textContent();
     await swipeSection(-36, 0);
     assert.equal(await editor.locator('h1').textContent(), baseHeading);
     await swipeSection(-110, 3);

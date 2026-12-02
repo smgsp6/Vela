@@ -743,6 +743,8 @@
         "burstBytesPerSecTip": "Allowance for short bursts above the steady rate (token-bucket size). If lower than Bytes Per Sec it is raised to match.",
         "listenHelp": "You can also enter a Unix socket path (e.g. /run/xray/in.sock), or an abstract socket name prefixed with @ (e.g. @xray/in.sock), to listen on a socket instead of a TCP port — set Port to 0 in that case.",
         "basicConnectionGroup": "Connection",
+        "basicRemarkPlaceholder": "Optional",
+        "basicListenAny": "All IPs",
         "basicSharingGroup": "Sharing and subscriptions",
         "basicUsageGroup": "Traffic and expiry",
         "shareAddrStrategy": "Share address strategy",
