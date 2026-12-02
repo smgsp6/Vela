@@ -321,7 +321,7 @@ export default function ClientInfoModal({
                     {client.enable && isOnline ? (
                       <Tag color="green">{t('pages.clients.online')}</Tag>
                     ) : (
-                      <Tag>{t('pages.clients.offline')}</Tag>
+                      <Tag className="vi-offline-tag">{t('pages.clients.offline')}</Tag>
                     )}
                     <span className="hint">
                       {t('lastOnline')}: {dateLabel(traffic?.lastOnline)}
@@ -344,7 +344,7 @@ export default function ClientInfoModal({
                     {client.email ? (
                       <Tag color="green">{client.email}</Tag>
                     ) : (
-                      <Tag color="red">{t('none')}</Tag>
+                      <Tag color="error">{t('none')}</Tag>
                     )}
                   </td>
                 </tr>
@@ -411,7 +411,7 @@ export default function ClientInfoModal({
                 <tr>
                   <td>{t('pages.clients.flow')}</td>
                   <td>
-                    {client.flow ? <Tag>{client.flow}</Tag> : <Tag color="orange">{t('none')}</Tag>}
+                    {client.flow ? <Tag>{client.flow}</Tag> : <Tag color="warning">{t('none')}</Tag>}
                   </td>
                 </tr>
                 <tr>
@@ -438,7 +438,7 @@ export default function ClientInfoModal({
                     {remaining < 0 ? (
                       <Tag color="purple">∞</Tag>
                     ) : (
-                      <Tag color={remaining > 0 ? '' : 'red'}>
+                      <Tag color={remaining > 0 ? '' : 'error'}>
                         {SizeFormatter.sizeFormat(remaining)}
                       </Tag>
                     )}
@@ -483,7 +483,7 @@ export default function ClientInfoModal({
                     <td>
                       <Tag
                         color={
-                          (traffic?.resetCount ?? 0) >= (traffic?.resetMax ?? 0) ? 'red' : 'blue'
+                          (traffic?.resetCount ?? 0) >= (traffic?.resetMax ?? 0) ? 'error' : 'blue'
                         }
                       >
                         {traffic?.resetCount ?? 0} / {traffic?.resetMax}

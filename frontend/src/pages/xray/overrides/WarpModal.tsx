@@ -573,7 +573,7 @@ export default function WarpModal({
                     </>
                   ) : (
                     <>
-                      <Tag color="orange">{t('disabled')}</Tag>
+                      <Tag color="warning">{t('disabled')}</Tag>
                       <Button
                         type="primary"
                         loading={loading}

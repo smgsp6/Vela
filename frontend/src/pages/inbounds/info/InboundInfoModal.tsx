@@ -317,7 +317,7 @@ export default function InboundInfoModal({
 
   const networkLabel = inbound?.stream?.network || '';
   const securityLabel = inbound?.stream?.security || 'none';
-  const securityColor = securityLabel === 'none' ? 'red' : 'green';
+  const securityColor = securityLabel === 'none' ? 'error' : 'green';
   const encryptionLabel = (inbound?.settings?.encryption as string) || '';
   const serverNameLabel = inbound?.serverName || '';
   const showClientTab = !!clientSettings;
@@ -345,7 +345,7 @@ export default function InboundInfoModal({
               {clientSettings?.email ? (
                 <Tag color="green">{clientSettings.email}</Tag>
               ) : (
-                <Tag color="red">{t('none')}</Tag>
+                <Tag color="error">{t('none')}</Tag>
               )}
             </td>
           </tr>
@@ -372,7 +372,7 @@ export default function InboundInfoModal({
                 {clientSettings?.flow ? (
                   <Tag>{clientSettings.flow}</Tag>
                 ) : (
-                  <Tag color="orange">{t('none')}</Tag>
+                  <Tag color="warning">{t('none')}</Tag>
                 )}
               </td>
             </tr>
@@ -389,7 +389,7 @@ export default function InboundInfoModal({
             <td>{t('status')}</td>
             <td>
               {isDepleted ? (
-                <Tag color="red">{t('depleted')}</Tag>
+                <Tag color="error">{t('depleted')}</Tag>
               ) : isEnable ? (
                 <Tag color="green">{t('enabled')}</Tag>
               ) : (
@@ -668,7 +668,7 @@ export default function InboundInfoModal({
                     {inbound.host ? (
                       <Tag className="value-tag">{inbound.host}</Tag>
                     ) : (
-                      <Tag color="orange">{t('none')}</Tag>
+                      <Tag color="warning">{t('none')}</Tag>
                     )}
                   </dd>
                 </div>
@@ -678,7 +678,7 @@ export default function InboundInfoModal({
                     {inbound.path ? (
                       <Tag className="value-tag">{inbound.path}</Tag>
                     ) : (
-                      <Tag color="orange">{t('none')}</Tag>
+                      <Tag color="warning">{t('none')}</Tag>
                     )}
                   </dd>
                 </div>
@@ -745,7 +745,7 @@ export default function InboundInfoModal({
                       {serverNameLabel}
                     </Tag>
                   ) : (
-                    <Tag color="orange">{t('none')}</Tag>
+                    <Tag color="warning">{t('none')}</Tag>
                   )}
                 </dd>
               </div>
@@ -871,7 +871,7 @@ export default function InboundInfoModal({
           <div className="info-row">
             <dt>{t('pages.inbounds.info.followRedirect')}</dt>
             <dd>
-              <Tag color={inbound.settings.followRedirect ? 'green' : 'red'}>
+              <Tag color={inbound.settings.followRedirect ? 'green' : 'error'}>
                 {inbound.settings.followRedirect ? t('enabled') : t('disabled')}
               </Tag>
             </dd>
@@ -959,7 +959,7 @@ export default function InboundInfoModal({
           <div className="info-row">
             <dt>{t('pages.inbounds.info.auth')}</dt>
             <dd>
-              <Tag color={inbound.settings.auth === 'password' ? 'green' : 'orange'}>
+              <Tag color={inbound.settings.auth === 'password' ? 'green' : 'warning'}>
                 {inbound.settings.auth as string}
               </Tag>
             </dd>
@@ -967,7 +967,7 @@ export default function InboundInfoModal({
           <div className="info-row">
             <dt>UDP</dt>
             <dd>
-              <Tag color={inbound.settings.udp ? 'green' : 'red'}>
+              <Tag color={inbound.settings.udp ? 'green' : 'error'}>
                 {inbound.settings.udp ? t('enabled') : t('disabled')}
               </Tag>
             </dd>

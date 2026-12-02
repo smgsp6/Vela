@@ -22,9 +22,9 @@ export function ClientSpeedTag({ speed, tableCell = false }: ClientSpeedTagProps
       className={tableCell ? SPEED_TAG_CLASS_NAME : undefined}
       style={tableCell ? SPEED_TAG_STYLE : undefined}
     >
-      <TrafficAmount direction="upload">{SizeFormatter.speedFormat(speed.up)}</TrafficAmount>
-      {' / '}
       <TrafficAmount direction="download">{SizeFormatter.speedFormat(speed.down)}</TrafficAmount>
+      {' / '}
+      <TrafficAmount direction="upload">{SizeFormatter.speedFormat(speed.up)}</TrafficAmount>
     </Tag>
   );
 }

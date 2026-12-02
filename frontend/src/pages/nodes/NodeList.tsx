@@ -63,10 +63,6 @@ interface HealthProps {
   xrayError?: string;
 }
 
-// Purple: the node's panel API is reachable (status=online) but its Xray core
-// has failed or been stopped. Distinct from a normal offline/unknown node.
-const XRAY_ERROR_COLOR = 'var(--vi-icon-security)';
-
 // True when the panel is online but Xray itself reports error/stop.
 function hasXrayProblem(status?: string, xrayState?: string): boolean {
   if (status !== 'online') return false;
@@ -74,17 +70,13 @@ function hasXrayProblem(status?: string, xrayState?: string): boolean {
   return xs === 'error' || xs === 'stop';
 }
 
-// Tooltip text + icon color for the status cell. A real probe error (lastError)
-// is a warning and takes precedence; otherwise an Xray-core problem shows purple.
+// Prefer the probe error in the tooltip when both issues are present.
 function statusIssue(record: Pick<NodeRecord, 'status' | 'xrayState' | 'xrayError' | 'lastError'>) {
   const tip =
     record.lastError ||
     (hasXrayProblem(record.status, record.xrayState) ? record.xrayError : '') ||
     '';
-  const iconColor =
-    !record.lastError && hasXrayProblem(record.status, record.xrayState)
-      ? XRAY_ERROR_COLOR
-      : 'var(--ant-color-warning)';
+  const iconColor = record.status === 'offline' ? 'var(--vi-offline-indicator)' : 'var(--vi-warning)';
   return { tip, iconColor };
 }
 
@@ -446,7 +438,7 @@ export default function NodeList({
               {canUpdate && (
                 <Tooltip title={`${t('pages.nodes.updateAvailable')}: ${latestVersion}`}>
                   <Tag
-                    color="orange"
+                    color="warning"
                     style={{ margin: 0, cursor: 'pointer' }}
                     role="button"
                     tabIndex={0}
@@ -498,7 +490,7 @@ export default function NodeList({
             {record.depletedCount ? (
               <Tooltip title={t('depleted')}>
                 <Tag
-                  color="red"
+                  color="error"
                   className="client-count-tag"
                   style={{ margin: 0, padding: '0 2px' }}
                 >
@@ -853,7 +845,7 @@ export default function NodeList({
                     </Tag>
                   ) : null}
                   {statsNode.depletedCount ? (
-                    <Tag color="red">
+                    <Tag color="error">
                       {statsNode.depletedCount} {t('depleted')}
                     </Tag>
                   ) : null}

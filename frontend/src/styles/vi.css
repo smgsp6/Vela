@@ -12,7 +12,7 @@
   --vi-download: #1677ff;
 
   /* 月度流量排行，按名次取色，编号使用两位数字。 */
-  --vi-rank-1: #c23863;
+  --vi-rank-1: var(--vi-danger);
   --vi-rank-2: #f07c31;
   --vi-rank-3: #f5c340;
   --vi-rank-4: #7fcc59;
@@ -52,9 +52,11 @@
 
   --vi-success: var(--vi-text);
   --vi-online-indicator: var(--vi-icon-health);
+  /* Vela uses the same alert colors in both themes. */
   --vi-offline-indicator: #ef4444;
-  --vi-warning: #f1b47a;
   --vi-danger: #f5527d;
+  --vi-warning: var(--vi-danger);
+  --vi-danger-ink: #21191c;
   --vi-info: var(--vi-link);
   --vi-unknown: var(--vi-muted);
   --vela-violet-detail: #a46beb;
@@ -62,10 +64,10 @@
   --vela-secondary: #58a6ff;
   --vi-meter-track: #48484c;
   --vi-resource-gauge-normal: #1677ff;
-  --vi-resource-gauge-high: #ef4444;
+  --vi-resource-gauge-high: var(--vi-danger);
 
   /* 功能色用于小面积线条。玫红线条在深灰底上稍稍提亮。 */
-  --vi-icon-appearance: #dc7896;
+  --vi-icon-appearance: var(--vi-danger);
   --vi-icon-security: var(--vi-rank-6);
   --vi-icon-network: var(--vi-rank-2);
   --vi-icon-usage: var(--vi-rank-5);
@@ -73,7 +75,7 @@
   --vi-icon-health: var(--vi-rank-4);
   --vi-icon-display: var(--vi-rank-7);
 
-  --vi-cpu-system: #ff6268;
+  --vi-cpu-system: var(--vi-danger);
   --vi-cpu-user: #43da78;
   --vi-cpu-steal: #cc78ff;
   --vi-cpu-wait: #ffcd48;
@@ -97,9 +99,6 @@
 
   --vi-success: var(--vi-text);
   --vi-online-indicator: var(--vi-icon-health);
-  --vi-offline-indicator: #c62828;
-  --vi-warning: #8e4f16;
-  --vi-danger: #a13352;
   --vi-info: var(--vi-link);
   --vi-unknown: var(--vi-muted);
   --vi-meter: var(--vi-selected);
@@ -107,9 +106,7 @@
   --vela-secondary: #245e94;
   --vi-meter-track: #dfd9d1;
   --vi-resource-gauge-normal: #1d64c9;
-  --vi-resource-gauge-high: #c62828;
 
-  --vi-icon-appearance: #a63759;
   --vi-icon-security: #78559d;
   --vi-icon-network: #9a541e;
   --vi-icon-usage: #326d9a;
@@ -117,9 +114,23 @@
   --vi-icon-health: #547539;
   --vi-icon-display: #a33586;
 
-  --vi-cpu-system: #bb3446;
   --vi-cpu-user: #237a40;
   --vi-cpu-steal: #853eae;
   --vi-cpu-wait: #8a6100;
   --vi-resource-memory: #176a9c;
+}
+
+.ant-tag.vi-offline-tag {
+  color: var(--vi-offline-indicator);
+  border-color: currentColor;
+  background: transparent;
+}
+
+.ant-message :is(.ant-message-warning, .ant-message-error) > .anticon {
+  color: var(--vi-danger);
+}
+
+.ant-message .vi-offline-message .ant-message-warning > .anticon,
+.ant-alert.vi-offline-alert .ant-alert-icon {
+  color: var(--vi-offline-indicator);
 }

@@ -34,7 +34,7 @@ const EVENT_KEYS: Record<number, string> = {
   1: 'pages.index.accessBlocked',
   2: 'pages.index.accessProxy',
 };
-const EVENT_COLORS: Record<number, string> = { 0: 'green', 1: 'red', 2: 'blue' };
+const EVENT_COLORS: Record<number, string> = { 0: 'green', 1: 'error', 2: 'blue' };
 
 function eventToken(ev?: number): string {
   return EVENT_TOKENS[ev ?? -1] ?? String(ev ?? '');

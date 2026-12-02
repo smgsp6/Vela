@@ -45,7 +45,10 @@ export class HttpUtil {
         typeof msg.obj === 'object' &&
         (msg.obj as { nodePending?: unknown }).nodePending === true
       ) {
-        getMessage().warning(i18next.t('pages.inbounds.toasts.savedNodeOfflineWillSync'));
+        getMessage().warning({
+          content: i18next.t('pages.inbounds.toasts.savedNodeOfflineWillSync'),
+          className: 'vi-offline-message',
+        });
       }
       return;
     }
@@ -821,12 +824,12 @@ export class CookieManager {
 
 const COLORS = {
   success: '#389e0a',
-  warning: '#faad14',
-  danger: '#ff4d4f',
+  warning: 'var(--vi-warning)',
+  danger: 'var(--vi-danger)',
   purple: '#722ed1',
 } as const;
 
-export type UsageColor = 'purple' | 'green' | 'orange' | 'red';
+export type UsageColor = 'purple' | 'green' | 'warning' | 'error';
 
 export interface ClientUsageStats {
   total: number;
@@ -857,9 +860,9 @@ export class ColorUtils {
       case d < t - threshold:
         return 'green';
       case d < t:
-        return 'orange';
+        return 'warning';
       default:
-        return 'red';
+        return 'error';
     }
   }
 

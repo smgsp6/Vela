@@ -271,17 +271,17 @@ export default function CommandPalette() {
         const total = Number(c.traffic?.total || c.totalGB || 0);
         const trafficUsed = SizeFormatter.sizeFormat(up + down);
         const trafficTotal = total > 0 ? SizeFormatter.sizeFormat(total) : '∞';
-        const isOnline = c.enable !== false;
+        const isEnabled = c.enable !== false;
 
         list.push({
           id: `client-${c.id ?? c.email}`,
           category: 'clients',
           title: c.email,
           subtitle: `${trafficUsed} / ${trafficTotal}${c.comment ? ` · ${c.comment}` : ''}`,
-          icon: isOnline ? (
+          icon: isEnabled ? (
             <CheckCircleFilled aria-hidden style={{ color: '#52c41a' }} />
           ) : (
-            <CloseCircleFilled aria-hidden style={{ color: '#ff4d4f' }} />
+            <CloseCircleFilled aria-hidden style={{ color: 'var(--vi-danger)' }} />
           ),
           action: () => {
             close();
@@ -537,7 +537,7 @@ export default function CommandPalette() {
         title: t('commandPalette.restartXray'),
         subtitle: t('pages.index.restartXray'),
         keywords: ['restart', 'xray restart', 'reboot xray'],
-        icon: <ReloadOutlined aria-hidden style={{ color: '#faad14' }} />,
+        icon: <ReloadOutlined aria-hidden style={{ color: 'var(--vi-warning)' }} />,
         action: restartXray,
       },
       {

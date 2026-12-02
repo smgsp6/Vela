@@ -200,11 +200,11 @@ export default function AmneziaWGLogModal({ open, onClose }: AmneziaWGLogModalPr
                 )}
                 <span className="log-meta-pair">
                   <span className="log-meta-key">
-                    <span style={{ color: 'var(--vi-upload)' }}>↑</span>
                     <span style={{ color: 'var(--vi-download)' }}>↓</span>
+                    <span style={{ color: 'var(--vi-upload)' }}>↑</span>
                   </span>
                   <span className="log-meta-val">
-                    {`${SizeFormatter.sizeFormat(peer.up ?? 0)} / ${SizeFormatter.sizeFormat(peer.down ?? 0)}`}
+                    {`${SizeFormatter.sizeFormat(peer.down ?? 0)} / ${SizeFormatter.sizeFormat(peer.up ?? 0)}`}
                   </span>
                 </span>
               </div>
@@ -221,9 +221,9 @@ export default function AmneziaWGLogModal({ open, onClose }: AmneziaWGLogModalPr
                 <th>{t('pages.index.amneziawgEndpoint')}</th>
                 <th>{t('pages.clients.amneziaWgAllowedIPs')}</th>
                 <th>
-                  <span style={{ color: 'var(--vi-upload)' }}>↑</span>
-                  {' / '}
                   <span style={{ color: 'var(--vi-download)' }}>↓</span>
+                  {' / '}
+                  <span style={{ color: 'var(--vi-upload)' }}>↑</span>
                 </th>
               </tr>
             </thead>
@@ -238,7 +238,7 @@ export default function AmneziaWGLogModal({ open, onClose }: AmneziaWGLogModalPr
                   <td>{peer.email}</td>
                   <td>{peer.endpoint || '—'}</td>
                   <td>{peer.allowedIPs}</td>
-                  <td>{`${SizeFormatter.sizeFormat(peer.up ?? 0)} / ${SizeFormatter.sizeFormat(peer.down ?? 0)}`}</td>
+                  <td>{`${SizeFormatter.sizeFormat(peer.down ?? 0)} / ${SizeFormatter.sizeFormat(peer.up ?? 0)}`}</td>
                 </tr>
               ))}
             </tbody>

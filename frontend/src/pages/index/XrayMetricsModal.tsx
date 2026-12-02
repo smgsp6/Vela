@@ -91,7 +91,7 @@ const METRICS: MetricDef[] = [
     title: 'pages.index.xrayTitleGcPause',
     icon: <PauseCircleOutlined aria-hidden />,
     unit: 'ns',
-    stroke: '#f5222d',
+    stroke: 'var(--vi-danger)',
   },
   {
     key: OBS_KEY,
@@ -382,7 +382,7 @@ export default function XrayMetricsModal({ open, onClose }: XrayMetricsModalProp
 
               {activeObsTag && (
                 <div className="obs-stats">
-                  <Tag color={activeObsTag.alive ? 'green' : 'red'}>
+                  <Tag color={activeObsTag.alive ? 'green' : undefined} className={activeObsTag.alive ? undefined : 'vi-offline-tag'}>
                     {activeObsTag.alive
                       ? t('pages.index.xrayObservatoryAlive')
                       : t('pages.index.xrayObservatoryDead')}

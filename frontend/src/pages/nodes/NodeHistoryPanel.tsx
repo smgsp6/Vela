@@ -137,24 +137,6 @@ export default function NodeHistoryPanel({ node, bucket = 30 }: NodeHistoryPanel
         />
       </div>
       <div className="series">
-        <div className="series-title">{t('pages.nodes.netUp')}</div>
-        <Sparkline
-          data={netUpPoints}
-          labels={netUpLabels}
-          height={120}
-          stroke="var(--vi-upload)"
-          showGrid
-          showAxes
-          tickCountX={4}
-          maxPoints={netUpPoints.length || 1}
-          fillOpacity={0.18}
-          markerRadius={2.6}
-          showTooltip
-          valueMax={null}
-          yFormatter={formatKbps}
-        />
-      </div>
-      <div className="series">
         <div className="series-title">{t('pages.nodes.netDown')}</div>
         <Sparkline
           data={netDownPoints}
@@ -165,6 +147,24 @@ export default function NodeHistoryPanel({ node, bucket = 30 }: NodeHistoryPanel
           showAxes
           tickCountX={4}
           maxPoints={netDownPoints.length || 1}
+          fillOpacity={0.18}
+          markerRadius={2.6}
+          showTooltip
+          valueMax={null}
+          yFormatter={formatKbps}
+        />
+      </div>
+      <div className="series">
+        <div className="series-title">{t('pages.nodes.netUp')}</div>
+        <Sparkline
+          data={netUpPoints}
+          labels={netUpLabels}
+          height={120}
+          stroke="var(--vi-upload)"
+          showGrid
+          showAxes
+          tickCountX={4}
+          maxPoints={netUpPoints.length || 1}
           fillOpacity={0.18}
           markerRadius={2.6}
           showTooltip

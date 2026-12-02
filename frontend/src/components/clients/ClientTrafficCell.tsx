@@ -41,10 +41,10 @@ const ClientTrafficCell = memo(function ClientTrafficCell({
     <table className="client-traffic-popover">
       <tbody>
         <tr>
-          <td style={{ color: 'var(--vi-upload)' }}>↑</td>
-          <td>{SizeFormatter.sizeFormat(up)}</td>
           <td style={{ color: 'var(--vi-download)' }}>↓</td>
           <td>{SizeFormatter.sizeFormat(down)}</td>
+          <td style={{ color: 'var(--vi-upload)' }}>↑</td>
+          <td>{SizeFormatter.sizeFormat(up)}</td>
         </tr>
         {!display.isUnlimited && (
           <tr>

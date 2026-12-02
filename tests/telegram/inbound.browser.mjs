@@ -38,9 +38,9 @@ const fixtures = {
   'server/status': {
     cpu: 23, cpuCores: 2, logicalPro: 4,
     loads: [0.7, 0.6, 0.4],
-    mem: { current: 1800e6, total: 4000e6 },
+    mem: { current: 2040e6, total: 4000e6 },
     disk: { current: 23e9, total: 60e9 },
-    xray: { state: 'running', version: 'preview' },
+    xray: { state: 'stop', version: 'preview' },
   },
   'inbounds/get/1': records[0],
   'inbounds/get/2': records[1],
@@ -144,6 +144,7 @@ try {
               { id: 7, name: '演示节点', status: 'online', enable: true },
               { id: 8, name: '离线样例', status: 'offline', enable: true },
             ]
+          : key === 'server/overviewResources' ? fixtures['server/status']
           : fixtures[key] ?? {};
         return route.fulfill({ json: { success, msg, obj } });
       }
@@ -183,6 +184,20 @@ try {
     await page.goto(origin + '/panel/', { waitUntil: 'domcontentloaded' });
     const homeScroll = page.locator('.index-page .content-area');
     await homeScroll.locator('.ov-resource-summary').waitFor();
+    const alertPink = 'rgb(245, 82, 125)';
+    const offlineRed = 'rgb(239, 68, 68)';
+    const memoryArc = homeScroll.locator('[data-resource="memory"][data-above-half] .ov-gauge-progress');
+    assert.equal(await memoryArc.evaluate((arc) => getComputedStyle(arc).stroke), alertPink);
+    const tcpSwatch = homeScroll.locator('.ov-conn-legend .ov-legend-label', { hasText: 'TCP' }).locator('.ov-swatch');
+    assert.equal(await tcpSwatch.evaluate((swatch) => getComputedStyle(swatch).backgroundColor), alertPink);
+    const throughputLabels = homeScroll.locator('.ov-legend-label[data-direction]');
+    assert.deepEqual(await throughputLabels.evaluateAll((labels) => labels.map((label) => label.dataset.direction)), ['download', 'upload']);
+    const powerActions = homeScroll.locator('.ov-mobile-power-actions');
+    await powerActions.click();
+    const offlineDot = page.locator('.ov-state[data-state="stop"] .ov-state-dot');
+    assert.equal(await offlineDot.evaluate((dot) => getComputedStyle(dot).color), offlineRed);
+    await page.screenshot({ path: output + '/' + theme + '-home-alert-colors.png', animations: 'disabled' });
+    await powerActions.click();
     const homeLayout = () => homeScroll.evaluate((scroll) => {
       const brand = document.querySelector('.vela-brand-header[data-panel]');
       return {
@@ -621,6 +636,8 @@ try {
     await editSave.getByText('保存', { exact: true }).waitFor();
     const saveError = page.getByRole('dialog').filter({ hasText: '保存失败，请稍后重试。' });
     await saveError.getByText('保存失败，请稍后重试。', { exact: true }).waitFor();
+    const errorIcon = saveError.locator('.ant-modal-confirm-body > .anticon');
+    assert.equal(await errorIcon.evaluate((icon) => getComputedStyle(icon).color), alertPink);
     await page.waitForFunction(() => {
       const card = document.querySelector('.ant-modal-confirm-error .ant-modal-container');
       if (!card) return false;
@@ -925,6 +942,8 @@ try {
       assert.equal(await dialog.locator('..').getAttribute('data-mode'), 'confirm');
       if (action === '删除此入站') {
         assert.match(await dialog.getByRole('heading').innerText(), /日常使用/);
+        assert.equal(await dialog.getByRole('button', { name: '删除', exact: true })
+          .evaluate((button) => getComputedStyle(button).color), alertPink);
       }
       const confirmationName = path.split('/').join('-');
       await page.screenshot({ path: output + '/' + theme + '-confirm-' + confirmationName + '.png', animations: 'disabled' });

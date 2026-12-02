@@ -16,7 +16,7 @@
   border: 1px solid var(--vi-border);
   border-radius: 12px;
   background: var(--vi-surface);
-  color: var(--vi-warning);
+  color: var(--vi-offline-indicator);
 }
 
 @media (min-width: 375px) and (max-width: 768px) and (orientation: portrait) {
@@ -495,12 +495,16 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   font-variant-numeric: tabular-nums;
 }
 
-.vela-inbound-stat-value[data-tone='orange'] {
+.vela-inbound-stat-value[data-tone='warning'] {
   color: var(--vi-warning);
 }
 
-.vela-inbound-stat-value[data-tone='red'] {
+.vela-inbound-stat-value[data-tone='error'] {
   color: var(--vi-danger);
+}
+
+.vela-inbound-stat-value[data-tone='offline'] {
+  color: var(--vi-offline-indicator);
 }
 
 @media (max-width: 768px) {
@@ -520,11 +524,11 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   line-height: var(--vela-list-line-height);
 }
 
-.vela-inbound-subpage[data-task='info'] .ant-tag:where(.ant-tag-red, .ant-tag-color-red) {
+.vela-inbound-subpage[data-task='info'] .ant-tag:where(.ant-tag-error, .ant-tag-color-error) {
   color: var(--vi-danger);
 }
 
-.vela-inbound-subpage[data-task='info'] .ant-tag:where(.ant-tag-orange, .ant-tag-color-orange) {
+.vela-inbound-subpage[data-task='info'] .ant-tag:where(.ant-tag-warning, .ant-tag-color-warning) {
   color: var(--vi-warning);
 }
 

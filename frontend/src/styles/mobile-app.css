@@ -572,7 +572,7 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
   html
     body:has(.vela-panel-surface):not(:has(.api-docs-page))
     .ant-btn-dangerous.ant-btn-variant-solid:not(:disabled) {
-    color: var(--vi-surface);
+    color: var(--vi-danger-ink);
     background: var(--vi-danger);
   }
 

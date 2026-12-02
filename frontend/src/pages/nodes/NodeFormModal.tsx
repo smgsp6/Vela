@@ -478,6 +478,7 @@ export default function NodeFormModal({
                 ) : (
                   <Alert
                     type="error"
+                    className={testResult.status === 'offline' ? 'vi-offline-alert' : undefined}
                     showIcon
                     title={t('pages.nodes.connectionFailed')}
                     description={testResult.error}

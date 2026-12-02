@@ -647,8 +647,8 @@ export default function ClientsPage() {
     if (total <= 0) return 'purple';
     const used = (row.traffic?.up || 0) + (row.traffic?.down || 0);
     const ratio = used / total;
-    if (ratio >= 1) return 'red';
-    if (ratio >= 0.85) return 'orange';
+    if (ratio >= 1) return 'error';
+    if (ratio >= 0.85) return 'warning';
     return 'green';
   }
 
@@ -674,8 +674,8 @@ export default function ClientsPage() {
     if (!row.expiryTime) return 'purple';
     if (row.expiryTime < 0) return 'blue';
     const now = Date.now();
-    if (row.expiryTime <= now) return 'red';
-    if (row.expiryTime - now < 86400 * 1000 * 3) return 'orange';
+    if (row.expiryTime <= now) return 'error';
+    if (row.expiryTime - now < 86400 * 1000 * 3) return 'warning';
     return 'green';
   }
 
@@ -1106,7 +1106,7 @@ export default function ClientsPage() {
           if (bucket === 'depleted')
             return (
               <Tooltip title={lastOnlineTitle}>
-                <Tag color="red">{t('depleted')}</Tag>
+                <Tag color="error">{t('depleted')}</Tag>
               </Tooltip>
             );
           if (record.enable && isOnline(record.email))
@@ -1117,10 +1117,10 @@ export default function ClientsPage() {
               </Tag>
             );
           if (!record.enable) return <Tag>{t('disabled')}</Tag>;
-          if (bucket === 'expiring') return <Tag color="orange">{t('depletingSoon')}</Tag>;
+          if (bucket === 'expiring') return <Tag color="warning">{t('depletingSoon')}</Tag>;
           return (
             <Tooltip title={lastOnlineTitle}>
-              <Tag>{t('pages.clients.offline')}</Tag>
+              <Tag className="vi-offline-tag">{t('pages.clients.offline')}</Tag>
             </Tooltip>
           );
         },
@@ -1957,12 +1957,12 @@ export default function ClientsPage() {
                                       <ClientCardComment comment={row.comment} />
                                     </div>
                                     {bucket === 'depleted' && (
-                                      <Tag color="red" className="status-tag">
+                                      <Tag color="error" className="status-tag">
                                         {t('depleted')}
                                       </Tag>
                                     )}
                                     {bucket === 'expiring' && (
-                                      <Tag color="orange" className="status-tag">
+                                      <Tag color="warning" className="status-tag">
                                         {t('depletingSoon')}
                                       </Tag>
                                     )}

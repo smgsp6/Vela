@@ -180,9 +180,11 @@ export function useInboundColumns({
           }
           const node = nodesById.get(record.nodeId);
           if (!node) {
-            return <Tag color="orange">node #{record.nodeId}</Tag>;
+            return <Tag color="warning">node #{record.nodeId}</Tag>;
           }
-          return <Tag color={node.status === 'online' ? 'blue' : 'red'}>{node.name}</Tag>;
+          return node.status === 'offline'
+            ? <Tag className="vi-offline-tag">{node.name}</Tag>
+            : <Tag color={node.status === 'online' ? 'blue' : 'default'}>{node.name}</Tag>;
         },
       });
     }
@@ -360,7 +362,7 @@ export function useInboundColumns({
                   }
                 >
                   <Tag
-                    color="red"
+                    color="error"
                     className="client-count-tag"
                     style={{ margin: 0, marginRight: 4, padding: '0 2px' }}
                   >

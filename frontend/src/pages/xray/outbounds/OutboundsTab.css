@@ -240,8 +240,8 @@
 }
 
 .pill-fail {
-  color: #e04141;
-  background: rgba(224, 65, 65, 0.12);
+  color: var(--vi-danger);
+  background: color-mix(in srgb, var(--vi-danger) 12%, transparent);
 }
 
 .empty {
@@ -268,7 +268,7 @@
 }
 
 .outbound-test-popover .td-head.fail {
-  color: #e04141;
+  color: var(--vi-danger);
 }
 
 .outbound-test-popover .mode-badge {
@@ -306,7 +306,7 @@
 }
 
 .outbound-test-popover .dot-fail {
-  color: #e04141;
+  color: var(--vi-danger);
 }
 
 .outbound-test-popover .breakdown-row {

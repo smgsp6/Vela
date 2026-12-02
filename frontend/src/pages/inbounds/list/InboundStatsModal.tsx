@@ -33,7 +33,7 @@ interface InboundStatsModalProps {
 }
 
 function StatValue({ children, tone }: { children: ReactNode; tone?: string }) {
-  const emphasis = tone === 'red' || tone === 'orange' ? tone : undefined;
+  const emphasis = tone === 'error' || tone === 'warning' || tone === 'offline' ? tone : undefined;
   return <span className="vela-inbound-stat-value" data-tone={emphasis}>{children}</span>;
 }
 
@@ -112,11 +112,11 @@ export default function InboundStatsModal({
               {record.nodeId == null ? (
                 <StatValue>{t('pages.inbounds.localPanel')}</StatValue>
               ) : nodesById.get(record.nodeId) ? (
-                <StatValue tone={nodesById.get(record.nodeId)!.status === 'online' ? undefined : 'red'}>
+                <StatValue tone={nodesById.get(record.nodeId)!.status === 'online' ? undefined : 'offline'}>
                   {nodesById.get(record.nodeId)!.name}
                 </StatValue>
               ) : (
-                <StatValue tone="orange">#{record.nodeId}</StatValue>
+                <StatValue tone="warning">#{record.nodeId}</StatValue>
               )}
             </div>
           )}
@@ -149,12 +149,12 @@ export default function InboundStatsModal({
                 </StatValue>
               )}
               {clientCount[record.id].depleted.length > 0 && (
-                <StatValue tone="red">
+                <StatValue tone="error">
                   {clientCount[record.id].depleted.length} {t('depleted')}
                 </StatValue>
               )}
               {clientCount[record.id].expiring.length > 0 && (
-                <StatValue tone="orange">
+                <StatValue tone="warning">
                   {clientCount[record.id].expiring.length} {t('depletingSoon')}
                 </StatValue>
               )}

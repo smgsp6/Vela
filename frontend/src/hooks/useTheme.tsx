@@ -102,8 +102,6 @@ const LIGHT_CONTRAST_TOKENS = {
   colorTextDescription: 'rgba(0, 0, 0, 0.58)',
   colorTextTertiary: 'rgba(0, 0, 0, 0.58)',
   colorTextPlaceholder: '#767676',
-  colorError: '#cf1322',
-  colorErrorText: '#cf1322',
   colorSuccessText: '#237804',
 };
 // hashed:false drops the `:where(.css-<hash>)` wrapper antd puts around every
@@ -123,12 +121,18 @@ const SHARED_STYLE_CONFIG = {
 export function buildAntdThemeConfig(isDark: boolean): ThemeConfig {
   const style = getComputedStyle(document.documentElement);
   const colorPrimary = style.getPropertyValue('--vi-action').trim();
+  const colorError = style.getPropertyValue('--vi-danger').trim();
+  const colorWarning = style.getPropertyValue('--vi-warning').trim();
   const brandTokens = colorPrimary
     ? {
         colorPrimary,
         colorPrimaryHover: style.getPropertyValue('--vi-action-hover').trim(),
         colorPrimaryActive: style.getPropertyValue('--vi-action-pressed').trim(),
         colorTextLightSolid: style.getPropertyValue('--vi-action-ink').trim(),
+        colorError,
+        colorErrorText: colorError,
+        colorWarning,
+        colorWarningText: colorWarning,
       }
     : {};
 
@@ -138,6 +142,7 @@ export function buildAntdThemeConfig(isDark: boolean): ThemeConfig {
       algorithm: antdTheme.defaultAlgorithm,
       token: { ...LIGHT_CONTRAST_TOKENS, ...brandTokens },
       components: {
+        Button: { dangerColor: style.getPropertyValue('--vi-danger-ink').trim() },
         Statistic: STATISTIC_TOKENS,
       },
     };
@@ -147,6 +152,7 @@ export function buildAntdThemeConfig(isDark: boolean): ThemeConfig {
     algorithm: antdTheme.darkAlgorithm,
     token: { ...DARK_TOKENS, ...brandTokens },
     components: {
+      Button: { dangerColor: style.getPropertyValue('--vi-danger-ink').trim() },
       Layout: DARK_LAYOUT_TOKENS,
       Menu: DARK_MENU_TOKENS,
       Card: DARK_CARD_TOKENS,

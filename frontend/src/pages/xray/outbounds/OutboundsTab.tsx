@@ -968,7 +968,7 @@ export default function OutboundsTab({
                     render: (_: unknown, r: OutboundSub) =>
                       r.lastError ? (
                         <Tooltip title={r.lastError}>
-                          <WarningOutlined style={{ color: '#e04141' }} aria-label={r.lastError} />
+                          <WarningOutlined style={{ color: 'var(--vi-danger)' }} aria-label={r.lastError} />
                         </Tooltip>
                       ) : (
                         <Tooltip title={t('pages.xray.outboundSub.statusOk')}>

@@ -102,7 +102,7 @@ export default function ClientHwidListModal({
                 <Typography.Text strong>
                   {entry.deviceModel || entry.userAgent || t('pages.clients.hwidDevice')}
                 </Typography.Text>
-                {entry.blocked && <Tag color="red">{t('pages.clients.hwidBlocked')}</Tag>}
+                {entry.blocked && <Tag color="error">{t('pages.clients.hwidBlocked')}</Tag>}
                 <br />
                 <Typography.Text type="secondary">
                   {[entry.deviceOs, entry.osVersion].filter(Boolean).join(' ')}

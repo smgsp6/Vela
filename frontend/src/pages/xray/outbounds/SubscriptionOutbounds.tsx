@@ -97,9 +97,9 @@ export default function SubscriptionOutbounds({
     const tr = trafficFor(outboundsTraffic, record);
     return (
       <>
-        <span className="traffic-up">↑ {SizeFormatter.sizeFormat(tr.up)}</span>
-        <span className="traffic-sep" />
         <span className="traffic-down">↓ {SizeFormatter.sizeFormat(tr.down)}</span>
+        <span className="traffic-sep" />
+        <span className="traffic-up">↑ {SizeFormatter.sizeFormat(tr.up)}</span>
       </>
     );
   };

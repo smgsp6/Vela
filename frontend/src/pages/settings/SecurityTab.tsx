@@ -145,7 +145,7 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
     admin: {
       label: t('pages.settings.security.apiTokenScopeAdmin'),
       description: t('pages.settings.security.apiTokenScopeAdminDesc'),
-      color: 'red',
+      color: 'error',
     },
     monitor: {
       label: t('pages.settings.security.apiTokenScopeMonitor'),

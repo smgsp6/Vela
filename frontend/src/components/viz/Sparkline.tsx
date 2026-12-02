@@ -21,7 +21,7 @@ const DEFAULT_STROKE = '#008771';
 const DEFAULT_STROKE2 = '#722ed1';
 const DEFAULT_STROKE3 = '#a0d911';
 const DEFAULT_MIN_COLOR = '#52c41a';
-const DEFAULT_MAX_COLOR = '#fa541c';
+const DEFAULT_MAX_COLOR = 'var(--vi-danger)';
 const GRID_COLOR = 'rgba(128, 128, 140, 0.35)';
 const AXIS_FONT = '10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const LABEL_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -422,7 +422,7 @@ export default function Sparkline(props: SparklineProps) {
           ctx.save();
           ctx.beginPath();
           ctx.arc(px, py, 4.5 * dpr, 0, Math.PI * 2);
-          ctx.fillStyle = color;
+          ctx.fillStyle = resolveColor(color, seriesColor(1));
           ctx.fill();
           ctx.lineWidth = 2 * dpr;
           ctx.strokeStyle = ringColor;

@@ -76,8 +76,7 @@
 
 /* ──────────────────────────────────────────────────────────────────
    Dark mode — Swagger UI does not ship a dark theme, so every visual
-   surface needs an explicit override. Method-color chips (GET / POST /
-   …) are left untouched because they carry meaning at a glance.
+   surface needs an explicit override.
    ────────────────────────────────────────────────────────────────── */
 
 .api-docs-page.is-dark .swagger-ui,
@@ -321,10 +320,10 @@
   opacity: 1;
 }
 
-.api-docs-page.is-dark .swagger-ui .btn.cancel {
-  color: #ff7875;
-  border-color: rgba(255, 120, 117, 0.4);
-  background: rgba(255, 120, 117, 0.08);
+.api-docs-page .swagger-ui .btn.cancel {
+  color: var(--vi-danger);
+  border-color: color-mix(in srgb, var(--vi-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--vi-danger) 8%, transparent);
 }
 
 .api-docs-page.is-dark .swagger-ui .btn.btn-clear,
@@ -436,9 +435,25 @@
   color: var(--sw-text);
 }
 
-.api-docs-page.is-dark .swagger-ui .errors-wrapper {
-  background: rgba(255, 77, 79, 0.08);
-  border-color: rgba(255, 77, 79, 0.3);
+.api-docs-page .swagger-ui .errors-wrapper,
+.api-docs-page .swagger-ui .opblock.opblock-delete,
+.api-docs-page .swagger-ui :is(input, select, textarea, button).invalid {
+  background: color-mix(in srgb, var(--vi-danger) 8%, var(--vi-surface));
+  border-color: var(--vi-danger);
+}
+
+.api-docs-page .swagger-ui .opblock-delete .opblock-summary {
+  border-color: var(--vi-danger);
+}
+
+.api-docs-page .swagger-ui .opblock-delete .opblock-summary-method,
+.api-docs-page .swagger-ui .opblock-delete .tab-item.active h4 span::after {
+  color: var(--vi-danger-ink);
+  background: var(--vi-danger);
+}
+
+.api-docs-page .swagger-ui .model-deprecated-warning {
+  color: var(--vi-warning);
 }
 
 .api-docs-page.is-dark .swagger-ui .errors-wrapper .errors h4,
