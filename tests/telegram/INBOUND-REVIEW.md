@@ -343,3 +343,11 @@ Linux amd64 版本 `dev+velapp30` 已发布到原通道 `vela-app-preview-2026-1
 发布提交为 `22d00cfeab8ea69df6dac2c8e3b953eda068047b`。从固定提交重新下载并与候选包逐字节核对，升级包 SHA-256 为 `24a8a457c544ab43735b23b99ed677195c7e33afdb0b54a6325c7cfd190a0983`，内置程序 SHA-256 为 `75667faee7e366e88f961767d6d21552355fe54fccb0b8b7c07272d707308b8d`，版本输出为 `dev+velapp31`。[固定发布提交](https://github.com/smgsp6/Vela/commit/22d00cfeab8ea69df6dac2c8e3b953eda068047b)
 
 锁定依赖审查、类型检查、构建、Go 模块验证和会话及控制器测试通过。隔离环境中从 App 25 至 30 验证损坏包拒绝、程序及 SQLite 备份、启动失败自动恢复、升级成功及重复运行。使用 App 30 初始化的合成 SQLite 验证 App 31 的回环 HTTPS、Telegram 登录和防重放、入站读取、等宽布局的嵌入 CSS 以及 SQLite 完整性。固定 App 30 回退包已经重下校验。VPS 升级及 iPhone Telegram 真机待验。[App 30 回退点](https://github.com/smgsp6/Vela/commit/f5fa1647e86ff095ae9a94ba0b2c06af1f7197a8)
+
+## 入站双卡图标统一
+
+等宽双卡的标题前均使用线形图标。「全部入站」使用列表图标，「操作」使用滑杆图标。两枚图标同色、同为 16 CSS px，距文字 6 px，垂直居中。放大镜是独立的 44 × 44 CSS px 搜索入口。搜索打开后，右卡和列表起点保持原位。
+
+候选源码 `ba5d9a2dffdb2dc70e66f20ac0157ed8957d4bcc`。用合成数据检查了 390 × 844 CSS px 的深浅 Chromium 视口，并核对 320 CSS px 下的完整文字。正式通道仍为 App 31，VPS 和 iPhone Telegram 真机待验。测试分支回退点为 `0773ecb`。[GitHub 回归](https://github.com/smgsp6/Vela/actions/runs/46923262088)
+
+截图上排 390 CSS px，下排 320 CSS px，左浅右深。[双卡图标预览](previews/vela-iphone14-inbound-card-icons.png)
