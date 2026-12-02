@@ -107,3 +107,20 @@ WebSocket 和 HTTPUpgrade 的主机、路径放在传输页同一张卡，选好
 
 - [浅色截图](previews/vela-iphone14-inbound-inline-light.png)
 - [深色截图](previews/vela-iphone14-inbound-inline-dark.png)
+
+## 安全手机端
+
+主页面同页切换无、TLS、REALITY。Hysteria 和 MASQUE 保持固定使用 TLS。TLS 的 SNI、uTLS 可直接改，证书、握手、对端验证和 ECH 各有入口。证书页可添加、移除、切换路径或内容，也可选择已有证书。切换两种输入保留各自的草稿。
+
+REALITY 的目标、SNI 和 uTLS 同页显示。扫描继续走现有的目标检查和选择页面。密钥、连接选项、Fallback 限速和备用目标各有入口。离开密钥页后再次打开时私钥默认遮挡。限速页按下载、上传顺序显示。握手、ECH、对端验证及备用目标沿用原有专用控件、校验和服务接口。
+
+回退点为 `2eea0b17fed1e9f04376411a0dd0eef8e5edb88e`。正式发布仍为 App 26，VPS 版本和 iPhone Telegram 真机待验。
+
+候选源码为 `5edc1223247fce2f825ea3bcd2eedcd9284c2e39`。GitHub 测试分支通过锁定依赖审查、类型检查、构建、Telegram 事件测试及 390 × 844 CSS px 深浅浏览器回归。覆盖固定 TLS、REALITY 目标校验、密钥重新遮挡、限速顺序及草稿、扫描结果回填、证书路径与内容互切、键盘返回和 TLS 提交字段。所有预览及请求均使用合成数据。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46825481758)
+
+按 Vela 的 `frontend/src/styles/vi.css` 和已验收的传输页核对。深浅两套中，安全及证书页左右和卡间均为 12 CSS px。单行设置为 52 CSS px，双行入口为 68 CSS px，证书输入为 44 CSS px。扫描器标题在 Vela 品牌栏下 11.375 CSS px，输入和扫描按钮同高 44 CSS px、相距 12 CSS px。浏览器模拟键盘开启时，证书输入和底部操作仍可见。
+
+截图从左上到右下依次是 TLS 安全首页、证书、REALITY 安全首页和目标扫描器。
+
+- [浅色截图](previews/vela-iphone14-security-light.png)
+- [深色截图](previews/vela-iphone14-security-dark.png)
