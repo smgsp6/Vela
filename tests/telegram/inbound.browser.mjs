@@ -1160,6 +1160,12 @@ try {
           const result = reviewPage.locator('.vela-inbound-result-card');
           await result.getByText('preview.example.invalid:443', { exact: true }).waitFor();
           assert.equal(await reviewPage.getAttribute('data-mode'), 'page');
+          const safeTitle = await reviewPage.evaluate((screen) => {
+            const title = screen.querySelector('.vela-mobile-panel-heading h1').getBoundingClientRect();
+            const brand = document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect();
+            return title.top >= brand.bottom;
+          });
+          assert.equal(safeTitle, true, 'the scanner title stays below the brand');
           const scanControls = reviewPage.locator('.vela-inbound-scan-controls');
           const targetInput = scanControls.getByRole('textbox', { name: 'IP / CIDR / 域名' });
           const scanButton = scanControls.getByRole('button', { name: '扫描', exact: true });
