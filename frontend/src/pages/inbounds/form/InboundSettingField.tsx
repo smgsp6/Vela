@@ -4,6 +4,7 @@ import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { useController, useFormContext, type ControllerRenderProps, type FieldPath, type UseControllerProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { InboundFormValues } from '@/schemas/forms/inbound-form';
+import { IntlUtil } from '@/utils';
 
 type FieldName = FieldPath<InboundFormValues>;
 
@@ -182,18 +183,23 @@ export default function InboundSettingField(props: SettingFieldProps) {
       const selected = typeof field.value === 'number' && field.value > 0 ? dayjs(field.value) : null;
       input = (
         <div className="vela-basic-date">
-          <input
-            {...common}
-            ref={field.ref}
-            type="datetime-local"
-            step={1}
-            value={selected?.format('YYYY-MM-DD[T]HH:mm:ss') ?? ''}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (!value) field.onChange(0);
-              else if (event.currentTarget.validity.valid) field.onChange(dayjs(value).valueOf());
-            }}
-          />
+          <div className="vela-basic-date-control">
+            <span className="vela-basic-date-value" data-empty={!selected || undefined} aria-hidden="true">
+              {selected ? IntlUtil.formatDate(selected.valueOf()) : t('pages.settings.datepickerPlaceholder')}
+            </span>
+            <input
+              {...common}
+              ref={field.ref}
+              type="datetime-local"
+              step={1}
+              value={selected?.format('YYYY-MM-DD[T]HH:mm:ss') ?? ''}
+              onChange={(event) => {
+                const value = event.currentTarget.value;
+                if (!value) field.onChange(0);
+                else if (event.currentTarget.validity.valid) field.onChange(dayjs(value).valueOf());
+              }}
+            />
+          </div>
           {selected && (
             <button type="button" aria-label={t('clear')} aria-controls={id} disabled={props.disabled}
               onClick={() => field.onChange(0)}>

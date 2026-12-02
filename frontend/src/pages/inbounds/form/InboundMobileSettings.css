@@ -530,29 +530,39 @@
   background: var(--vi-raised);
 }
 
-.vela-basic-field .vela-basic-date > input[type="datetime-local"] {
-  -webkit-appearance: none;
-  appearance: none;
-  box-sizing: border-box;
-  block-size: 48px;
-  padding: 0 12px;
-  border-radius: inherit;
-  background: transparent;
-  font-size: var(--vela-list-font);
-  line-height: var(--vela-list-line-height);
-  text-align: start;
+.vela-basic-date-control {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-block-size: 48px;
 }
 
-.vela-basic-date input::-webkit-date-and-time-value {
-  margin: 0;
-  min-block-size: 1.25em;
-  line-height: inherit;
-  text-align: start;
+.vela-basic-date-value {
+  padding: 6px 12px;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  overflow-wrap: anywhere;
+}
+
+.vela-basic-date-value[data-empty] {
+  color: var(--vi-muted);
+}
+
+.vela-basic-field .vela-basic-date-control > input[type="datetime-local"] {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  block-size: 100%;
+  opacity: 0;
 }
 
 .vela-basic-date:focus-within {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
+}
+
+.vela-basic-date:has(input[aria-invalid="true"]) {
+  border-color: var(--vi-danger);
 }
 
 .vela-basic-date > button,

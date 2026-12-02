@@ -1536,11 +1536,42 @@ try {
     await remark.fill('合成新增草稿');
     await remark.blur();
     await basicInline('expiry');
-    const expiry = editor.locator('input[type="datetime-local"]:visible');
+    const expiryCard = basicDetail('expiry');
+    const expiry = expiryCard.locator('input[type="datetime-local"]');
+    const expiryValue = expiryCard.locator('.vela-basic-date-value');
+    assert.equal(await expiryValue.textContent(), '选择日期');
     const expiryInput = '2033-01-02T03:04';
     const expiryMillis = await page.evaluate((input) => new Date(input).getTime(), expiryInput);
     await expiry.fill(expiryInput);
+    await expiry.scrollIntoViewIfNeeded();
+    assert.match(await expiryValue.textContent(), /2033.+03:04/);
+    const expiryLayout = await expiryCard.evaluate((card) => {
+      const field = card.querySelector('.vela-basic-date');
+      const input = field.querySelector('input');
+      const value = field.querySelector('.vela-basic-date-value');
+      const clear = field.querySelector('button');
+      const center = (element) => {
+        const { top, height } = element.getBoundingClientRect();
+        return top + height / 2;
+      };
+      const rect = input.getBoundingClientRect();
+      return {
+        valueGap: Math.abs(center(value) - center(field)),
+        clearGap: Math.abs(center(clear) - center(field)),
+        inputSize: [rect.width, rect.height],
+        clearSize: [clear.offsetWidth, clear.offsetHeight],
+        inputGetsTap: document.elementFromPoint(rect.left + rect.width / 2, center(input)) === input,
+        focusInside: field.matches(':focus-within'),
+      };
+    });
+    assert.ok(expiryLayout.valueGap <= 1 && expiryLayout.clearGap <= 1);
+    assert.ok(expiryLayout.inputSize.every((dimension) => dimension >= 44));
+    assert.ok(expiryLayout.clearSize.every((dimension) => dimension >= 44));
+    assert.equal(expiryLayout.inputGetsTap, true);
+    assert.equal(expiryLayout.focusInside, true);
+    await page.screenshot({ path: output + '/' + theme + '-expiry-focused.png', animations: 'disabled' });
     await expiry.blur();
+    await page.screenshot({ path: output + '/' + theme + '-expiry-filled.png', animations: 'disabled' });
     await backToCreate();
     await openSection('stream');
     const streamGlass = await editor.evaluate((form) => {
