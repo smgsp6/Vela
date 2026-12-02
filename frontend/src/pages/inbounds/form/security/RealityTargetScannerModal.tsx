@@ -1,5 +1,5 @@
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Input, Space, Spin, Table, Tag, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -26,6 +26,7 @@ export default function RealityTargetScannerModal({
   mldsa65Enabled = false,
 }: RealityTargetScannerModalProps) {
   const { t } = useTranslation();
+  const descriptionId = useId();
   const mobile = useContext(MobilePanelPageHost) !== null;
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState('');
@@ -70,6 +71,10 @@ export default function RealityTargetScannerModal({
   function choose(row: RealityScanResult) {
     onPick(row);
     onClose();
+  }
+
+  function submitQuery() {
+    if (!loading) runScan(query.trim() || undefined);
   }
 
   function mobileReview(row: RealityScanResult) {
@@ -241,20 +246,40 @@ export default function RealityTargetScannerModal({
       title={t('pages.inbounds.form.scanModalTitle')}
       width={1080}
     >
-      <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-        <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+      <Space orientation="vertical" size={mobile ? 12 : 'small'} style={{ width: '100%' }}>
+        <Typography.Paragraph id={descriptionId} type="secondary" style={{ marginBottom: 0 }}>
           {t('pages.inbounds.form.scanModalDesc')}
         </Typography.Paragraph>
-        <Input.Search
-          aria-label={t('pages.inbounds.form.scanDiscoverPlaceholder')}
-          allowClear
-          enterButton={t('pages.inbounds.form.scan')}
-          loading={loading}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onSearch={() => runScan(query.trim() || undefined)}
-          placeholder={t('pages.inbounds.form.scanDiscoverPlaceholder')}
-        />
+        {mobile ? (
+          <div className="vela-inbound-scan-controls">
+            <Input
+              aria-label={t('pages.inbounds.form.scanTargetInput')}
+              aria-describedby={descriptionId}
+              placeholder={t('pages.inbounds.form.scanTargetInput')}
+              enterKeyHint="search"
+              allowClear
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onPressEnter={(event) => {
+                if (!event.nativeEvent.isComposing) submitQuery();
+              }}
+            />
+            <button type="button" onClick={submitQuery} disabled={loading}>
+              {t('pages.inbounds.form.scan')}
+            </button>
+          </div>
+        ) : (
+          <Input.Search
+            aria-label={t('pages.inbounds.form.scanDiscoverPlaceholder')}
+            allowClear
+            enterButton={t('pages.inbounds.form.scan')}
+            loading={loading}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onSearch={() => runScan(query.trim() || undefined)}
+            placeholder={t('pages.inbounds.form.scanDiscoverPlaceholder')}
+          />
+        )}
         {mobile ? (
           <div className="vela-inbound-result-list" aria-busy={loading}>
             {loading ? <Spin /> : results.length ? results.map(mobileReview) : <p>{t('noData')}</p>}

@@ -715,6 +715,7 @@
         "scanModalTitle": "REALITY 目标扫描器",
         "scanModalDesc": "验证某个域名，或扫描 IP / CIDR 范围，从证书中发现新的 REALITY 目标。留空则探测常用候选。",
         "scanDiscoverPlaceholder": "IP、CIDR 或域名 — 留空使用常用候选",
+        "scanTargetInput": "IP / CIDR / 域名",
         "scanStatus": "状态",
         "scanFeasible": "可用",
         "scanNotFeasible": "不可用",

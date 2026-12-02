@@ -791,6 +791,48 @@ try {
           const result = reviewPage.locator('.vela-inbound-result-card');
           await result.getByText('preview.example.invalid:443', { exact: true }).waitFor();
           assert.equal(await reviewPage.getAttribute('data-mode'), 'page');
+          const scanControls = reviewPage.locator('.vela-inbound-scan-controls');
+          const targetInput = scanControls.getByRole('textbox', { name: 'IP / CIDR / 域名' });
+          const scanButton = scanControls.getByRole('button', { name: '扫描', exact: true });
+          const geometry = await scanControls.evaluate((controls) => {
+            const field = controls.firstElementChild;
+            const button = controls.lastElementChild;
+            const input = field.querySelector('input');
+            const description = document.getElementById(input.getAttribute('aria-describedby'));
+            const resultList = controls.closest('.vela-mobile-panel-scroll').querySelector('.vela-inbound-result-list');
+            const left = field.getBoundingClientRect();
+            const right = button.getBoundingClientRect();
+            return {
+              gap: right.left - left.right,
+              height: left.height,
+              aligned: left.top === right.top && left.bottom === right.bottom,
+              matchingCorners: getComputedStyle(field).borderRadius === getComputedStyle(button).borderRadius,
+              insideViewport: left.left >= 12 && right.right <= 378,
+              resultGap: resultList.getBoundingClientRect().top - left.bottom,
+              descriptionFits: description.scrollHeight <= description.clientHeight + 1,
+            };
+          });
+          assert.deepEqual(geometry, {
+            gap: 12,
+            height: 44,
+            aligned: true,
+            matchingCorners: true,
+            insideViewport: true,
+            resultGap: 12,
+            descriptionFits: true,
+          });
+          const footerButtons = await reviewPage.locator('.vela-mobile-panel-footer button').evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const { top, bottom, height, left, right } = button.getBoundingClientRect();
+              return { top, bottom, height, left, right };
+            }),
+          );
+          assert.equal(footerButtons.length, 2);
+          assert.ok(footerButtons.every(({ height, left, right, bottom }) =>
+            height >= 44 && left >= 12 && right <= 378 && bottom <= 844,
+          ));
+          assert.equal(footerButtons[0].top, footerButtons[1].top);
+          console.log(theme + ' mobile scanner control measurements', geometry);
           assert.equal(await result.getByText('Synthetic certificate · Synthetic issuer', { exact: true }).count(), 1);
           assert.equal(await result.locator('.vela-inbound-result-state').evaluate((state) => (
             getComputedStyle(state).color === getComputedStyle(state.closest('article')).color
@@ -798,6 +840,17 @@ try {
           const bounds = await result.boundingBox();
           assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390);
           await page.screenshot({ path: output + '/' + theme + '-security-review.png', animations: 'disabled' });
+          await targetInput.fill('preview.example.invalid');
+          await page.evaluate(() => window.setPreviewViewport(470, 16));
+          await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+          assert.ok((await scanButton.boundingBox()).y + geometry.height <= 486);
+          await reviewPage.locator('.vela-mobile-panel-back').click();
+          assert.equal(await targetInput.inputValue(), 'preview.example.invalid');
+          await page.evaluate(() => window.setPreviewViewport(844));
+          await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+          const scannerReply = (response) => response.url().endsWith('/server/scanRealityTargets');
+          await Promise.all([page.waitForResponse(scannerReply), scanButton.click()]);
+          await result.waitFor();
           await result.getByRole('button', { name: '使用', exact: true }).click();
           await reviewPage.waitFor({ state: 'hidden' });
           await section.locator('.vela-inbound-result-card').getByText('preview.example.invalid:443', { exact: true }).waitFor();

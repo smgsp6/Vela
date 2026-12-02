@@ -708,6 +708,7 @@
         "scanModalTitle": "REALITY Target Scanner",
         "scanModalDesc": "Validate a domain, or scan an IP / CIDR range to discover new REALITY targets from their certificates. Leave the box empty to probe common candidates.",
         "scanDiscoverPlaceholder": "IP, CIDR, or domain — leave empty for common candidates",
+        "scanTargetInput": "IP / CIDR / domain",
         "scanStatus": "Status",
         "scanFeasible": "Feasible",
         "scanNotFeasible": "Not feasible",

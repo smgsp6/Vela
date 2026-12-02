@@ -646,6 +646,7 @@
         "scanModalTitle": "REALITY 目標掃描器",
         "scanModalDesc": "驗證某個網域，或掃描 IP / CIDR 範圍，從憑證中探索新的 REALITY 目標。留空則探測常用候選。",
         "scanDiscoverPlaceholder": "IP、CIDR 或網域 — 留空使用常用候選",
+        "scanTargetInput": "IP / CIDR / 網域",
         "scanStatus": "狀態",
         "scanFeasible": "可用",
         "scanNotFeasible": "不可用",

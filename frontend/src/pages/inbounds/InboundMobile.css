@@ -156,6 +156,35 @@
   font-size: 15px;
 }
 
+.vela-inbound-scan-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.vela-inbound-scan-controls > button {
+  min-inline-size: 64px;
+  min-block-size: var(--vela-field-height);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--vela-field-radius);
+  background: var(--vela-main-button);
+  color: var(--vela-main-ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.vela-inbound-scan-controls > button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: 2px;
+}
+
+.vela-inbound-scan-controls > button:disabled {
+  opacity: 0.55;
+}
+
 .vela-inbound-result-list {
   display: grid;
   gap: 12px;
