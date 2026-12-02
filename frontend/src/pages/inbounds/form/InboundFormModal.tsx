@@ -894,7 +894,7 @@ export default function InboundFormModal({
 
       <Form.Item
         htmlFor={`${uid}-totalFlow`}
-        label={t('pages.inbounds.totalFlow')}
+        label={useSettingsDirectory ? `${t('pages.inbounds.totalFlow')} (GB)` : t('pages.inbounds.totalFlow')}
         tooltip={t('pages.inbounds.meansNoLimit')}
       >
         <InputNumber

@@ -991,6 +991,140 @@ try {
     await Promise.all([page.waitForResponse(createRequest), cloneAction.click()]);
     await page.waitForURL('**/panel/inbounds');
     assert.deepEqual(postedClones().map((id) => id === '' ? null : id), [null, '7', '7']);
+
+    await page.goto(origin + '/panel/inbounds/new/basic', { waitUntil: 'domcontentloaded' });
+    const basic = editor.locator('[data-section="basic"]:visible');
+    await basic.waitFor();
+    const enable = basic.getByRole('switch', { name: '启用', exact: true });
+    const deploy = basic.getByRole('combobox', { name: '部署到', exact: true });
+    const listen = basic.getByRole('textbox', { name: '地址', exact: true });
+    const strategy = basic.getByLabel('分享地址策略', { exact: true });
+    const shareAddress = basic.getByRole('textbox', { name: '自定义分享地址', exact: true });
+    const sort = basic.getByRole('spinbutton', { name: '订阅排序', exact: true });
+    const exclude = basic.getByRole('switch', { name: '从订阅中排除', exact: true });
+    const disableFlow = basic.getByRole('switch', { name: '禁用 XTLS flow', exact: true });
+    const total = basic.getByRole('spinbutton', { name: '总流量 (GB)', exact: true });
+    const reset = basic.getByLabel('流量重置', { exact: true });
+    const resetDay = basic.getByRole('spinbutton', { name: '每月重置日', exact: true });
+    const preserve = basic.getByRole('switch', { name: '保留用户用量', exact: true });
+    assert.equal(await enable.getAttribute('aria-checked'), 'true');
+    await enable.click();
+    await protocol.click();
+    await options.filter({ hasText: /^MTPROTO$/i }).click();
+    assert.equal(await strategy.count(), 0);
+    assert.equal(await shareAddress.count(), 0);
+    assert.equal(await disableFlow.count(), 0);
+    await protocol.click();
+    await options.filter({ hasText: /^VLESS$/i }).click();
+    await deploy.click();
+    assert.equal(await picker.getByRole('button', { name: /离线样例/ }).isDisabled(), true);
+    await picker.getByRole('button', { name: '演示节点', exact: true }).click();
+    await deploy.getByText('演示节点', { exact: true }).waitFor();
+    await strategy.selectOption({ label: '节点地址' });
+    assert.equal(await shareAddress.count(), 0);
+    await deploy.click();
+    await picker.getByRole('button', { name: '清除', exact: true }).click();
+    await deploy.getByText('本地面板', { exact: true }).waitFor();
+    await deploy.click();
+    await picker.getByRole('button', { name: '演示节点', exact: true }).click();
+    await listen.fill('192.0.2.10');
+    await port.fill('45678');
+    await port.blur();
+    await strategy.selectOption({ label: '自定义' });
+    await shareAddress.fill('https://edge.example.invalid:443');
+    await shareAddress.blur();
+    const beforeBasic = posts.filter((post) => post.key === 'inbounds/add').length;
+    await editSave.click();
+    await editor.getByRole('alert').filter({ hasText: '不带协议和端口' }).first().waitFor();
+    assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
+    await shareAddress.fill('edge.example.invalid');
+    await shareAddress.blur();
+    await sort.fill('3');
+    await sort.blur();
+    await exclude.click();
+    await disableFlow.click();
+    await total.fill('2');
+    await total.blur();
+    assert.equal(await resetDay.count(), 0);
+    assert.equal(await preserve.count(), 0);
+    const resetChoices = await reset.locator('option').allTextContents();
+    assert.deepEqual(resetChoices, ['从不', '每小时', '每日', '每周', '每月']);
+    for (const label of ['每小时', '每日', '每周']) {
+      await reset.selectOption({ label });
+      assert.equal(await resetDay.count(), 0);
+      await preserve.waitFor();
+    }
+    await reset.selectOption({ label: '每月' });
+    await resetDay.fill('23');
+    await resetDay.blur();
+    await preserve.click();
+    await expiry.fill(expiryInput);
+    await expiry.blur();
+    await basic.locator('.vela-native-date').getByRole('button').click();
+    assert.equal(await expiry.inputValue(), '');
+    await expiry.fill(expiryInput);
+    await expiry.blur();
+
+    const switchMetrics = [];
+    for (const name of ['启用', '从订阅中排除', '禁用 XTLS flow', '保留用户用量']) {
+      const toggle = basic.getByRole('switch', { name, exact: true });
+      await toggle.scrollIntoViewIfNeeded();
+      const measured = await toggle.evaluate((element) => {
+        const row = element.closest('.ant-form-item');
+        const label = row.querySelector('label');
+        const { x, y, width, height } = element.getBoundingClientRect();
+        const mid = y + height / 2;
+        const labelRect = label.getBoundingClientRect();
+        return {
+          rowHeight: row.getBoundingClientRect().height,
+          labelSize: getComputedStyle(label).fontSize,
+          sameCenter: Math.abs(labelRect.top + labelRect.height / 2 - mid) <= 1,
+          hit44: [-21, 21].every((offset) =>
+            document.elementFromPoint(x + width / 2, mid + offset)?.closest('[role="switch"]') === element &&
+            document.elementFromPoint(x + width / 2 + offset, mid)?.closest('[role="switch"]') === element,
+          ),
+        };
+      });
+      assert.ok(measured.rowHeight >= 52 && measured.rowHeight <= 54, name + JSON.stringify(measured));
+      assert.equal(measured.labelSize, '17px', name);
+      assert.equal(measured.sameCenter, true, name);
+      assert.equal(measured.hit44, true, name);
+      switchMetrics.push([name, measured]);
+    }
+    console.log(theme, 'Vela basic switch measurements', JSON.stringify(switchMetrics));
+    await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => {
+      scroll.scrollTop = scroll.scrollHeight;
+    });
+    await page.screenshot({ path: output + '/' + theme + '-basic-traffic.png', animations: 'disabled' });
+    await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => { scroll.scrollTop = 0; });
+    await page.screenshot({ path: output + '/' + theme + '-basic-network.png', animations: 'disabled' });
+    await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
+    await page.waitForURL('**/panel/inbounds');
+    const basicBody = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/add').body);
+    const expected = {
+      enable: 'false',
+      nodeId: '7',
+      protocol: 'vless',
+      listen: '192.0.2.10',
+      port: '45678',
+      shareAddrStrategy: 'custom',
+      shareAddr: 'edge.example.invalid',
+      subSortIndex: '3',
+      excludeFromSub: 'true',
+      disableFlow: 'true',
+      total: String(2 * 1024 ** 3),
+      trafficReset: 'monthly',
+      trafficResetDay: '23',
+      preserveClientTraffic: 'true',
+      expiryTime: String(expiryMillis),
+    };
+    for (const [key, value] of Object.entries(expected)) assert.equal(basicBody.get(key), value, key);
+
+    await page.goto(origin + '/panel/inbounds/1/edit/basic', { waitUntil: 'domcontentloaded' });
+    await basic.waitFor();
+    assert.equal(await protocol.isDisabled(), true);
+    assert.equal(await deploy.isDisabled(), true);
+    assert.equal(await enable.count(), 0);
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     assert.deepEqual(errors, []);
