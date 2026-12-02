@@ -648,17 +648,22 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   font-size: 15px;
 }
 
+.vela-inbound-phone-tools {
+  margin-block-end: var(--vela-list-spacing);
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
 .vela-inbound-phone-section {
   display: flex;
   align-items: center;
   min-block-size: var(--vela-list-row);
-  gap: 8px;
-  margin-block-end: 4px;
-  padding-inline: 15px 0;
+  padding-inline: 14px;
 }
 
 .vela-inbound-phone-section:has(.vela-inbound-phone-search-toggle[aria-expanded='true']) {
-  padding-inline-start: 0;
+  padding-inline-start: 4px;
 }
 
 .vela-inbound-phone-section h2 {
@@ -695,19 +700,24 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 }
 
 .vela-inbound-phone-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  inline-size: fit-content;
-  gap: 8px;
-  min-inline-size: 44px;
-  margin-block-end: 4px;
+  gap: 10px;
+  inline-size: 100%;
+  min-block-size: var(--vela-list-row);
   padding-inline: 14px;
-  border: 1px solid var(--vi-border);
-  border-radius: 12px;
-  background: var(--vi-surface);
+  border-block-start: 1px solid var(--vi-border);
+  border-radius: 0 0 17px 17px;
   font-size: var(--vela-list-font);
   font-weight: 620;
   line-height: var(--vela-list-line-height);
+  text-align: start;
+}
+
+.vela-inbound-phone-actions > .anticon:last-child {
+  color: var(--vi-muted);
+  font-size: 12px;
 }
 
 .vela-inbound-phone-list button:focus-visible {
@@ -733,15 +743,34 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   background: var(--vi-surface);
 }
 
-.vela-inbound-phone-row > .ant-checkbox-wrapper {
-  margin-inline-start: 12px;
+.vela-inbound-phone-row > .vela-inbound-batch-choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: calc(var(--vela-list-detail-row) - 2px);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 17px;
+  font-family: inherit;
+  cursor: pointer;
 }
 
-.vela-inbound-phone-row > .ant-checkbox-wrapper {
-  display: flex;
-  align-items: center;
-  min-block-size: 44px;
-  min-inline-size: 44px;
+.vela-inbound-phone-row > .vela-inbound-batch-choice::after {
+  content: none;
+}
+
+.vela-inbound-batch-choice > span:not(.ant-checkbox) {
+  min-inline-size: 0;
+  padding: 0;
+}
+
+.vela-inbound-batch-title {
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
 }
 
 .vela-inbound-phone-name {

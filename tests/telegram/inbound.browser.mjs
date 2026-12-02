@@ -300,6 +300,7 @@ try {
         up: rect(card.querySelector('[data-direction="upload"]')),
         card: rect(card),
         search: rect(document.querySelector('.vela-inbound-phone-searchbar')),
+        tools: rect(document.querySelector('.vela-inbound-phone-tools')),
         actions: rect(document.querySelector('.vela-inbound-phone-actions')),
         records: rect(document.querySelector('.vela-inbound-phone-records')),
         listHeader: rect(document.querySelector('.vela-inbound-phone-section')),
@@ -311,15 +312,16 @@ try {
     assert.equal(boxes.down.y, boxes.up.y);
     assert.ok(boxes.down.x < boxes.up.x);
     assert.ok(boxes.down.x + boxes.down.width <= boxes.up.x);
-    assert.equal(boxes.actions.y - boxes.card.bottom, 12);
-    assert.equal(boxes.actions.x, boxes.card.x);
-    assert.equal(boxes.listHeader.y - boxes.actions.bottom, 4);
+    assert.equal(boxes.tools.y - boxes.card.bottom, 12);
+    assert.equal(boxes.tools.x, boxes.card.x);
+    assert.equal(boxes.tools.width, boxes.card.width);
+    assert.equal(boxes.actions.y, boxes.listHeader.bottom);
     assert.equal(boxes.listHeader.height, 52);
     assert.equal(boxes.searchButton.height, 44);
-    assert.equal(boxes.actions.height, 44);
+    assert.equal(boxes.actions.height, 52);
     assert.equal(await page.locator('.vela-inbound-phone-section .vela-inbound-phone-actions').count(), 0);
     assert.equal(boxes.search.height, 0);
-    assert.equal(boxes.rows[0].y - boxes.listHeader.bottom, 4);
+    assert.equal(boxes.rows[0].y - boxes.tools.bottom, 12);
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
     assert.deepEqual(boxes.rows.slice(1).map(({ y }, index) => y - boxes.rows[index].bottom), [12, 12]);
     assert.equal(await rows.first().getByRole('button').count(), 1);
@@ -381,6 +383,19 @@ try {
       return matches;
     });
     assert.ok(selectionColorsMatch);
+    const checkboxColumns = await recordList.locator('.vela-inbound-batch-choice').evaluateAll((choices) =>
+      choices.map((choice) => {
+        const mark = choice.querySelector('.ant-checkbox').getBoundingClientRect();
+        const text = choice.querySelector('.vela-inbound-batch-title, .vela-inbound-phone-name-copy').getBoundingClientRect();
+        const row = choice.getBoundingClientRect();
+        return { mark: mark.x, text: text.x, height: row.height,
+          center: Math.abs(mark.top + mark.height / 2 - row.top - row.height / 2) };
+      }));
+    assert.equal(checkboxColumns.length, 4);
+    assert.ok(checkboxColumns.every(({ mark, text, height, center }) =>
+      Math.abs(mark - checkboxColumns[0].mark) <= 0.5 && Math.abs(text - checkboxColumns[0].text) <= 0.5 &&
+      height >= 44 && center <= 0.5), JSON.stringify(checkboxColumns));
+    await page.screenshot({ path: output + '/' + theme + '-inbound-batch-alignment.png', animations: 'disabled' });
     const batchBar = page.locator('.vela-inbound-batch-bar');
     const bulkDelete = batchBar.getByRole('button', { name: '删除', exact: true });
     await search.fill('备用');

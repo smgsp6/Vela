@@ -224,35 +224,38 @@ export default function InboundList({
 
   const mobileDirectory = (
     <div className="vela-inbound-phone-list">
-      <button type="button" className="vela-inbound-phone-actions"
-        aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
-        <ControlOutlined aria-hidden />
-        {t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}
-      </button>
       <section className="vela-inbound-phone-records" aria-label={t('appearance.allInbounds')}>
-        <header className="vela-inbound-phone-section">
-          <div className="vela-inbound-phone-heading">
-            {!searchVisible && <h2>{t('appearance.allInbounds')}</h2>}
-            <button
-              type="button"
-              className="vela-inbound-phone-search-toggle"
-              aria-label={searchVisible
-                ? t('pages.inbounds.mobile.closeSearch', { defaultValue: 'Close search' })
-                : t('pages.inbounds.mobile.searchPlaceholder', { defaultValue: 'Search inbounds' })}
-              aria-expanded={searchVisible}
-              aria-controls={searchId}
-              onClick={toggleSearch}
-            >
-              {searchVisible ? <CloseOutlined aria-hidden /> : <SearchOutlined aria-hidden />}
-            </button>
-            <div id={searchId} className="vela-inbound-phone-searchbar" data-vela-search-anchor hidden={!searchVisible}>
-              {searchVisible && (
-                <MobileDirectorySearch value={searchKey} onChange={setSearchKey} clearable={false}
-                  placeholder={t('pages.inbounds.mobile.searchPlaceholder', { defaultValue: 'Search inbounds' })} />
-              )}
+        <div className="vela-inbound-phone-tools">
+          <header className="vela-inbound-phone-section">
+            <div className="vela-inbound-phone-heading">
+              {!searchVisible && <h2>{t('appearance.allInbounds')}</h2>}
+              <button
+                type="button"
+                className="vela-inbound-phone-search-toggle"
+                aria-label={searchVisible
+                  ? t('pages.inbounds.mobile.closeSearch', { defaultValue: 'Close search' })
+                  : t('pages.inbounds.mobile.searchPlaceholder', { defaultValue: 'Search inbounds' })}
+                aria-expanded={searchVisible}
+                aria-controls={searchId}
+                onClick={toggleSearch}
+              >
+                {searchVisible ? <CloseOutlined aria-hidden /> : <SearchOutlined aria-hidden />}
+              </button>
+              <div id={searchId} className="vela-inbound-phone-searchbar" data-vela-search-anchor hidden={!searchVisible}>
+                {searchVisible && (
+                  <MobileDirectorySearch value={searchKey} onChange={setSearchKey} clearable={false}
+                    placeholder={t('pages.inbounds.mobile.searchPlaceholder', { defaultValue: 'Search inbounds' })} />
+                )}
+              </div>
             </div>
-          </div>
-        </header>
+          </header>
+          <button type="button" className="vela-inbound-phone-actions"
+            aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
+            <ControlOutlined aria-hidden />
+            <span>{t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}</span>
+            <RightOutlined aria-hidden />
+          </button>
+        </div>
         {nodeFilterOptions.length > 0 && (
           <div className="vela-inbound-node-filter">
             <button type="button" onClick={onOpenNodeFilter}>
@@ -268,11 +271,12 @@ export default function InboundList({
           {selecting && visibleInbounds.length > 0 && (
             <li className="vela-inbound-phone-row">
               <Checkbox
+                className="vela-inbound-batch-choice"
                 checked={allSelected}
                 indeterminate={someSelected}
                 onChange={(event) => selectAll(event.target.checked)}
               >
-                {t('pages.inbounds.selectAll')}
+                <span className="vela-inbound-batch-title">{t('pages.inbounds.selectAll')}</span>
               </Checkbox>
             </li>
           )}
@@ -287,38 +291,36 @@ export default function InboundList({
             const checked = selectedRowKeys.includes(record.id);
             const name = record.remark || `#${record.id}`;
             const remarks = hostRemarksByInboundId.get(record.id) ?? [];
+            const copy = (
+              <span className="vela-inbound-phone-name-copy">
+                <strong title={name}>{name}<HostRemarksSuffix remarks={remarks} /></strong>
+                <small>
+                  {record.remark && <span>#{record.id} ·</span>}
+                  <span className="vela-inbound-phone-protocol" title={record.protocol}>
+                    {String(record.protocol).toUpperCase()}
+                  </span>
+                  <span>· {record.port}</span>
+                </small>
+              </span>
+            );
             return (
               <li key={record.id} className="vela-inbound-phone-row" data-inbound-id={record.id}>
-                {selecting && (
-                  <Checkbox
-                    aria-label={name}
-                    checked={checked}
-                    onChange={(event) => toggleSelect(record.id, event.target.checked)}
-                  />
-                )}
-                <button
-                  type="button"
-                  className="vela-inbound-phone-name"
-                  aria-pressed={selecting ? checked : undefined}
-                  onClick={() => selecting ? toggleSelect(record.id, !checked) : onOpenRowActions(record.id)}
-                >
-                  <span className="vela-inbound-phone-name-copy">
-                    <strong title={name}>{name}<HostRemarksSuffix remarks={remarks} /></strong>
-                    <small>
-                      {record.remark && <span>#{record.id} ·</span>}
-                      <span className="vela-inbound-phone-protocol" title={record.protocol}>
-                        {String(record.protocol).toUpperCase()}
-                      </span>
-                      <span>· {record.port}</span>
-                    </small>
-                  </span>
-                  {!selecting && (
+                {selecting ? (
+                  <Checkbox className="vela-inbound-batch-choice vela-inbound-phone-name"
+                    aria-label={name} checked={checked}
+                    onChange={(event) => toggleSelect(record.id, event.target.checked)}>
+                    {copy}
+                  </Checkbox>
+                ) : (
+                  <button type="button" className="vela-inbound-phone-name"
+                    onClick={() => onOpenRowActions(record.id)}>
+                    {copy}
                     <span className="vela-inbound-phone-state">
                       {t(record.enable ? 'enabled' : 'disabled')}
                       <RightOutlined aria-hidden />
                     </span>
-                  )}
-                </button>
+                  </button>
+                )}
               </li>
             );
           })}

@@ -167,6 +167,9 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
 
     const end = () => finish(false);
     const cancel = () => finish(true);
+    const startNewPointer = (event: PointerEvent) => {
+      if (event.isTrusted) lastDrag = undefined;
+    };
     const blockClick = (event: MouseEvent) => {
       // Suppress the tap left by the touch sequence, while allowing the swipe's back button click.
       if (event.isTrusted && lastDrag && Date.now() < lastDrag.until &&
@@ -178,6 +181,7 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
 
     document.addEventListener('touchstart', start, { passive: true });
     document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('pointerdown', startNewPointer, true);
     document.addEventListener('click', blockClick, true);
     window.addEventListener('touchend', end, true);
     window.addEventListener('touchcancel', cancel, true);
@@ -190,6 +194,7 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
       gesture?.target.style.removeProperty('translate');
       document.removeEventListener('touchstart', start);
       document.removeEventListener('touchmove', move);
+      document.removeEventListener('pointerdown', startNewPointer, true);
       document.removeEventListener('click', blockClick, true);
       window.removeEventListener('touchend', end, true);
       window.removeEventListener('touchcancel', cancel, true);
