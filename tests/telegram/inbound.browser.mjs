@@ -953,7 +953,7 @@ try {
     const closeSecurityDetail = async (action = editBack) => {
       await action.click();
       await page.waitForURL('**/panel/inbounds/new/security');
-      await editor.locator('.vela-security-modes').waitFor();
+      await securityMode('tls').waitFor();
     };
     for (let index = 0; index < 14; index += 1) {
       const name = (await options.nth(index).textContent()).trim();
