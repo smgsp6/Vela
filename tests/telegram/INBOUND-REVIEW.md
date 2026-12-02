@@ -66,3 +66,18 @@ App 26 二进制已构建。临时 SQLite 实例的回环启动和 Telegram 登�
 
 - [浅色实图](previews/vela-iphone14-protocol-settings-light.png)
 - [深色实图](previews/vela-iphone14-protocol-settings-dark.png)
+
+## 传输手机端
+
+传输目录显示当前方式及适用的连接参数、标头、分离下载、会话、复用、Sockopt 与掩码。短列表直接点选。RAW、mKCP、WebSocket、gRPC、HTTPUpgrade、XHTTP 和 XDRIVE 使用独立手机分组。WireGuard、Tunnel、Hysteria 和 MASQUE 依原条件显示固定传输的设置。重新点选当前方式保留草稿，换一种方式时由原处理器清理不再适用的字段。
+
+连接和 Sockopt 使用手机控件。TCP 掩码、UDP 掩码、QUIC 参数各有独立入口，继续使用原结构化编辑器处理字段、旧格式迁移与校验。XDRIVE 模板保留未完成的草稿，提交前检查 JSON 对象。页首、页尾、阴影和半透明层沿用首页。返回时先收键盘，详细设置页的「完成」返回目录，统一从入站保存。
+
+本轮仅在测试分支，正式发布仍为 App 26。回退点为上一轮协议参数交接提交 `76a94e323b72690af796fff4a1742c3624909686`。VPS 实际版本及 iPhone Telegram 真机待验。
+
+候选源码为 `629de8651bc84e1514a2527f027cfae7099eafb8`。GitHub Actions 的锁定依赖审查、类型检查、构建及 390 × 844 CSS px 深浅浏览器回归均通过。使用合成数据检查七种可选传输、固定传输入口、Sockopt、XHTTP 分离下载、XDRIVE 模板、掩码与 QUIC 草稿、键盘返回和 WebSocket 提交字段。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46816427348)
+
+实图从左上到右下依次为传输方式、XHTTP 目录、WebSocket 连接参数和 XHTTP 分离下载。
+
+- [浅色实图](previews/vela-iphone14-transport-settings-light.png)
+- [深色实图](previews/vela-iphone14-transport-settings-dark.png)
