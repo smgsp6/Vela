@@ -20,24 +20,19 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import { selectTagRender } from '@/components/form';
 import { FormField } from '@/components/form/rhf';
 import { HttpUtil } from '@/utils';
+import { Protocols } from '@/schemas/primitives';
 import InboundSubsectionLinks from '@/pages/inbounds/InboundSubsectionLinks';
 
-export default function TuicFields() {
+export function useTuicCertificate() {
   const { t } = useTranslation();
-  const mobile = useContext(MobileChoiceContext);
-  const uid = useId();
   const [messageApi, messageContextHolder] = message.useMessage();
-  const { control, setValue } = useFormContext();
+  const { control, getValues, setValue } = useFormContext();
   const [loadingPanelCert, setLoadingPanelCert] = useState(false);
 
   const sni = (useWatch({ control, name: 'settings.server.sni' }) ?? '') as string;
   const certificate = (useWatch({ control, name: 'settings.server.certificate' }) ?? '') as string;
   const privateKey = (useWatch({ control, name: 'settings.server.private_key' }) ?? '') as string;
   const nodeId = useWatch({ control, name: 'nodeId' }) as number | null | undefined;
-
-  const handleSniChange = (newSni: string) => {
-    setValue('settings.server.sni', newSni);
-  };
 
   const autofillFromSni = () => {
     const cleanSni = (sni || '').trim();
@@ -56,6 +51,7 @@ export default function TuicFields() {
         typeof nodeId === 'number'
           ? await HttpUtil.get(`/panel/api/nodes/webCert/${nodeId}`, undefined, { silent: true })
           : await HttpUtil.post('/panel/api/setting/all', undefined, { silent: true });
+      if (getValues('protocol') !== Protocols.TUIC || getValues('nodeId') !== nodeId) return;
       if (!msg?.success) {
         messageApi.warning(msg?.msg || t('pages.inbounds.setDefaultCertEmpty'));
         return;
@@ -94,6 +90,27 @@ export default function TuicFields() {
         { value: '/root/privkey.pem' },
       ]
     : [{ value: '/root/privkey.pem' }];
+
+  const clearCertificate = () => {
+    setValue('settings.server.certificate', '');
+    setValue('settings.server.private_key', '');
+  };
+
+  return {
+    messageContextHolder, loadingPanelCert, sni, certificate, privateKey, certOptions, keyOptions,
+    autofillFromSni, setCertFromPanel, clearCertificate,
+  };
+}
+
+export default function TuicFields() {
+  const { t } = useTranslation();
+  const mobile = useContext(MobileChoiceContext);
+  const uid = useId();
+  const { setValue } = useFormContext();
+  const {
+    messageContextHolder, loadingPanelCert, sni, certificate, privateKey, certOptions, keyOptions,
+    autofillFromSni, setCertFromPanel, clearCertificate,
+  } = useTuicCertificate();
 
   const advancedItems = [
     {
@@ -187,10 +204,7 @@ export default function TuicFields() {
           </Button>
           <Button
             danger
-            onClick={() => {
-              setValue('settings.server.certificate', '');
-              setValue('settings.server.private_key', '');
-            }}
+            onClick={clearCertificate}
           >
             {t('clear')}
           </Button>
@@ -235,7 +249,7 @@ export default function TuicFields() {
           aria-describedby={`${uid}-sni-hint`}
           value={sni}
           placeholder="example.com"
-          onChange={(e) => handleSniChange(e.target.value)}
+          onChange={(e) => setValue('settings.server.sni', e.target.value)}
         />
         <span id={`${uid}-sni-hint`} hidden>
           {t('pages.xray.tuic.sniHint')}

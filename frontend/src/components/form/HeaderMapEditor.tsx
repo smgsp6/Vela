@@ -33,6 +33,7 @@ interface HeaderRow {
 
 interface HeaderMapEditorProps {
   mode: HeaderMapMode;
+  mobile?: boolean;
   value?: HeaderMapValue;
   onChange?: (next: Record<string, string> | Record<string, string[]>) => void;
 }
@@ -74,7 +75,7 @@ function rowsToMap(
   return map;
 }
 
-export default function HeaderMapEditor({ mode, value, onChange }: HeaderMapEditorProps) {
+export default function HeaderMapEditor({ mode, mobile, value, onChange }: HeaderMapEditorProps) {
   const { t } = useTranslation();
   // Local state holds rows including blanks. Without it, addRow() would
   // append a {name:'', value:''} that rowsToMap immediately filters out
@@ -115,6 +116,34 @@ export default function HeaderMapEditor({ mode, value, onChange }: HeaderMapEdit
     const next = rows.slice();
     next.splice(index, 1);
     commit(next);
+  }
+
+  if (mobile) {
+    return (
+      <div className="vela-protocol-list">
+        {rows.map((row, index) => (
+          <fieldset className="vela-basic-fields vela-protocol-list-item" key={index}>
+            <legend>{index + 1}</legend>
+            <label>
+              {t('pages.inbounds.form.headerName')}
+              <input value={row.name} autoCapitalize="none" spellCheck={false}
+                onChange={(event) => setRow(index, { name: event.currentTarget.value })} />
+            </label>
+            <label>
+              {t('pages.inbounds.form.headerValue')}
+              <input value={row.value} autoCapitalize="none" spellCheck={false}
+                onChange={(event) => setRow(index, { value: event.currentTarget.value })} />
+            </label>
+            <button type="button" className="vela-protocol-action" onClick={() => removeRow(index)}>
+              {t('remove')}
+            </button>
+          </fieldset>
+        ))}
+        <button type="button" className="vela-protocol-action" onClick={addRow}>
+          <PlusOutlined aria-hidden /> {t('add')}
+        </button>
+      </div>
+    );
   }
 
   return (

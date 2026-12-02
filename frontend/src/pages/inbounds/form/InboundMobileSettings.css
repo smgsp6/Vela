@@ -304,13 +304,15 @@
 }
 
 .vela-inbound-flow-directory,
-.vela-basic-directory {
+.vela-basic-directory,
+.vela-protocol-directory {
   display: grid;
   gap: var(--vela-flow-gap);
 }
 
 .vela-inbound-flow-directory > button,
 .vela-basic-directory > button,
+.vela-protocol-directory > button,
 .vela-basic-fields {
   border: 1px solid var(--vi-border);
   border-radius: 18px;
@@ -319,7 +321,8 @@
 }
 
 .vela-inbound-flow-directory > button,
-.vela-basic-directory > button {
+.vela-basic-directory > button,
+.vela-protocol-directory > button {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 16px;
   align-items: center;
@@ -333,15 +336,15 @@
   touch-action: manipulation;
 }
 
-.vela-basic-directory > button {
+:is(.vela-basic-directory, .vela-protocol-directory) > button {
   grid-template-columns: 22px minmax(0, 1fr) 16px;
   column-gap: 17px;
   min-block-size: var(--vela-list-detail-row);
   padding-inline: 24px;
 }
 
-.vela-basic-directory,
-.vela-basic-directory > button {
+:is(.vela-basic-directory, .vela-protocol-directory),
+:is(.vela-basic-directory, .vela-protocol-directory) > button {
   touch-action: pan-y pinch-zoom;
 }
 
@@ -367,22 +370,22 @@
   white-space: nowrap;
 }
 
-:is(.vela-inbound-flow-directory, .vela-basic-directory) > button > .anticon {
+:is(.vela-inbound-flow-directory, .vela-basic-directory, .vela-protocol-directory) > button > .anticon {
   justify-self: center;
   color: var(--vi-muted);
   font-size: 12px;
 }
 
-:is(.vela-inbound-flow-directory, .vela-basic-directory) > button:active {
+:is(.vela-inbound-flow-directory, .vela-basic-directory, .vela-protocol-directory) > button:active {
   background: var(--vi-raised);
 }
 
-:is(.vela-inbound-flow-directory, .vela-basic-directory) > button:focus-visible {
+:is(.vela-inbound-flow-directory, .vela-basic-directory, .vela-protocol-directory) > button:focus-visible {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }
 
-.vela-inbound-settings .vela-inbound-app-fields[data-section='basic'] {
+.vela-inbound-settings .vela-inbound-app-fields:is([data-section='basic'], [data-section='protocol']) {
   border: 0;
   background: transparent;
 }
@@ -679,4 +682,121 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-setting
 
 html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-settings-done-label {
   display: inline;
+}
+
+
+.vela-protocol-list {
+  display: grid;
+  gap: var(--vela-list-spacing);
+}
+
+.vela-protocol-list-item,
+.vela-protocol-actions {
+  padding: 8px 14px;
+}
+
+fieldset.vela-protocol-list-item {
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.vela-protocol-list-item h2 {
+  margin: 4px 0;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-protocol-note {
+  margin: 12px 0 0;
+  padding-inline: 14px;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
+  overflow-wrap: anywhere;
+}
+
+.vela-protocol-list-item .vela-protocol-note {
+  margin: 4px 0;
+  padding-inline: 0;
+}
+
+.vela-protocol-field + .vela-protocol-field,
+.vela-protocol-account .vela-protocol-action {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-protocol-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vela-protocol-action,
+.vela-protocol-target {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
+  touch-action: manipulation;
+}
+
+.vela-protocol-action:disabled {
+  color: var(--vi-disabled);
+}
+
+.vela-protocol-account .vela-protocol-action {
+  margin: 0 14px 8px;
+}
+
+.vela-protocol-target {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  inline-size: 100%;
+  text-align: start;
+}
+
+.vela-protocol-list-item label {
+  display: grid;
+  gap: 4px;
+  padding-block: 6px;
+  font-size: var(--vela-list-font);
+}
+
+.vela-protocol-list-item :is(input, select) {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  padding-inline: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 16px;
+}
+
+.vela-protocol-edit-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.vela-protocol-edit-line + .vela-protocol-action,
+.vela-protocol-list-item > .vela-protocol-action {
+  margin-block-start: 4px;
+}
+
+:is(.vela-protocol-action, .vela-protocol-target, .vela-protocol-list-item input, .vela-protocol-list-item select):focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
 }

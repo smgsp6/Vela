@@ -1,7 +1,7 @@
 import '@/styles/mobile-keyboard.css';
 
 const EDITABLE =
-  ':is(textarea, input:not([type]):not([readonly]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"]), [contenteditable="true"])';
+  ':is(textarea, input:not([type]):not([readonly]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"], [type="password"]), [contenteditable="true"])';
 const CONTROL = '.ant-picker, .ant-input-affix-wrapper, .ant-input-number, .ant-select';
 const OVERLAY = '.ant-drawer, .ant-modal-wrap, .command-palette-backdrop, .vela-mobile-panel-layer';
 const REVEAL_DELAY = 120;

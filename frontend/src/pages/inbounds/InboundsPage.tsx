@@ -89,7 +89,7 @@ type InboundTask = 'operations' | 'export-options' | 'info' | 'stats' | 'attach'
 interface EditNavigation {
   fromList?: boolean;
   fromSettings?: boolean;
-  fromBasic?: boolean;
+  fromDetail?: boolean;
 }
 
 function InboundSubpage({ task, children }: { task?: string; children: ReactNode }) {
@@ -138,7 +138,7 @@ export default function InboundsPage() {
   const creating = formPage && newMatch !== null;
   const editId = formPage && editMatch ? Number(editMatch.params.inboundId) : null;
   const editSection = formPage ? formMatch?.params.section ?? '' : '';
-  const editBasicDetail = editSection === 'basic' ? new URLSearchParams(search).get('field') ?? '' : '';
+  const editDetail = ['basic', 'protocol'].includes(editSection) ? new URLSearchParams(search).get('field') ?? '' : '';
   const editBase = creating ? '/inbounds/new' : `/inbounds/${editId}/edit`;
   const editHistory = navigationState as EditNavigation | null;
   const listViewport = useRef<HTMLElement>(null);
@@ -310,19 +310,19 @@ export default function InboundsPage() {
     });
   }
 
-  function goToBasicDetail(detail: string) {
-    if (!detail && editHistory?.fromBasic) {
+  function goToEditDetail(detail: string) {
+    if (!detail && editHistory?.fromDetail) {
       void navigate(-1);
       return;
     }
     void navigate({
-      pathname: `${editBase}/basic`,
+      pathname: `${editBase}/${editSection}`,
       search: detail ? new URLSearchParams({ field: detail }).toString() : '',
     }, {
-      replace: Boolean(editBasicDetail),
+      replace: Boolean(editDetail),
       state: {
         ...editHistory,
-        fromBasic: detail ? !editBasicDetail || editHistory?.fromBasic : false,
+        fromDetail: detail ? !editDetail || editHistory?.fromDetail : false,
       } satisfies EditNavigation,
     });
   }
@@ -1297,8 +1297,8 @@ export default function InboundsPage() {
                 availableNodesFetched={nodesFetched}
                 editSection={editSection}
                 onEditSectionChange={goToEditSection}
-                editBasicDetail={editBasicDetail}
-                onBasicDetailChange={goToBasicDetail}
+                editDetail={editDetail}
+                onDetailChange={goToEditDetail}
                 onEditNotice={setEditNotice}
               />
             </LazyMount>

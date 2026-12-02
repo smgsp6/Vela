@@ -13,13 +13,7 @@ interface AmneziawgFieldsProps {
   regenInboundAwgObfuscation: () => void;
 }
 
-export default function AmneziawgFields({
-  awgPubKey,
-  regenInboundAwg,
-  regenInboundAwgObfuscation,
-}: AmneziawgFieldsProps) {
-  const { t } = useTranslation();
-  const uid = useId();
+export function useAmneziawgAvailability() {
   const kernelModeOn = useWatch({ name: 'settings.server.kernelMode' });
   const nodeId = useWatch({ name: 'nodeId' }) as number | null | undefined;
   const remoteTarget = typeof nodeId === 'number';
@@ -32,6 +26,17 @@ export default function AmneziawgFields({
       ?.settings?.server?.kernelMode,
   );
   const toggleDisabled = !hostReady && !savedKernelMode;
+  return { kernelModeOn, readiness, hostReady, toggleDisabled };
+}
+
+export default function AmneziawgFields({
+  awgPubKey,
+  regenInboundAwg,
+  regenInboundAwgObfuscation,
+}: AmneziawgFieldsProps) {
+  const { t } = useTranslation();
+  const uid = useId();
+  const { kernelModeOn, readiness, hostReady, toggleDisabled } = useAmneziawgAvailability();
   return (
     <>
       <Form.Item htmlFor={`${uid}-privateKey`} label={t('pages.xray.amneziawg.privateKey')}>

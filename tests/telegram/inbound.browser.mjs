@@ -430,7 +430,7 @@ try {
     const swipeSection = async (dx, dy) => {
       const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
       // Start inside the card edge and clear of every input and option.
-      const directory = await basicDirectory.isVisible();
+      const directory = await editor.locator('.vela-basic-directory:visible, .vela-protocol-directory:visible').count() > 0;
       const start = { x: 31, y: Math.round(form.y + (directory ? 34 : 2)) };
       if (dx < 0) start.x = 345;
       const trace = await page.evaluate(({ x, y }) => {
@@ -896,6 +896,20 @@ try {
     await backToBasic();
     await openBasicDetail('protocol');
     assert.equal(await protocolSearch.inputValue(), '');
+    const protocolSection = editor.locator('[data-section="protocol"]:visible');
+    const protocolLinks = protocolSection.locator('[data-protocol-link]');
+    const protocolDetail = (key) => protocolSection.locator(`[data-protocol-detail="${key}"]:visible`);
+    const openProtocolGroup = async (key) => {
+      await protocolSection.locator(`[data-protocol-link="${key}"]`).click();
+      await protocolDetail(key).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('field'), key);
+      return protocolDetail(key);
+    };
+    const closeProtocolGroup = async (button = editBack) => {
+      await button.click();
+      await protocolLinks.first().waitFor();
+      assert.equal(new URL(page.url()).searchParams.has('field'), false);
+    };
     const protocolSections = {};
     for (let index = 0; index < 14; index += 1) {
       const name = (await options.nth(index).textContent()).trim();
@@ -911,38 +925,107 @@ try {
         const section = await openSection(key);
         const bounds = await section.boundingBox();
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, name + '/' + key);
-        if (name.toLowerCase() === 'http' && key === 'protocol') {
-          const accounts = section.locator('.vela-inbound-account');
-          const originalCount = await accounts.count();
-          await section.getByRole('button', { name: '添加', exact: true }).click();
-          assert.equal(await accounts.count(), originalCount + 1);
-          const account = accounts.last();
-          const username = account.getByLabel('用户名', { exact: true });
-          const password = account.getByLabel('密码', { exact: true });
-          await username.fill('合成账户');
-          await password.fill('synthetic-account-value');
-          await password.blur();
-          assert.equal(await password.getAttribute('type'), 'password');
-          assert.ok((await password.boundingBox()).y > (await username.boundingBox()).y);
-          await page.screenshot({ path: output + '/' + theme + '-account.png', animations: 'disabled' });
-          await backToCreate();
-          await openSection(key);
-          assert.equal(await username.inputValue(), '合成账户');
-          assert.equal(await password.inputValue(), 'synthetic-account-value');
-          await account.getByRole('button', { name: '移除', exact: true }).click();
-          assert.equal(await accounts.count(), originalCount);
-        }
-        if (name.toLowerCase() === 'tuic' && key === 'protocol') {
-          const advancedOptions = page.locator('.vela-inbound-page-host .vela-inbound-subsection');
-          const advancedLink = section.getByRole('button', { name: '高级设置', exact: true });
-          await advancedLink.click();
-          const authTimeout = advancedOptions.getByLabel('认证超时时间 (秒)', { exact: true });
-          await authTimeout.fill('17');
-          await authTimeout.blur();
-          await advancedOptions.locator('.vela-mobile-panel-back').click();
-          await advancedLink.click();
-          assert.equal(await authTimeout.inputValue(), '17');
-          await advancedOptions.locator('.vela-mobile-panel-back').click();
+        if (key === 'protocol') {
+          assert.equal(await section.locator('form, .ant-form-item, .ant-switch, .ant-select, .ant-card').count(), 0);
+          const rows = await protocolLinks.evaluateAll((buttons) => buttons.map((button, index) => {
+            const rect = button.getBoundingClientRect();
+            const next = buttons[index + 1]?.getBoundingClientRect();
+            const [title, subtitle] = button.querySelector('.vela-basic-setting-label').children;
+            return [
+              rect.height, next ? next.top - rect.bottom : 12,
+              getComputedStyle(title).fontSize, getComputedStyle(subtitle).fontSize, button.dataset.protocolLink,
+            ];
+          }));
+          assert.ok(rows.length > 0, name);
+          for (const [height, gap, titleSize, subtitleSize, group] of rows) {
+            assert.deepEqual([height, gap, titleSize, subtitleSize], [68, 12, '17px', '15px'], name + '/' + group);
+            const detail = await openProtocolGroup(group);
+            assert.equal(await detail.locator('.ant-form-item, .ant-card, .ant-select, .ant-switch').count(), 0);
+            const visibleControls = await detail.locator('input:not([type="hidden"]), button, select').evaluateAll(
+              (controls) => controls.filter((control) => control.getClientRects().length)
+                .map((control) => [control.getBoundingClientRect().height, control.getBoundingClientRect().right]),
+            );
+            assert.ok(visibleControls.every(([height, right]) => height >= 44 && right <= 390),
+              JSON.stringify({ name, group, visibleControls }));
+            await closeProtocolGroup();
+          }
+          if (name === 'vless') {
+            const protocolGlass = await editor.evaluate((form) => {
+              const brand = document.querySelector('.vela-brand-header[data-panel]');
+              const footer = form.querySelector('footer');
+              return {
+                topBlur: getComputedStyle(brand, '::before').backdropFilter,
+                bottomBlur: getComputedStyle(footer).backdropFilter,
+                bottomFill: getComputedStyle(footer).backgroundColor,
+                bottomMask: getComputedStyle(footer, '::before').maskImage,
+                edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+              };
+            });
+            assert.deepEqual(protocolGlass, homeGlass);
+            await page.screenshot({ path: output + '/' + theme + '-protocol-directory.png', animations: 'disabled' });
+            const keys = await openProtocolGroup('keys');
+            await keys.getByRole('button', { name: '清除', exact: true }).click();
+            await page.screenshot({ path: output + '/' + theme + '-protocol-keys.png', animations: 'disabled' });
+            await closeProtocolGroup(editSave);
+          }
+          if (name === 'http') {
+            const details = await openProtocolGroup('accounts');
+            const accounts = details.locator('[data-protocol-account]');
+            const originalCount = await accounts.count();
+            await details.getByRole('button', { name: '添加', exact: true }).click();
+            assert.equal(await accounts.count(), originalCount + 1);
+            const account = accounts.last();
+            const username = account.getByLabel('用户名', { exact: true });
+            const password = account.getByLabel('密码', { exact: true });
+            await username.fill('合成账户');
+            await password.fill('synthetic-account-value');
+            await password.blur();
+            assert.equal(await password.getAttribute('type'), 'password');
+            await account.getByRole('button', { name: '显示密码', exact: true }).click();
+            assert.equal(await password.getAttribute('type'), 'text');
+            await account.getByRole('button', { name: '隐藏密码', exact: true }).click();
+            await password.focus();
+            await page.evaluate(() => window.setPreviewViewport(435, 16));
+            await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+            await editBack.click();
+            assert.equal(await details.isVisible(), true);
+            assert.equal(await password.evaluate((input) => input === document.activeElement), false);
+            await page.evaluate(() => window.setPreviewViewport(844));
+            await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+            await page.screenshot({ path: output + '/' + theme + '-protocol-account.png', animations: 'disabled' });
+            await closeProtocolGroup();
+            await backToCreate();
+            await openSection(key);
+            await openProtocolGroup('accounts');
+            assert.equal(await username.inputValue(), '合成账户');
+            assert.equal(await password.inputValue(), 'synthetic-account-value');
+            await account.getByRole('button', { name: '移除', exact: true }).click();
+            assert.equal(await accounts.count(), originalCount);
+            await closeProtocolGroup();
+          }
+          if (name === 'tuic') {
+            const advanced = await openProtocolGroup('advanced');
+            const authTimeout = advanced.getByLabel('认证超时时间 (秒)', { exact: true });
+            await authTimeout.fill('17');
+            await authTimeout.blur();
+            await page.screenshot({ path: output + '/' + theme + '-protocol-advanced.png', animations: 'disabled' });
+            await closeProtocolGroup(editSave);
+            await openProtocolGroup('advanced');
+            assert.equal(await authTimeout.inputValue(), '17');
+            await closeProtocolGroup();
+          }
+          if (name === 'tunnel') {
+            const ports = await openProtocolGroup('ports');
+            await ports.getByRole('button', { name: '添加', exact: true }).click();
+            const inputs = ports.locator('input');
+            await inputs.first().fill('45678');
+            await inputs.last().fill('45679');
+            await closeProtocolGroup(editSave);
+            await openProtocolGroup('ports');
+            assert.equal(await inputs.first().inputValue(), '45678');
+            assert.equal(await inputs.last().inputValue(), '45679');
+            await closeProtocolGroup();
+          }
         }
         if (name.toLowerCase() === 'vless' && key === 'security') {
           const securityOption = (value) => section.locator('.ant-radio-button-wrapper').filter({ hasText: value });
@@ -1355,6 +1438,31 @@ try {
     await openBasicDetail('node');
     assert.equal(await chooseNode('本地面板').isDisabled(), true);
     await backToBasic();
+    await page.goto(origin + '/panel/inbounds/new/basic', { waitUntil: 'domcontentloaded' });
+    await basicDirectory.waitFor();
+    await openBasicDetail('protocol');
+    await options.filter({ hasText: /^http$/i }).click();
+    await basicDirectory.waitFor();
+    await backToCreate();
+    await openSection('protocol');
+    const httpAccounts = await openProtocolGroup('accounts');
+    await httpAccounts.getByRole('button', { name: '添加', exact: true }).click();
+    const syntheticAccount = httpAccounts.locator('[data-protocol-account]').last();
+    await syntheticAccount.getByLabel('用户名', { exact: true }).fill('synthetic-http-account');
+    await syntheticAccount.getByLabel('密码', { exact: true }).fill('synthetic-http-password');
+    await closeProtocolGroup(editSave);
+    const httpConnection = await openProtocolGroup('connection');
+    await httpConnection.getByRole('switch').click();
+    await closeProtocolGroup(editSave);
+    await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
+    await page.waitForURL('**/panel/inbounds');
+    const httpBody = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/add').body);
+    assert.equal(httpBody.get('protocol'), 'http');
+    assert.deepEqual(JSON.parse(httpBody.get('settings')), {
+      accounts: [{ user: 'synthetic-http-account', pass: 'synthetic-http-password' }],
+      allowTransparent: true,
+    });
+
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
     assert.deepEqual(errors, []);

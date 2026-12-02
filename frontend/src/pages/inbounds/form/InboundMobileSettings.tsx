@@ -48,7 +48,7 @@ export default function InboundMobileSettings({
   const directoryOffsets = useRef(new Map<string, number>());
   const activeIndex = sections.findIndex(({ key }) => key === activeKey);
   const opened = sections[activeIndex];
-  const inFlow = activeKey === 'basic' || (creating && !opened);
+  const inFlow = activeKey === 'basic' || activeKey === 'protocol' || (creating && !opened);
   const detailKey = detail?.key;
   const errorSection = sections.find(({ key }) => key === error?.section && key !== activeKey);
 
@@ -96,7 +96,7 @@ export default function InboundMobileSettings({
       if (event.touches.length !== 1 || savingNow.current ||
           document.documentElement.hasAttribute('data-vela-keyboard') ||
           !(target instanceof Element)) return;
-      if (target.closest(formControl) && !target.closest('[data-basic-link]')) return;
+      if (target.closest(formControl) && !target.closest('[data-basic-link], [data-protocol-link]')) return;
       const surface = target.closest<HTMLElement>('.vela-inbound-app-fields');
       const touch = event.touches[0];
       if (!surface || touch.clientX < 24 || touch.clientX > window.innerWidth - 24) return;
@@ -196,7 +196,7 @@ export default function InboundMobileSettings({
         className="vela-inbound-settings-scroll"
         ref={scrollRef}
         onClickCapture={(event) => {
-          if (event.target instanceof Element && event.target.closest('[data-basic-link], [data-section-link]')) {
+          if (event.target instanceof Element && event.target.closest('[data-basic-link], [data-protocol-link], [data-section-link]')) {
             directoryOffsets.current.set(activeKey, event.currentTarget.scrollTop);
           }
         }}

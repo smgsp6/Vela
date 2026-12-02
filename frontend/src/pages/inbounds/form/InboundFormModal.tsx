@@ -1,5 +1,7 @@
 import InboundMobileSettings from './InboundMobileSettings';
-import InboundBasicField from './InboundBasicField';
+import InboundSettingField from './InboundSettingField';
+import { mobileProtocolGroups } from './protocols/mobileProtocolGroups';
+import MobileProtocolFallbacks from './protocols/MobileProtocolFallbacks';
 import InboundSettingChoices from './InboundSettingChoices';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
@@ -9,6 +11,7 @@ import { useEffect, useRef, useState, useId } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import {
   ApiOutlined,
+  RetweetOutlined,
   CalendarOutlined,
   CloudServerOutlined,
   DashboardOutlined,
@@ -226,8 +229,8 @@ interface InboundFormModalProps {
   availableNodesFetched?: boolean;
   editSection?: string;
   onEditSectionChange?: (section: string) => void;
-  editBasicDetail?: string;
-  onBasicDetailChange?: (key: string) => void;
+  editDetail?: string;
+  onDetailChange?: (key: string) => void;
   onEditNotice?: (notice: string) => void;
 }
 
@@ -289,8 +292,8 @@ export default function InboundFormModal({
   availableNodesFetched = true,
   editSection,
   onEditSectionChange,
-  editBasicDetail,
-  onBasicDetailChange,
+  editDetail,
+  onDetailChange,
   onEditNotice,
 }: InboundFormModalProps) {
   const { t } = useTranslation();
@@ -329,6 +332,7 @@ export default function InboundFormModal({
       }
     : undefined;
   const activeTab = editSection ?? localTab;
+  const editBasicDetail = activeTab === 'basic' ? editDetail : undefined;
   const setActiveTab = onEditSectionChange ?? setLocalTab;
   const basicErrorField = editError?.basicField;
   const visibleEditError = basicErrorField &&
@@ -406,6 +410,7 @@ export default function InboundFormModal({
 
   const wEnabled = useWatch({ control, name: 'enable' });
   const wRemark = useWatch({ control, name: 'remark' });
+  const protocolAccounts = useWatch({ control, name: 'settings.accounts' });
   const wShareAddress = useWatch({ control, name: 'shareAddr' });
   const wSortIndex = useWatch({ control, name: 'subSortIndex' });
   const wExcludeFromSub = useWatch({ control, name: 'excludeFromSub' });
@@ -1068,17 +1073,17 @@ export default function InboundFormModal({
   };
   const leaveBasicChoice = () => {
     if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
-    onBasicDetailChange?.('');
+    onDetailChange?.('');
   };
 
   const basicEntries: BasicSetting[] = [
     { key: 'enable', label: t('enable'), value: t(wEnabled ? 'enabled' : 'disabled'),
       icon: <PoweroffOutlined />, hidden: mode !== 'add',
-      content: <InboundBasicField name="enable" kind="toggle" label={t('enable')} /> },
+      content: <InboundSettingField name="enable" kind="toggle" label={t('enable')} /> },
     { key: 'remark', label: t('pages.inbounds.remark'),
       value: wRemark?.trim() || t('pages.inbounds.form.basicRemarkPlaceholder'),
       icon: <EditOutlined />,
-      content: <InboundBasicField name="remark" kind="text" label={t('pages.inbounds.remark')}
+      content: <InboundSettingField name="remark" kind="text" label={t('pages.inbounds.remark')}
         placeholder={t('pages.inbounds.form.basicRemarkPlaceholder')} /> },
     { key: 'node', label: t('pages.inbounds.deployTo'),
       value: selectableNodes.find(({ id }) => id === wNodeId)?.name ?? t('pages.inbounds.localPanel'),
@@ -1125,9 +1130,9 @@ export default function InboundFormModal({
       icon: <ApiOutlined />, validation: 'port',
       content: (
         <>
-          <InboundBasicField name="listen" kind="text" label={t('pages.inbounds.address')} technical
+          <InboundSettingField name="listen" kind="text" label={t('pages.inbounds.address')} technical
             placeholder={t('pages.inbounds.form.basicListenAny')} />
-          <InboundBasicField name="port" kind="number" label={t('pages.inbounds.port')}
+          <InboundSettingField name="port" kind="number" label={t('pages.inbounds.port')}
             min={isUdsListen ? 0 : 1} max={65535}
             rules={{ validate: rhfZodValidate(InboundFormBaseSchema.shape.port) }} />
           <p className="vela-basic-detail-note">{t('pages.inbounds.form.basicListenSocketHint')}</p>
@@ -1140,10 +1145,10 @@ export default function InboundFormModal({
       validation: shareAddrStrategy === 'custom' ? 'shareAddr' : undefined,
       content: (
         <>
-          <InboundBasicField name="shareAddrStrategy" kind="select" options={shareStrategyOptions}
+          <InboundSettingField name="shareAddrStrategy" kind="select" options={shareStrategyOptions}
             label={t('pages.inbounds.form.shareAddrStrategy')} />
           {shareAddrStrategy === 'custom' && (
-            <InboundBasicField name="shareAddr" kind="text" label={t('pages.inbounds.form.shareAddr')} technical
+            <InboundSettingField name="shareAddr" kind="text" label={t('pages.inbounds.form.shareAddr')} technical
               placeholder="edge.example.com" rules={shareAddressRule} />
           )}
           <p className="vela-basic-detail-note">
@@ -1157,11 +1162,11 @@ export default function InboundFormModal({
       icon: <UnorderedListOutlined />,
       content: (
         <>
-          <InboundBasicField name="subSortIndex" kind="number" label={t('pages.inbounds.form.subSortIndex')}
+          <InboundSettingField name="subSortIndex" kind="number" label={t('pages.inbounds.form.subSortIndex')}
             note={t('pages.inbounds.form.subSortIndexHelp')} />
-          <InboundBasicField name="excludeFromSub" kind="toggle" label={t('pages.inbounds.form.excludeFromSub')} />
+          <InboundSettingField name="excludeFromSub" kind="toggle" label={t('pages.inbounds.form.excludeFromSub')} />
           {protocol === Protocols.VLESS && (
-            <InboundBasicField name="disableFlow" kind="toggle" label={t('pages.inbounds.form.disableFlow')} />
+            <InboundSettingField name="disableFlow" kind="toggle" label={t('pages.inbounds.form.disableFlow')} />
           )}
         </>
       ) },
@@ -1176,17 +1181,17 @@ export default function InboundFormModal({
       validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined,
       content: (
         <>
-          <InboundBasicField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB}
+          <InboundSettingField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB}
             label={`${t('pages.inbounds.totalFlow')} (GB)`} note={t('pages.inbounds.form.basicZeroMeansUnlimited')} />
-          <InboundBasicField name="trafficReset" kind="select" label={t('pages.inbounds.periodicTrafficResetTitle')}
+          <InboundSettingField name="trafficReset" kind="select" label={t('pages.inbounds.periodicTrafficResetTitle')}
             options={trafficResetOptions} />
           {trafficReset === 'monthly' && (
-            <InboundBasicField name="trafficResetDay" kind="number" min={1} max={31}
+            <InboundSettingField name="trafficResetDay" kind="number" min={1} max={31}
               label={t('pages.inbounds.periodicTrafficResetDay')}
               rules={{ validate: rhfZodValidate(InboundDbFieldsSchema.shape.trafficResetDay) }} />
           )}
           {trafficReset !== 'never' && (
-            <InboundBasicField name="preserveClientTraffic" kind="toggle" label={t('pages.inbounds.preserveClientTraffic')} />
+            <InboundSettingField name="preserveClientTraffic" kind="toggle" label={t('pages.inbounds.preserveClientTraffic')} />
           )}
         </>
       ) },
@@ -1194,7 +1199,7 @@ export default function InboundFormModal({
       value: wExpiry > 0 ? dayjs(wExpiry).format('YYYY-MM-DD HH:mm') :
         t('pages.inbounds.form.basicNeverExpires'),
       icon: <CalendarOutlined />,
-      content: <InboundBasicField name="expiryTime" kind="date" label={t('pages.inbounds.expireDate')}
+      content: <InboundSettingField name="expiryTime" kind="date" label={t('pages.inbounds.expireDate')}
         note={t('pages.inbounds.leaveBlankToNeverExpire')} /> },
   ];
   const basicSettings = basicEntries.filter(({ hidden }) => !hidden);
@@ -1204,11 +1209,11 @@ export default function InboundFormModal({
   const mobileDetail = activeBasicSetting && {
     key: activeBasicSetting.key,
     label: activeBasicSetting.label,
-    back: () => onBasicDetailChange?.(''),
+    back: () => onDetailChange?.(''),
     complete: ['protocol', 'node'].includes(activeBasicSetting.key) ? undefined : async () => {
       const { validation } = activeBasicSetting;
       if (validation && !await methods.trigger(validation, { shouldFocus: false })) return;
-      onBasicDetailChange?.('');
+      onDetailChange?.('');
     },
   };
 
@@ -1218,7 +1223,7 @@ export default function InboundFormModal({
         <div className="vela-basic-directory">
           {basicSettings.map(({ key, label, value, icon, validation }) => (
             <button key={key} type="button" data-basic-link={key} disabled={saving}
-              onClick={() => onBasicDetailChange?.(key)}>
+              onClick={() => onDetailChange?.(key)}>
               <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
               <span className="vela-basic-setting-label">
                 <span>{label}</span>
@@ -1252,17 +1257,82 @@ export default function InboundFormModal({
     </>
   );
 
-  const fallbacksCard = (
-    <FallbacksCard
-      canAdd={isFallbackHost && fallbacksLoaded}
-      fallbacks={fallbacks}
-      fallbackChildOptions={fallbackChildOptions}
-      addFallback={addFallback}
-      updateFallback={updateFallback}
-      removeFallback={removeFallback}
-      moveFallback={moveFallback}
-      addAllFallbacks={addAllFallbacks}
-    />
+  const fallbackSettings = {
+    canAdd: isFallbackHost && fallbacksLoaded,
+    fallbacks,
+    fallbackChildOptions,
+    addFallback,
+    updateFallback,
+    removeFallback,
+    moveFallback,
+    addAllFallbacks,
+  };
+
+  const protocolGroups = useSettingsDirectory ? mobileProtocolGroups(t, {
+    protocol,
+    network,
+    security,
+    mixedUdpOn,
+    isSSWith2022,
+    accountCount: Array.isArray(protocolAccounts) ? protocolAccounts.length : 0,
+    vless: { saving, selectedVlessAuth, vlessAuthKind, getNewVlessEnc, clearVlessEnc },
+    wireguard: { publicKey: wgPubKey, regenerate: regenInboundWg },
+    amneziawg: {
+      publicKey: awgPubKey,
+      regenerate: regenInboundAwg,
+      regenerateParameters: regenInboundAwgObfuscation,
+    },
+    onShadowsocksMethodChange: (value) => setV('settings.password', RandomUtil.randomShadowsocksPassword(value)),
+  }) : [];
+  if (useSettingsDirectory && (isFallbackHost || fallbacks.length > 0)) {
+    protocolGroups.push({
+      key: 'fallbacks',
+      title: t('pages.inbounds.fallbacks.title'),
+      description: t('pages.inbounds.protocolMobile.fallbackCount', { count: fallbacks.length }),
+      icon: <RetweetOutlined />,
+      content: <MobileProtocolFallbacks {...fallbackSettings} />,
+    });
+  }
+  const activeProtocolGroup = activeTab === 'protocol'
+    ? protocolGroups.find((group) => group.key === editDetail)
+    : undefined;
+  const protocolDetail = activeProtocolGroup && {
+    key: activeProtocolGroup.key,
+    label: activeProtocolGroup.title,
+    back: () => onDetailChange?.(''),
+    complete: async () => onDetailChange?.(''),
+  };
+  const fallbackNotice = hasVlessDecryption
+    ? t('pages.inbounds.fallbacks.decryptionConflict')
+    : (protocol === Protocols.VLESS || protocol === Protocols.TROJAN) &&
+        network === 'tcp' && !isFallbackHost
+      ? t('pages.inbounds.fallbacks.needsTls')
+      : null;
+
+  const mobileProtocol = (
+    <>
+      {!activeProtocolGroup && (
+        <>
+          <div className="vela-protocol-directory">
+            {protocolGroups.map(({ key, title, description, icon }) => (
+              <button key={key} type="button" data-protocol-link={key} disabled={saving}
+                onClick={() => onDetailChange?.(key)}>
+                <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
+                <span className="vela-basic-setting-label">
+                  <span>{title}</span>
+                  <span className="vela-basic-setting-value">{description}</span>
+                </span>
+                <RightOutlined aria-hidden />
+              </button>
+            ))}
+          </div>
+          {fallbackNotice && <p className="vela-protocol-note" role="status">{fallbackNotice}</p>}
+        </>
+      )}
+      {protocolGroups.map(({ key, content }) => (
+        <div key={key} data-protocol-detail={key} hidden={key !== activeProtocolGroup?.key}>{content}</div>
+      ))}
+    </>
   );
 
   const protocolTab = (
@@ -1306,7 +1376,7 @@ export default function InboundFormModal({
         />
       )}
 
-      {(isFallbackHost || fallbacks.length > 0) && fallbacksCard}
+      {(isFallbackHost || fallbacks.length > 0) && <FallbacksCard {...fallbackSettings} />}
       {hasVlessDecryption && (
         <Alert
           className="mt-12"
@@ -1672,7 +1742,7 @@ export default function InboundFormModal({
           {
             key: 'protocol',
             label: t('pages.inbounds.protocol'),
-            children: protocolTab,
+            children: useSettingsDirectory ? mobileProtocol : protocolTab,
             forceRender: true,
           },
         ]
@@ -1717,7 +1787,7 @@ export default function InboundFormModal({
 
   const mobileSections = sections.map(({ children, ...section }) => ({
     ...section,
-    children: section.key === 'basic' ? children : <Form colon={false} layout="vertical">{children}</Form>,
+    children: ['basic', 'protocol'].includes(section.key) ? children : <Form colon={false} layout="vertical">{children}</Form>,
   }));
 
   return (
@@ -1733,7 +1803,7 @@ export default function InboundFormModal({
                 onClose={onClose}
                 activeKey={activeTab}
                 creating={mode === 'add'}
-                detail={mobileDetail}
+                detail={mobileDetail ?? protocolDetail}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}
                 saveLabel={mode === 'add' ? t('create') : t('save')}
