@@ -57,7 +57,7 @@ export default function InboundList({
   pageSize,
   isMobile,
   selecting,
-  onSelectionModeChange,
+  onCloseBatch,
   subEnable,
   nodesById,
   nodeFilter,
@@ -76,6 +76,11 @@ export default function InboundList({
 }: InboundListProps) {
   const { t } = useTranslation();
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
+  const [wasSelecting, setWasSelecting] = useState(selecting);
+  if (selecting !== wasSelecting) {
+    setWasSelecting(selecting);
+    if (!selecting) setSelectedRowKeys([]);
+  }
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const searchParam = searchParams.get('search');
@@ -334,10 +339,7 @@ export default function InboundList({
       {selecting && (
         <div role="group" aria-label={t('pages.inbounds.mobile.batchActions', { defaultValue: 'Batch actions' })}
           className="vela-inbound-batch-bar vela-mobile-bottom-bar">
-          <button type="button" className="vela-inbound-batch-back" onClick={() => {
-            setSelectedRowKeys([]);
-            onSelectionModeChange(false);
-          }}>
+          <button type="button" className="vela-inbound-batch-back" onClick={onCloseBatch}>
             <LeftOutlined aria-hidden />
             {t('appearance.back', { defaultValue: 'Back' })}
           </button>

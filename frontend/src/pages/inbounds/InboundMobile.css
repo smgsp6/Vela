@@ -894,7 +894,6 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   color: var(--vi-disabled);
 }
 
-.vela-panel-surface:has(.vela-inbound-batch-bar) .vela-mobile-nav,
 html[data-vela-keyboard] .vela-inbound-batch-bar {
   display: none;
 }

@@ -83,7 +83,7 @@ interface ClientMatchTarget {
   password?: string;
 }
 
-type InboundTask = 'operations' | 'record-actions' | 'record-share' | 'record-users' | 'record-maintenance' | 'node-filter' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
+type InboundTask = 'operations' | 'batch' | 'record-actions' | 'record-share' | 'record-users' | 'record-maintenance' | 'node-filter' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
 
 interface EditNavigation {
   fromList?: boolean;
@@ -133,8 +133,10 @@ export default function InboundsPage() {
   const { key: entryKey, state: navigationState, search } = useLocation();
   const formPage = isMobile && formMatch !== null;
   const taskPage = isMobile && taskMatch !== null;
-  const subpageOpen = formPage || taskPage;
   const taskName = taskMatch?.params.task;
+  const batchPage = taskPage && taskName === 'batch';
+  const routedPage = formPage || taskPage;
+  const subpageOpen = routedPage && !batchPage;
   const showingRowActions = taskPage && (taskName === 'record-actions' || taskName === 'record-maintenance');
   const recordTask = taskPage && taskName?.startsWith('record-');
   const rowActionsId = recordTask ? Number(new URLSearchParams(search).get('id')) : null;
@@ -152,19 +154,19 @@ export default function InboundsPage() {
   const actionGeneration = useRef(0);
 
   useLayoutEffect(() => {
-    subpageEntry.current = subpageOpen ? entryKey : null;
+    subpageEntry.current = routedPage ? entryKey : null;
     return () => {
       subpageEntry.current = null;
       actionGeneration.current += 1;
     };
-  }, [entryKey, subpageOpen]);
+  }, [entryKey, routedPage]);
 
   useLayoutEffect(() => {
     if (!subpageOpen && listViewport.current && listOffset.current !== null) {
       listViewport.current.scrollTop = listOffset.current;
-      listOffset.current = null;
+      if (!batchPage) listOffset.current = null;
     }
-  }, [subpageOpen]);
+  }, [batchPage, subpageOpen]);
 
   const {
     fetched,
@@ -213,11 +215,7 @@ export default function InboundsPage() {
 
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
-  const [selectingInbounds, setSelectingInbounds] = useState(false);
   const hasInbounds = dbInbounds.length > 0;
-  useEffect(() => {
-    if (!hasInbounds) setSelectingInbounds(false);
-  }, [hasInbounds]);
   const [importFailure, setImportFailure] = useState<string | null>(null);
   const { confirm: confirmInbound, dialog: confirmationDialog } = useInboundConfirmation(isMobile, modal, messageApi);
 
@@ -368,8 +366,12 @@ export default function InboundsPage() {
     if (!taskPage || subpageEntry.current !== entryKey) return;
     subpageEntry.current = null;
     if (editHistory?.fromList) void navigate(-1);
-    else void navigate('/inbounds', { replace: true });
-  }, [editHistory?.fromList, entryKey, navigate, taskPage]);
+    else void navigate(batchPage ? '/inbounds/actions/operations' : '/inbounds', { replace: true });
+  }, [batchPage, editHistory?.fromList, entryKey, navigate, taskPage]);
+
+  useEffect(() => {
+    if (batchPage && fetched && !fetchError && !hasInbounds) closeTaskPage();
+  }, [batchPage, closeTaskPage, fetched, fetchError, hasInbounds]);
 
   const [statsRecord, setStatsRecord] = useState<DBInboundRecord | null>(null);
   const openStats = useCallback((record: DBInboundRecord) => {
@@ -1031,10 +1033,7 @@ export default function InboundsPage() {
               <MobileInboundOperationGroup>
                 {hasInbounds && (
                   <MobileInboundOperationRow label={mobileText('batchManage', 'Manage multiple inbounds')}
-                    icon={<CheckSquareOutlined />} onClick={() => {
-                      setSelectingInbounds(true);
-                      closeTaskPage();
-                    }} />
+                    icon={<CheckSquareOutlined />} onClick={() => openTaskPage('batch')} />
                 )}
                 <MobileInboundOperationRow label={t('pages.inbounds.importInbound')}
                   icon={<UploadOutlined />} onClick={() => onGeneralAction('import')} />
@@ -1393,9 +1392,9 @@ export default function InboundsPage() {
                       hosts={hosts}
                       onAddInbound={onAddInbound}
                       onGeneralAction={onGeneralAction}
-                      onOpenActions={() => openTaskPage('operations')}
-                      selecting={selectingInbounds && hasInbounds}
-                      onSelectionModeChange={setSelectingInbounds}
+                      onOpenActions={batchPage ? closeTaskPage : () => openTaskPage('operations')}
+                      selecting={batchPage && hasInbounds}
+                      onCloseBatch={closeTaskPage}
                       onOpenRowActions={(id) => openTaskPage('record-actions', id)}
                       onOpenNodeFilter={() => openTaskPage('node-filter')}
                       onChangeNodeFilter={setNodeFilter}
@@ -1460,7 +1459,7 @@ export default function InboundsPage() {
           )}
         </InboundSubpage>
       )}
-      {taskPage && (
+      {taskPage && !batchPage && (
         <InboundSubpage task={taskName}>
           {hasRoutedTask ? (
             <MobilePanelPageContext value>{taskContent}</MobilePanelPageContext>

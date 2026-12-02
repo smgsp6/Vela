@@ -81,7 +81,7 @@ export interface InboundListProps {
   pageSize: number;
   isMobile: boolean;
   selecting: boolean;
-  onSelectionModeChange: (active: boolean) => void;
+  onCloseBatch: () => void;
   subEnable: boolean;
   nodesById: Map<number, NodeRecord>;
   nodeFilter: InboundNodeFilter;

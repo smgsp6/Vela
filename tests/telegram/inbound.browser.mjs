@@ -395,8 +395,10 @@ try {
     assert.equal(await rows.count(), 3);
 
     await page.getByRole('button', { name: '入站操作', exact: true }).click();
+    await page.waitForURL('**/panel/inbounds/actions/operations');
+    const operationsEntry = await page.evaluate(() => window.history.state.key);
     await page.getByRole('button', { name: '批量管理', exact: true }).click();
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/batch');
     await rows.first().locator('.vela-inbound-phone-name').click();
     assert.equal(await rows.first().getByRole('checkbox').isChecked(), true);
     const selectionColorsMatch = await page.locator('.vela-inbound-phone-rows').evaluate((list) => {
@@ -456,6 +458,13 @@ try {
     assert.equal(await search.count(), 0);
     assert.deepEqual(await listAnchors(), anchors);
     await batchBar.getByRole('button', { name: '返回', exact: true }).click();
+    await page.waitForURL('**/panel/inbounds/actions/operations');
+    assert.equal(await page.evaluate(() => window.history.state.key), operationsEntry);
+    const returnedOperations = page.locator('.vela-inbound-subpage .vela-inbound-operations');
+    await returnedOperations.getByRole('button', { name: '批量管理', exact: true }).waitFor();
+    await page.screenshot({ path: output + '/' + theme + '-inbound-batch-returned-operations.png', animations: 'disabled' });
+    await returnedOperations.getByRole('button', { name: '返回', exact: true }).click();
+    await page.waitForURL('**/panel/inbounds');
     assert.equal(await rows.first().getByRole('switch').count(), 0);
     await rows.first().locator('.vela-inbound-phone-name').click();
     const firstSwitch = page.locator('.vela-inbound-row-enable').getByRole('switch');
@@ -2722,8 +2731,9 @@ try {
       taskSurface.getByRole('button', { name: '导入', exact: true }).click(),
     ]);
     await page.waitForURL('**/panel/inbounds/actions/operations');
+    const currentOperationsEntry = await page.evaluate(() => window.history.state.key);
     await operations.getByRole('button', { name: '批量管理', exact: true }).click();
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/batch');
     await rows.first().getByRole('checkbox').click();
     assert.equal(await listAction.isVisible(), true);
     const listBody = page.locator('.inbounds-page .content-area');
@@ -2732,14 +2742,21 @@ try {
     assert.ok((await batchBack.boundingBox()).height >= 44);
     await page.screenshot({ path: output + '/' + theme + '-inbound-batch-back.png', animations: 'disabled' });
     await swipe(listBody, 185, 3);
+    await page.waitForURL('**/panel/inbounds/actions/operations');
     await batchBar.waitFor({ state: 'hidden' });
-    assert.equal(new URL(page.url()).pathname, '/panel/inbounds');
+    assert.equal(await page.evaluate(() => window.history.state.key), currentOperationsEntry);
     assert.equal(await rows.count(), 1);
     assert.equal(await rows.first().getByRole('checkbox').count(), 0);
-    await openOperations();
     await operations.getByRole('button', { name: '批量管理', exact: true }).click();
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/batch');
     const restoredCheckbox = rows.first().getByRole('checkbox');
+    assert.equal(await restoredCheckbox.isChecked(), false);
+    await restoredCheckbox.click();
+    await page.goBack();
+    await page.waitForURL('**/panel/inbounds/actions/operations');
+    assert.equal(await page.evaluate(() => window.history.state.key), currentOperationsEntry);
+    await operations.getByRole('button', { name: '批量管理', exact: true }).click();
+    await page.waitForURL('**/panel/inbounds/actions/batch');
     assert.equal(await restoredCheckbox.isChecked(), false);
     await restoredCheckbox.click();
     await bulkDelete.click();
@@ -2748,12 +2765,13 @@ try {
       bulkConfirmation.getByRole('button', { name: '删除', exact: true }).click(),
     ]);
     await bulkConfirmation.waitFor({ state: 'hidden' });
-    await recordList.getByRole('status').waitFor();
+    await page.waitForURL('**/panel/inbounds/actions/operations');
     await batchBar.waitFor({ state: 'hidden' });
-    assert.equal(await listAction.isVisible(), true);
-    await openOperations();
+    assert.equal(await page.evaluate(() => window.history.state.key), currentOperationsEntry);
     assert.deepEqual(await emptyOptions.allTextContents(), ['导入入站规则']);
     await closeTask();
+    await recordList.getByRole('status').waitFor();
+    assert.equal(await listAction.isVisible(), true);
 
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
