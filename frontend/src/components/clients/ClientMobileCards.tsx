@@ -44,6 +44,7 @@ export function ClientMobileEntry({
   onClick,
   disabled,
   danger = false,
+  section,
   next = true,
 }: {
   children: ReactNode;
@@ -52,6 +53,7 @@ export function ClientMobileEntry({
   onClick: () => void;
   disabled?: boolean;
   danger?: boolean;
+  section?: string;
   next?: boolean;
 }) {
   return (
@@ -59,6 +61,7 @@ export function ClientMobileEntry({
       type="button"
       className="vela-client-mobile-entry"
       data-danger={danger || undefined}
+      data-client-section={section}
       disabled={disabled}
       onClick={onClick}
     >

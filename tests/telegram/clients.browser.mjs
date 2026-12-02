@@ -159,6 +159,19 @@ try {
         assert.ok((await entry.boundingBox()).height >= 52);
       }
     };
+    const assertFooterAlignment = async () => {
+      const footerAlignment = await surface.locator('.vela-mobile-panel-footer').evaluate((footer) => {
+        const bounds = footer.getBoundingClientRect();
+        const [backButton, submitButton] = Array.from(footer.querySelectorAll('button'), (button) => ({
+          bounds: button.getBoundingClientRect(),
+          font: getComputedStyle(button).font,
+          color: getComputedStyle(button).color,
+        }));
+        return { aligned: backButton.bounds.left - bounds.left <= 16 && bounds.right - submitButton.bounds.right <= 16,
+          sameType: backButton.font === submitButton.font && backButton.color === submitButton.color };
+      });
+      assert.deepEqual(footerAlignment, { aligned: true, sameType: true });
+    };
     const openOperations = async () => {
       await actions.click();
       await route('operations');
@@ -242,6 +255,7 @@ try {
     await dateRange.first().fill('2026-11-24');
     await dateRange.last().fill('2026-11-20');
     assert.deepEqual(await dateRange.evaluateAll((inputs) => inputs.map((input) => input.value)), ['2026-11-20', '2026-11-24']);
+    await dateRange.last().scrollIntoViewIfNeeded();
     await capture('filter-dates');
     await surface.getByRole('button', { name: '清除全部', exact: true }).click();
     await back();
@@ -254,17 +268,7 @@ try {
     await route('bulk-add');
     const bulkAdd = surface.locator('[data-client-bulk-add="directory"]');
     await assertMobilePage(bulkAdd);
-    const footerAlignment = await surface.locator('.vela-mobile-panel-footer').evaluate((footer) => {
-      const bounds = footer.getBoundingClientRect();
-      const [backButton, submitButton] = Array.from(footer.querySelectorAll('button'), (button) => ({
-        bounds: button.getBoundingClientRect(),
-        font: getComputedStyle(button).font,
-        color: getComputedStyle(button).color,
-      }));
-      return { aligned: backButton.bounds.left - bounds.left <= 16 && bounds.right - submitButton.bounds.right <= 16,
-        sameType: backButton.font === submitButton.font && backButton.color === submitButton.color };
-    });
-    assert.deepEqual(footerAlignment, { aligned: true, sameType: true });
+    await assertFooterAlignment();
     await capture('bulk-add');
     await bulkAdd.getByRole('button', { name: '关联入站', exact: true }).click();
     const bulkInbound = surface.locator('[data-client-bulk-add="inbounds"]');
@@ -373,6 +377,7 @@ try {
     await route('edit');
     const categories = surface.locator('[data-client-section]');
     await categories.first().waitFor();
+    await assertFooterAlignment();
     await capture('edit-directory');
     await categories.filter({ hasText: '基本' }).click();
     const email = surface.locator('input[id$="-email"]');
@@ -390,8 +395,9 @@ try {
     const expires = surface.locator('input[type="datetime-local"]');
     await expires.fill('2026-12-15T20:30');
     await expires.blur();
-    await capture('edit-expiry');
     await capture('edit-basics');
+    await expires.scrollIntoViewIfNeeded();
+    await capture('edit-expiry');
     await back();
     for (const item of await categories.all()) {
       await item.click();
@@ -496,6 +502,7 @@ try {
     await slider.press('Enter');
     await route('new');
     await categories.first().waitFor();
+    await assertFooterAlignment();
     await capture('new-directory');
     await categories.filter({ hasText: '基本' }).click();
     await email.fill('fixture-created');

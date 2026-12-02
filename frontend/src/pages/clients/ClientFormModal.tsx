@@ -1,6 +1,7 @@
 import ClientIpLogRecords from '@/components/clients/ClientIpLogRecords';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
-import { RightOutlined } from '@ant-design/icons';
+import { LinkOutlined, ProfileOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -1541,35 +1542,33 @@ export default function ClientFormModal({
             <MobilePanelSurface mode="screen"
               title={sections.find((section) => section.key === mobileSection)?.label ??
                 (isEdit ? t('pages.clients.editClient') : t('pages.clients.addClient'))}
-              onClose={mobileSection ? () => onMobileSectionChange('') : close}
-              footer={<Button type="primary" loading={submitting} onClick={onSubmit}>{isEdit ? t('save') : t('create')}</Button>}
+              onClose={submitting ? undefined : mobileSection ? () => onMobileSectionChange('') : close}
+              footer={<button type="button" aria-busy={submitting || undefined} disabled={submitting}
+                onClick={onSubmit}>{isEdit ? t('save') : t('create')}</button>}
               scrollKey={mobileSection}>
               {mobileSection ? (
                 <div className="vela-client-task-body">
                   <Form layout="vertical">{sections.find((section) => section.key === mobileSection)?.children}</Form>
                 </div>
               ) : (
-                <div className="vela-client-action-group">
+                <ClientMobileGroup>
                   {sections.map(({ key, label }) => (
-                    <button type="button" key={key} className="vela-client-settings-row" data-client-section={key} onClick={() => onMobileSectionChange(key)}>
-                      <span>{label}</span><RightOutlined aria-hidden />
-                    </button>
+                    <ClientMobileEntry key={key} icon={key === 'basic' ? <ProfileOutlined /> : key === 'config' ? <SafetyCertificateOutlined /> : <LinkOutlined />}
+                      section={key} onClick={() => onMobileSectionChange(key)}>{label}</ClientMobileEntry>
                   ))}
                   {isEdit && client?.email && (
-                    <button type="button" className="vela-client-settings-row" onClick={() => setUsageHistoryOpen(true)}>
-                      <span>{t('pages.clients.usageHistory')}</span><RightOutlined aria-hidden />
-                    </button>
+                    <ClientMobileEntry icon={<HistoryOutlined />} onClick={() => setUsageHistoryOpen(true)}>{t('pages.clients.usageHistory')}</ClientMobileEntry>
                   )}
                   {isEdit && resetTraffic && (
-                    <button type="button" className="vela-client-settings-row" disabled={resetting}
+                    <ClientMobileEntry icon={<RetweetOutlined />} next={false} disabled={resetting}
                       onClick={() => confirmMobile({
                         title: t('pages.inbounds.resetTraffic'), content: t('pages.inbounds.resetTrafficContent'),
                         okText: t('reset'), cancelText: t('cancel'), onOk: onResetTraffic,
                       })}>
                       {t('pages.inbounds.resetTraffic')}
-                    </button>
+                    </ClientMobileEntry>
                   )}
-                </div>
+                </ClientMobileGroup>
               )}
             </MobilePanelSurface>
           )}
