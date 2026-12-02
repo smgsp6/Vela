@@ -12,14 +12,12 @@ export function MobileInboundOperationGroup({ title, children }: { title?: strin
 
 export function MobileInboundOperationRow({
   label,
-  detail,
   icon,
   onClick,
   opensPage = true,
   danger = false,
 }: {
   label: ReactNode;
-  detail?: ReactNode;
   icon: ReactNode;
   onClick: () => void;
   opensPage?: boolean;
@@ -28,10 +26,7 @@ export function MobileInboundOperationRow({
   return (
     <button type="button" data-danger={danger || undefined} onClick={onClick}>
       <span className="vela-inbound-operation-icon" aria-hidden>{icon}</span>
-      <span className="vela-inbound-operation-copy">
-        <span>{label}</span>
-        {detail && <small>{detail}</small>}
-      </span>
+      <span className="vela-inbound-operation-label">{label}</span>
       {opensPage && <RightOutlined aria-hidden />}
     </button>
   );

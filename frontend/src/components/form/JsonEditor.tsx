@@ -228,6 +228,7 @@ const MobileJsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(function 
     <div className="vela-native-json-editor">
       <textarea
         ref={textarea}
+        className="vela-native-text-area"
         aria-label={label ?? t('jsonEditor')}
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={error ? statusId : undefined}

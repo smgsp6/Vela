@@ -69,11 +69,11 @@ export default function TextModal({
   const footer = (
     <>
       {fileName && (
-        <Button icon={<DownloadOutlined aria-hidden />} onClick={download}>
+        <Button icon={useMobileDialog ? undefined : <DownloadOutlined aria-hidden />} onClick={download}>
           {useMobileDialog ? t('download') : fileName}
         </Button>
       )}
-      <Button type="primary" icon={<CopyOutlined aria-hidden />} onClick={copy}>
+      <Button type="primary" icon={useMobileDialog ? undefined : <CopyOutlined aria-hidden />} onClick={copy}>
         {t('copy')}
       </Button>
     </>
@@ -108,6 +108,9 @@ export default function TextModal({
           minHeight="240px"
           maxHeight="60vh"
         />
+      ) : useMobileDialog ? (
+        <textarea className="vela-native-text-area" aria-label={title} value={activeContent} readOnly rows={1}
+          style={{ minHeight: 'min(240px, 32dvh)', maxHeight: '60vh' }} />
       ) : (
         <Input.TextArea
           aria-label={title}
@@ -131,7 +134,7 @@ export default function TextModal({
         open && (
           <MobilePanelSurface
             className={mobileRootClassName}
-            mode="sheet"
+            mode="screen"
             title={title}
             onClose={close}
             footer={footer}

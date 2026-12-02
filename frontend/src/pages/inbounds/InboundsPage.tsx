@@ -1021,19 +1021,16 @@ export default function InboundsPage() {
         <MobilePanelSurface mode="screen" className="vela-inbound-operations"
           title={t('pages.inbounds.inboundActions')} onClose={closeTaskPage} telegramBack={false} scrollKey={entryKey}>
           <div className="vela-inbound-operation-directory">
-            {taskName === 'operations' && dbInbounds.length > 0 && (
-              <MobileInboundOperationGroup>
-                <MobileInboundOperationRow label={mobileText('batchManage', 'Manage multiple inbounds')}
-                  icon={<CheckSquareOutlined />} onClick={() => {
-                    setSelectingInbounds(true);
-                    closeTaskPage();
-                  }} />
-              </MobileInboundOperationGroup>
-            )}
             {taskName !== 'export-options' && (
-              <MobileInboundOperationGroup title={mobileText('rules', 'Inbound rules')}>
+              <MobileInboundOperationGroup>
+                {dbInbounds.length > 0 && (
+                  <MobileInboundOperationRow label={mobileText('batchManage', 'Manage multiple inbounds')}
+                    icon={<CheckSquareOutlined />} onClick={() => {
+                      setSelectingInbounds(true);
+                      closeTaskPage();
+                    }} />
+                )}
                 <MobileInboundOperationRow label={t('pages.inbounds.importInbound')}
-                  detail={mobileText('importDetail', 'Paste a JSON rule to create an inbound')}
                   icon={<UploadOutlined />} onClick={() => onGeneralAction('import')} />
               </MobileInboundOperationGroup>
             )}

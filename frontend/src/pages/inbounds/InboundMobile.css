@@ -691,13 +691,14 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 }
 
 .vela-inbound-phone-actions {
+  display: grid;
+  place-items: center;
   min-inline-size: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--vi-border);
-  border-radius: 999px;
-  background: var(--vi-surface);
-  font-size: 15px;
-  font-weight: 600;
+  padding-inline: 8px;
+  border-radius: 10px;
+  font-size: var(--vela-list-font);
+  font-weight: 620;
+  line-height: var(--vela-list-line-height);
 }
 
 .vela-inbound-phone-list button:focus-visible {

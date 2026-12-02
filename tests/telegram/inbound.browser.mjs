@@ -239,6 +239,12 @@ try {
     assert.equal(boxes.listHeader.height, 52);
     assert.equal(boxes.searchButton.height, 44);
     assert.equal(boxes.actions.height, 44);
+    const toolbarTypography = await page.locator('.vela-inbound-phone-section').evaluate((toolbar) => {
+      const heading = getComputedStyle(toolbar.querySelector('h2'));
+      const action = getComputedStyle(toolbar.querySelector('.vela-inbound-phone-actions'));
+      return [heading, action].map(({ fontSize, fontWeight, lineHeight, color }) => [fontSize, fontWeight, lineHeight, color]);
+    });
+    assert.deepEqual(toolbarTypography[0], toolbarTypography[1]);
     assert.equal(boxes.search.height, 0);
     assert.equal(boxes.rows[0].y - boxes.listHeader.bottom, 4);
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
@@ -712,6 +718,12 @@ try {
     };
 
     const operations = page.locator('.vela-inbound-operations:not(.vela-inbound-row-actions)');
+    const rowAppearance = (row) => row.evaluate((button) => {
+      const { backgroundColor, borderRadius } = getComputedStyle(button.parentElement);
+      const { height } = button.getBoundingClientRect();
+      const { color, fontSize, lineHeight } = getComputedStyle(button);
+      return { height, color, fontSize, lineHeight, backgroundColor, borderRadius };
+    });
     const openOperations = async () => {
       if (await operations.isVisible()) return;
       await page.getByRole('button', { name: '入站操作', exact: true }).click();
@@ -719,8 +731,21 @@ try {
       assert.equal(await page.locator('.vela-action-sheet, .ant-dropdown').count(), 0);
     };
     await openOperations();
+    const globalGroups = operations.locator('.vela-inbound-operation-links');
+    assert.deepEqual(await globalGroups.evaluateAll((groups) => groups.map((group) =>
+      Array.from(group.querySelectorAll('button'), (button) => button.textContent.trim())
+    )), [
+      ['批量管理', '导入入站规则'],
+      subscriptionsEnabled ? ['连接链接', '订阅链接'] : ['连接链接'],
+      ['重置所有入站流量'],
+    ]);
+    const importRow = operations.getByRole('button', { name: '导入入站规则', exact: true });
+    const operationAppearance = await rowAppearance(importRow);
+    assert.equal(operationAppearance.height, 52);
+    assert.equal(operationAppearance.fontSize, '17px');
+    assert.equal(operationAppearance.borderRadius, '18px');
     await page.screenshot({ path: output + '/' + theme + '-inbound-operations.png', animations: 'disabled' });
-    await operations.getByRole('button', { name: /导入入站规则/ }).click();
+    await importRow.click();
     await openTask('import');
     const taskReducedGlass = await context.newCDPSession(page);
     await taskReducedGlass.send('Emulation.setEmulatedMedia', {
@@ -734,6 +759,12 @@ try {
     await taskReducedGlass.send('Emulation.setEmulatedMedia', { features: motionAndColor });
     await taskReducedGlass.detach();
     const json = taskSurface.locator('textarea');
+    const textFieldAppearance = (field) => field.evaluate((area) => {
+      const { width, height } = area.getBoundingClientRect();
+      const { backgroundColor, borderRadius, fontSize, lineHeight, padding } = getComputedStyle(area);
+      return { width, height, backgroundColor, borderRadius, fontSize, lineHeight, padding };
+    });
+    const importAppearance = await textFieldAppearance(json);
     await json.fill('{"remark":"中文草稿"}');
     await taskSurface.getByRole('button', { name: '导入', exact: true }).and(page.locator(':enabled')).waitFor();
     const footerLabels = await taskSurface.locator('footer > button').evaluateAll(async (buttons) => {
@@ -809,6 +840,7 @@ try {
     };
     await openRowActions();
     assert.equal(await rowActions.getByRole('heading', { level: 1 }).textContent(), '日常使用');
+    assert.deepEqual(await rowAppearance(rowActions.getByRole('button', { name: '修改入站', exact: true })), operationAppearance);
     const rowActionSizes = await rowActions.evaluate((surface) => {
       const groups = Array.from(surface.querySelectorAll('.vela-inbound-operation-links'));
       const [normal, danger] = groups.map((group) => group.getBoundingClientRect());
@@ -985,12 +1017,23 @@ try {
       await operations.getByRole('button', { name: '订阅链接', exact: true }).click();
       await openTask('export');
       assert.equal(await taskSurface.locator('textarea').inputValue(), 'https://subscription.example.invalid/synthetic-first');
+      await page.screenshot({ path: output + '/' + theme + '-export-subscriptions.png', animations: 'disabled' });
       await taskBack.click();
       await openTask('operations');
     }
     await operations.getByRole('button', { name: '连接链接', exact: true }).click();
     await openTask('export');
-    assert.deepEqual((await taskSurface.locator('textarea').inputValue()).split('\n'), fixtures['inbounds/allLinks']);
+    const exportText = taskSurface.locator('textarea');
+    assert.deepEqual((await exportText.inputValue()).split('\n'), fixtures['inbounds/allLinks']);
+    assert.deepEqual(await textFieldAppearance(exportText), importAppearance);
+    assert.ok(await exportText.evaluate((element) => element.readOnly));
+    const exportFooter = await taskSurface.locator('footer > button').evaluateAll((buttons) => buttons.map((button) => {
+      const { fontFamily, fontSize, fontWeight, lineHeight, color } = getComputedStyle(button);
+      return [fontFamily, fontSize, fontWeight, lineHeight, color, button.offsetHeight];
+    }));
+    assert.equal(exportFooter.length, 3);
+    for (const button of exportFooter) assert.deepEqual(button, footerLabels[0]);
+    await page.screenshot({ path: output + '/' + theme + '-export-links.png', animations: 'disabled' });
     await taskBack.click();
     await openTask('operations');
     await closeTask();

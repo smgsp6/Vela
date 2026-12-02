@@ -15,7 +15,7 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--ant-color-primary) 10%, transparent);
 }
 
-.vela-native-json-editor textarea {
+.vela-native-text-area {
   display: block;
   width: 100%;
   padding: 12px;
@@ -31,7 +31,7 @@
   border-color: var(--vi-danger);
 }
 
-.vela-native-json-editor textarea:focus-visible {
+.vela-native-text-area:focus-visible {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }

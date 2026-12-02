@@ -108,7 +108,7 @@ export default function PromptModal({
     return (
       <MobilePanelSurface
         className={mobileRootClassName}
-        mode="sheet"
+        mode="screen"
         title={title}
         onClose={onClose}
         footer={

@@ -262,23 +262,12 @@
   border-block-start: 1px solid var(--vi-border);
 }
 
-.vela-inbound-operation-links > button:has(small) {
-  min-block-size: var(--vela-list-detail-row);
-}
-
 .vela-inbound-operation-links > button:active {
   background: var(--vi-raised);
 }
 
-.vela-inbound-operation-copy {
-  display: grid;
-  gap: 3px;
+.vela-inbound-operation-label {
   overflow-wrap: anywhere;
-}
-
-.vela-inbound-operation-copy small {
-  color: var(--vi-muted);
-  font-size: 15px;
 }
 
 .vela-inbound-operation-icon {
