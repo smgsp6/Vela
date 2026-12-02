@@ -712,6 +712,15 @@ try {
     });
     assert.deepEqual(rowActionSizes, { sides: [12, 12, 12, 12], gap: 12, rows: [52], sizes: ['17px'] });
     await page.screenshot({ path: output + '/' + theme + '-row-actions.png', animations: 'disabled' });
+    const lastActionClearance = await rowActions.evaluate((surface) => {
+      const scroll = surface.querySelector('.vela-mobile-panel-scroll');
+      scroll.scrollTop = scroll.scrollHeight;
+      const last = surface.querySelector('.vela-inbound-operation-links:last-child button:last-child');
+      const edge = getComputedStyle(document.querySelector('.vela-panel-surface'), '::after');
+      return window.innerHeight - Number.parseFloat(edge.height) - last.getBoundingClientRect().bottom;
+    });
+    assert.ok(lastActionClearance >= 12, `last row clears the bottom fade by ${lastActionClearance}px`);
+    await page.screenshot({ path: output + '/' + theme + '-row-actions-bottom.png', animations: 'disabled' });
     await closeTask();
     await selectAction('编辑');
     await page.waitForURL('**/panel/inbounds/1/edit');

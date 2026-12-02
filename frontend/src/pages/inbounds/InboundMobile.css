@@ -310,6 +310,18 @@
   padding-block-start: 4px;
 }
 
+html:not([data-vela-keyboard]) .vela-inbound-subpage :is(.vela-inbound-row-actions, .vela-inbound-node-filter-page) .vela-mobile-panel-scroll {
+  padding-block-end: calc(var(--vela-overlay-safe-bottom, 0px) + var(--vela-list-spacing));
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    html:not([data-vela-keyboard]) .vela-inbound-subpage :is(.vela-inbound-row-actions, .vela-inbound-node-filter-page) .vela-mobile-panel-scroll {
+      padding-block-end: calc(var(--vela-nav-clearance) + 16px + var(--vela-list-spacing));
+    }
+  }
+}
+
 .vela-inbound-subpage .vela-mobile-export-format {
   display: grid;
   gap: 4px;
