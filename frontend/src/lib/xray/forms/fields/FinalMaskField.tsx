@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Form } from 'antd';
 
+import { MobileMaskControls } from '@/lib/xray/forms/transport/MaskFormControls';
 import type { FinalMaskSection } from '@/lib/xray/forms/transport/FinalMaskForm';
 import { FinalMaskForm } from '@/lib/xray/forms/transport';
 import type { FinalMaskStreamSettings } from '@/schemas/protocols/stream/finalmask';
@@ -66,15 +67,17 @@ export default function FinalMaskField({
       labelWrap
       initialValues={{ finalmask: initial }}
     >
-      <FinalMaskForm
-        name="finalmask"
-        network={network}
-        protocol={protocol}
-        form={form}
-        showAll={showAll}
-        side={side}
-        section={section}
-      />
+      <MobileMaskControls value={Boolean(section)}>
+        <FinalMaskForm
+          name="finalmask"
+          network={network}
+          protocol={protocol}
+          form={form}
+          showAll={showAll}
+          side={side}
+          section={section}
+        />
+      </MobileMaskControls>
     </Form>
   );
 }

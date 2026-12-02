@@ -1,18 +1,11 @@
 import { ScopedFormSelect as Select } from '@/components/form/FormSelect';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useEffect, useId, useRef, useState } from 'react';
+import { Form as AntForm } from 'antd';
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
 import {
-  AutoComplete,
-  Button,
-  Divider,
-  Form,
-  Input,
-  InputNumber,
-  Space,
-  Switch,
-  Typography,
-} from 'antd';
-import { DeleteOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+  AutoComplete, Button, Divider, Input, InputNumber, MaskItem, RemoveIcon, Space, Switch, Typography,
+} from './MaskFormControls';
 import { useTranslation } from 'react-i18next';
 import type { FormInstance } from 'antd/es/form';
 import type { NamePath } from 'antd/es/form/interface';
@@ -24,6 +17,8 @@ import { OutboundProtocols, UTLS_FINGERPRINT } from '@/schemas/primitives';
 import { TCP_MASK_PRESETS } from '@/lib/xray/finalmask-presets';
 import { upgradeLegacyUdpHop } from '@/lib/xray/udphop-mask';
 import { upgradeLegacyXdnsMasks, XDNS_LEGACY_EDNS0 } from '@/lib/xray/xdns-mask';
+
+const Form = { Item: MaskItem, List: AntForm.List, useWatch: AntForm.useWatch };
 
 const UTLS_FINGERPRINT_OPTIONS = Object.values(UTLS_FINGERPRINT).map((value) => ({
   value,
@@ -470,7 +465,7 @@ function TcpMaskItem({
   onRemove: () => void;
 }) {
   // Absolute path for setFieldValue side effects (resetting settings on
-  // type change). All Form.Item `name=` use RELATIVE paths within the
+  // type change). All MaskItem `name=` use RELATIVE paths within the
   // outer Form.List context.
   const absolutePath = [...listPath, fieldName];
   const { t } = useTranslation();
@@ -479,7 +474,7 @@ function TcpMaskItem({
     <div>
       <Divider style={{ margin: 0 }}>
         TCP Mask {displayIndex}
-        <DeleteOutlined
+        <RemoveIcon
           className="danger-icon"
           role="button"
           tabIndex={0}
@@ -767,7 +762,7 @@ function FragmentRangeList({
                 placeholder={placeholder}
                 suffix={
                   fields.length > minItems ? (
-                    <DeleteOutlined
+                    <RemoveIcon
                       className="danger-icon"
                       role="button"
                       tabIndex={0}
@@ -853,7 +848,7 @@ function XmcProfilesList({ tcpFieldName }: { tcpFieldName: number }) {
             <div key={profile.key}>
               <Divider style={{ margin: 0 }}>
                 Profile {idx + 1}
-                <DeleteOutlined
+                <RemoveIcon
                   className="danger-icon"
                   role="button"
                   tabIndex={0}
@@ -963,7 +958,7 @@ function HeaderCustomGroups({
                 <div key={group.key}>
                   <Divider style={{ margin: 0 }}>
                     {label} Group {gi + 1}
-                    <DeleteOutlined
+                    <RemoveIcon
                       className="danger-icon"
                       role="button"
                       tabIndex={0}
@@ -1124,7 +1119,7 @@ function UdpMaskItem({
     <div>
       <Divider style={{ margin: 0 }}>
         UDP Mask {displayIndex}
-        <DeleteOutlined
+        <RemoveIcon
           className="danger-icon"
           role="button"
           tabIndex={0}
@@ -1488,7 +1483,7 @@ function UdpHeaderCustom({
                 <div key={item.key}>
                   <Divider style={{ margin: 0 }}>
                     {groupKey === 'client' ? 'Client' : 'Server'} {ci + 1}
-                    <DeleteOutlined
+                    <RemoveIcon
                       className="danger-icon"
                       role="button"
                       tabIndex={0}
@@ -1544,7 +1539,7 @@ function XdnsSettings({ udpFieldName }: { udpFieldName: number }) {
               <div key={domain.key}>
                 <Divider style={{ margin: 0 }}>
                   Domain {di + 1}
-                  <DeleteOutlined
+                  <RemoveIcon
                     className="danger-icon"
                     role="button"
                     tabIndex={0}
@@ -1600,7 +1595,7 @@ function XdnsSettings({ udpFieldName }: { udpFieldName: number }) {
               <div key={resolver.key}>
                 <Divider style={{ margin: 0 }}>
                   Resolver {ri + 1}
-                  <DeleteOutlined
+                  <RemoveIcon
                     className="danger-icon"
                     role="button"
                     tabIndex={0}
@@ -1812,7 +1807,7 @@ function NoiseItemList({
               <div key={item.key}>
                 <Divider style={{ margin: 0 }}>
                   Noise {ni + 1}
-                  <DeleteOutlined
+                  <RemoveIcon
                     className="danger-icon"
                     role="button"
                     tabIndex={0}

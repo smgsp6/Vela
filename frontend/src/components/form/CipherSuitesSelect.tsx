@@ -1,4 +1,5 @@
 import { Select } from 'antd';
+import FormSelect from './FormSelect';
 import type { SelectProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 
@@ -19,6 +20,7 @@ type CipherSuitesSelectProps = Omit<
 > & {
   // Injected by FormField:
   value?: string;
+  mobile?: boolean;
   onChange?: (value: string) => void;
 };
 
@@ -33,6 +35,7 @@ function expandPreset(next: string[]): string[] {
 // the stored value stays the single colon-joined string xray reads.
 export default function CipherSuitesSelect({
   value = '',
+  mobile = false,
   onChange,
   ...rest
 }: CipherSuitesSelectProps) {
@@ -41,6 +44,11 @@ export default function CipherSuitesSelect({
     .split(':')
     .map((s) => s.trim())
     .filter(Boolean);
+  if (mobile) {
+    return <FormSelect {...rest} mode="tags" allowClear tokenSeparators={[':', ',']}
+      options={[...PRESET_OPTIONS, ...CIPHER_SUITE_OPTIONS]} value={suites}
+      onChange={(next) => onChange?.(expandPreset(next).join(':'))} />;
+  }
   return (
     <Select
       allowClear

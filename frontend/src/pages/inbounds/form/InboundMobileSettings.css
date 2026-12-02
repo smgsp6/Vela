@@ -789,32 +789,110 @@ fieldset.vela-protocol-list-item {
   font-family: inherit;
 }
 
-.vela-mobile-mask-settings :is(.ant-btn, .ant-input, .ant-input-number, .native-select, .vela-form-choice) {
-  min-block-size: 44px;
+.vela-mobile-mask-settings,
+.vela-mask-field,
+.vela-mobile-security-section {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.vela-mask-field {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-mask-field:first-child {
+  border-block-start: 0;
+}
+
+.vela-mask-field[data-kind="action"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-block-size: var(--vela-list-row);
+}
+
+.vela-mask-label {
+  font-size: var(--vela-list-font);
+}
+
+.vela-mask-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 6px 14px;
+  border-block-start: 1px solid var(--vi-border);
+  font-size: var(--vela-list-font);
+  font-weight: 600;
+}
+
+.vela-mask-icon {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 17px;
+}
+
+.vela-mask-icon[data-primary] {
+  background: var(--vela-switch-on);
+  color: var(--vela-switch-on-knob);
+}
+
+.vela-mask-icon[data-danger] {
+  color: var(--vi-danger);
+}
+
+.vela-mask-compact {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.vela-mask-compact > :not(button) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.vela-mask-number-prefix {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+}
+
+.vela-mobile-security-section :is(select, textarea) {
+  min-inline-size: 0;
   max-inline-size: 100%;
 }
 
-.vela-mobile-mask-settings .ant-btn {
-  min-inline-size: 44px;
+.vela-mobile-security-section .vela-protocol-actions {
+  align-items: center;
 }
 
-.vela-mobile-mask-settings .ant-input-number {
-  inline-size: 100%;
+.vela-mobile-security-section .vela-basic-detail-note:first-child {
+  border-block-start: 0;
 }
 
-.vela-inbound-settings .vela-mobile-mask-settings .ant-form-item {
-  padding: 6px 14px;
+.vela-mobile-security-section :is(code, .vela-basic-field > label) {
+  overflow-wrap: anywhere;
 }
 
-.vela-inbound-settings .vela-mobile-mask-settings .ant-form-item-label > label {
+.vela-security-section-heading {
+  margin: 0;
   font-size: var(--vela-list-font);
   line-height: var(--vela-list-line-height);
+  font-weight: 600;
 }
 
-.vela-mobile-mask-settings .ant-divider-inner-text [role="button"] {
-  display: inline-grid;
-  place-items: center;
-  min-inline-size: 44px;
-  min-block-size: 44px;
-  vertical-align: middle;
+.vela-mobile-security-section [data-reality-state="error"] {
+  color: var(--vi-danger);
+}
+
+.vela-mobile-security-section :is(textarea, code) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

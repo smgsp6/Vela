@@ -28,7 +28,8 @@ import {
 } from '@/lib/xray/stream-wire-normalize';
 import type { RealityScanResult, RealityWatchEntry } from '@/generated/types';
 import type { MessageInstance } from 'antd/es/message/interface';
-import { StreamFieldCard, streamNumber, streamSelect, streamText } from '../transport/MobileStreamFields';
+import { StreamFieldCard, streamNumber, streamSelect, streamText, streamToggle } from '../transport/MobileStreamFields';
+import MobileSecurityChoice from './MobileSecurityChoice';
 import MobileSecurityPanels, { type SecurityNavigation } from './MobileSecurityPanels';
 import RealityWatchSection from './RealityWatchSection';
 import RealityTargetScannerModal, {
@@ -105,6 +106,10 @@ export default function RealityForm({
     return r.certValid ? who : `${who} — ${t('pages.inbounds.form.scanCertInvalid')}`;
   };
   const maxClientVerPath = 'streamSettings.realitySettings.maxClientVer';
+  const validateMinVersion = (value: unknown) =>
+    validateRealityClientVer(typeof value === 'string' ? value : '') || true;
+  const validateMaxVersion = (value: unknown, min: unknown) =>
+    validateRealityMaxClientVer(typeof value === 'string' ? value : '', typeof min === 'string' ? min : '') || true;
   const revalidateMaxClientVer = () => {
     if (getFieldState(maxClientVerPath).error) {
       void trigger(maxClientVerPath);
@@ -306,12 +311,7 @@ export default function RealityForm({
         label={t('pages.inbounds.form.minClientVer')}
         tooltip={t('pages.inbounds.form.minClientVerHint')}
         onAfterChange={revalidateMaxClientVer}
-        rules={{
-          validate: (value) => {
-            const errKey = validateRealityClientVer(typeof value === 'string' ? value : '');
-            return errKey ? errKey : true;
-          },
-        }}
+        rules={{ validate: validateMinVersion }}
       >
         <Input placeholder="x.y.z" />
       </FormField>
@@ -320,12 +320,7 @@ export default function RealityForm({
         label={t('pages.inbounds.form.maxClientVer')}
         tooltip={t('pages.inbounds.form.maxClientVerHint')}
         rules={{
-          validate: (value, formValues) => {
-            const max = typeof value === 'string' ? value : '';
-            const min = formValues?.streamSettings?.realitySettings?.minClientVer;
-            const errKey = validateRealityMaxClientVer(max, typeof min === 'string' ? min : '');
-            return errKey ? errKey : true;
-          },
+          validate: (value, formValues) => validateMaxVersion(value, formValues?.streamSettings?.realitySettings?.minClientVer),
         }}
       >
         <Input placeholder="x.y.z" />
@@ -471,6 +466,48 @@ export default function RealityForm({
 
   if (navigation) {
     const prefix = 'streamSettings.realitySettings';
+    const label = (key: string) => t('pages.inbounds.form.' + key);
+    const scanDetails = scanResult && [
+      [label('scanSniUsed'), scanResult.host],
+      ['TLS', scanResult.tlsVersion],
+      ['ALPN', scanResult.alpn],
+      [label('scanCurve'), scanResult.curveID],
+      [label('scanCert'), certSummary(scanResult)],
+      [label('scanCertExpiry'), scanResult.notAfter ? dayjs(scanResult.notAfter).format('YYYY-MM-DD HH:mm') : ''],
+      [label('scanCertChain'), scanResult.certChainBytes > 0 ? `${scanResult.certChainBytes} B` : ''],
+      [label('scanLatency'), scanResult.latencyMs > 0 ? `${scanResult.latencyMs} ms` : ''],
+    ];
+    const mobileOptions = (
+      <div className="vela-protocol-list vela-mobile-security-section">
+        <StreamFieldCard>
+          {streamToggle(`${prefix}.show`, label('show'))}
+          {streamNumber(`${prefix}.xver`, label('xver'), { min: 0 })}
+          {streamNumber(`${prefix}.maxTimediff`, label('maxTimeDiff'), { min: 0 })}
+          {streamText(`${prefix}.minClientVer`, label('minClientVer'), {
+            placeholder: 'x.y.z', note: label('minClientVerHint'),
+            rules: { validate: validateMinVersion }, onTextChange: revalidateMaxClientVer,
+          })}
+          {streamText(maxClientVerPath, label('maxClientVer'), {
+            placeholder: 'x.y.z', note: label('maxClientVerHint'),
+            rules: { validate: (value, values) => validateMaxVersion(value, values.streamSettings?.security === 'reality'
+              ? values.streamSettings.realitySettings?.minClientVer : undefined) },
+          })}
+        </StreamFieldCard>
+        <StreamFieldCard>
+          {streamText(`${prefix}.settings.spiderX`, label('spiderX'), { note: label('spiderXHint') })}
+          <div className="vela-basic-field">
+            <div className="vela-protocol-actions">
+              <button type="button" className="vela-protocol-action" onClick={randomizeSpiderX} disabled={saving}>
+                {t('regenerate')}
+              </button>
+            </div>
+          </div>
+          {streamText(`${prefix}.masterKeyLog`, label('masterKeyLog'), {
+            placeholder: '/path/to/sslkeylog.txt', note: label('masterKeyLogTip'),
+          })}
+        </StreamFieldCard>
+      </div>
+    );
     return (
       <>
         <MobileSecurityPanels mode="reality" navigation={navigation} saving={saving}
@@ -483,7 +520,8 @@ export default function RealityForm({
                     rules: { validate: validateTarget },
                     note: t('pages.inbounds.form.mobileSecurity.targetHint'),
                   })}
-                  {serverNames}
+                  <MobileSecurityChoice name={`${prefix}.serverNames`} label="SNI"
+                    render={(props) => <Select {...props} mode="tags" tokenSeparators={[',']} />} />
                   {streamSelect(`${prefix}.settings.fingerprint`, 'uTLS',
                     Object.values(UTLS_FINGERPRINT).map((value) => ({ value, label: value })))}
                   <div className="vela-protocol-actions">
@@ -494,7 +532,20 @@ export default function RealityForm({
                   </div>
                 </StreamFieldCard>
               </div>
-              {scanResult && <div className="vela-basic-fields">{scanStatus}</div>}
+              {scanResult && scanDetails && (
+                <article className="vela-inbound-result-card" aria-live="polite">
+                  <header><strong>{scanResult.feasible
+                    ? label('scanFeasible') : scanResult.reason || label('scanNotFeasible')}</strong></header>
+                  {scanResult.privateTarget && <p>{label('scanPrivateNote')}</p>}
+                  {mldsaChainTooSmall && <p>{t('pages.inbounds.form.scanMldsaCertChainTooSmall', {
+                    length: scanResult.certChainBytes,
+                    min: MLDSA65_MIN_CERT_CHAIN_BYTES,
+                  })}</p>}
+                  <dl>{scanDetails.map(([name, value]) => (
+                    <div key={name}><dt>{name}</dt><dd>{value || '—'}</dd></div>
+                  ))}</dl>
+                </article>
+              )}
             </div>
           }
           panels={{
@@ -521,7 +572,7 @@ export default function RealityForm({
                 </div>
               </div>
             </div>,
-            'reality-options': <div className="vela-basic-fields">{diagnostics}{clientVersions}{spider}{keyLog}</div>,
+            'reality-options': mobileOptions,
             'fallback-limits': <div className="vela-protocol-list">
               {limits.map((dir) => (
                 <section key={dir} aria-label={t(`pages.inbounds.form.${dir}`)}>
@@ -538,7 +589,7 @@ export default function RealityForm({
                 </section>
               ))}
             </div>,
-            watch: <div className="vela-basic-fields">{watch}</div>,
+            watch,
           }}
         />
         {scanner}

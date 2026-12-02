@@ -6,6 +6,7 @@ import { DeleteOutlined, SearchOutlined, SwapOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs';
 import { useWatch } from 'react-hook-form';
 
+import { StreamFieldCard, StreamToggleRow } from '../transport/MobileStreamFields';
 import { MobileChoiceContext } from '@/components/form/FormSelect';
 import { HttpUtil } from '@/utils';
 import type { RealityScanResult, RealityWatchEntry, RealityWatchStatus } from '@/generated/types';
@@ -128,7 +129,112 @@ export default function RealityWatchSection({
     }
   };
 
+  const changeAuto = (next: boolean) => {
+    setAuto(next);
+    setDirty(true);
+  };
+  const removeSpare = (target: string) => {
+    setSpares((previous) => previous.filter((spare) => spare !== target));
+    setDirty(true);
+  };
+  const testAllSpares = async () => {
+    setBusy('testAll');
+    setTests({});
+    try {
+      for (const target of spares) await test(target, true);
+    } finally {
+      setBusy('');
+    }
+  };
+  const scanner = (
+    <RealityTargetScannerModal
+      open={scannerOpen}
+      onClose={() => setScannerOpen(false)}
+      scanRealityCandidates={scanRealityCandidates}
+      onPick={(r) => {
+        setSpares((prev) => addSpare(prev, r.target, currentTarget));
+        setDirty(true);
+      }}
+    />
+  );
   const failing = !!status?.checkedAt && !status.ok;
+  if (mobile) {
+    const label = (key: string) => t('pages.inbounds.realityWatch.' + key);
+    const statusText = !status?.checkedAt ? label('notChecked')
+      : failing ? t('pages.inbounds.realityWatch.failing', { fails: status.fails, limit: FAIL_LIMIT })
+      : label('working');
+    return (
+      <div className="vela-protocol-list vela-mobile-security-section" data-reality-watch>
+        <StreamFieldCard>
+          <p className="vela-basic-detail-note">
+            {t('pages.inbounds.realityWatch.hint', { limit: FAIL_LIMIT })}
+            {isDraft && ` ${label('savedWithInbound')}`}
+          </p>
+          {onNode && <p className="vela-basic-detail-note">{label('onNode')}</p>}
+          {!isDraft && (
+            <div className="vela-basic-field">
+              <h3 className="vela-security-section-heading">{label('status')}</h3>
+              <p role="status" data-reality-state={failing ? 'error' : undefined}>
+                {statusText}{status?.checkedAt && status.ok && status.latencyMs > 0 ? ` · ${status.latencyMs} ms` : ''}
+              </p>
+              {!!status?.checkedAt && <p>{dayjs.unix(status.checkedAt).format('YYYY-MM-DD HH:mm')}</p>}
+              {failing && status.reason && <p>{status.reason}</p>}
+            </div>
+          )}
+          <StreamToggleRow label={label('auto')} checked={auto} onChange={changeAuto} />
+        </StreamFieldCard>
+        <StreamFieldCard>
+          <div className="vela-basic-field">
+            <h3 className="vela-security-section-heading">{label('spares')}</h3>
+            {!spares.length && <p>{label('noSpares')}</p>}
+            <div className="vela-protocol-actions">
+              <button type="button" className="vela-protocol-action" disabled={spares.length >= REALITY_WATCH_MAX_SPARES}
+                onClick={() => setScannerOpen(true)}>{label('findSpares')}</button>
+              <button type="button" className="vela-protocol-action" disabled={!spares.length || busy !== ''}
+                onClick={testAllSpares}>{label('testAll')}</button>
+              {!isDraft && <button type="button" className="vela-protocol-action" disabled={!dirty || busy !== ''}
+                onClick={save}>{label('save')}</button>}
+            </div>
+          </div>
+          {spares.map((target) => {
+            const result = tests[target];
+            return (
+              <article key={target} className="vela-basic-field">
+                <strong>{target}</strong>
+                {result && <p role="status" data-reality-state={result.feasible ? undefined : 'error'}>
+                  {result.feasible ? label('testOk') : label('testFailed')}
+                  {result.feasible && result.latencyMs > 0 ? ` · ${result.latencyMs} ms` : ''}
+                  {!result.feasible && result.reason ? ` · ${result.reason}` : ''}
+                </p>}
+                <div className="vela-protocol-actions">
+                  <button type="button" className="vela-protocol-action" disabled={busy !== ''}
+                    onClick={() => test(target)}>{label('test')}</button>
+                  {!isDraft && <button type="button" className="vela-protocol-action" disabled={dirty || onNode || busy !== ''}
+                    onClick={() => switchTo(target)}>{label('switchNow')}</button>}
+                  <button type="button" className="vela-protocol-action" aria-label={`${t('delete')} ${target}`}
+                    data-reality-state="error" disabled={busy !== ''} onClick={() => removeSpare(target)}>{t('delete')}</button>
+                </div>
+              </article>
+            );
+          })}
+        </StreamFieldCard>
+        {!!status?.events?.length && <StreamFieldCard>
+          <div className="vela-basic-field">
+            <h3 className="vela-security-section-heading">{label('history')}</h3>
+            {[...status.events].reverse().map((ev) => (
+              <p key={ev.at + ev.to} data-reality-state={ev.to ? undefined : 'error'}>
+                {dayjs.unix(ev.at).format('MM-DD HH:mm')} ·{' '}
+                {ev.to ? t('pages.inbounds.realityWatch.eventSwitched', { from: ev.from, to: ev.to })
+                  : t('pages.inbounds.realityWatch.eventNoSpare', { from: ev.from })}
+              </p>
+            ))}
+          </div>
+        </StreamFieldCard>}
+        {scanner}
+      </div>
+    );
+  }
+
   const statusTag = !status?.checkedAt ? (
     <Tag>{t('pages.inbounds.realityWatch.notChecked')}</Tag>
   ) : failing ? (
@@ -177,10 +283,7 @@ export default function RealityWatchSection({
           danger
           icon={<DeleteOutlined aria-hidden />}
           aria-label={t('delete')}
-          onClick={() => {
-            setSpares(spares.filter((s) => s !== target));
-            setDirty(true);
-          }}
+          onClick={() => removeSpare(target)}
         />
       </Space>
     );
@@ -223,10 +326,7 @@ export default function RealityWatchSection({
         <Switch
           id={`${uid}-auto`}
           checked={auto}
-          onChange={(v) => {
-            setAuto(v);
-            setDirty(true);
-          }}
+          onChange={changeAuto}
         />
       </Form.Item>
       <Form.Item
@@ -235,19 +335,6 @@ export default function RealityWatchSection({
         wrapperCol={{ span: 24 }}
       >
         <Space direction="vertical" style={{ width: '100%' }}>
-          {mobile ? (
-            <div className="vela-inbound-result-list">
-              {spares.length ? spares.map((target) => (
-                <article key={target} className="vela-inbound-result-card">
-                  <header><strong>{target}</strong></header>
-                  <div className="vela-inbound-result-actions">
-                    {spareStatus(target)}
-                    {spareActions(target)}
-                  </div>
-                </article>
-              )) : <p>{t('pages.inbounds.realityWatch.noSpares')}</p>}
-            </div>
-          ) : (
             <Table<string>
               size="small"
               rowKey={(target) => target}
@@ -264,7 +351,6 @@ export default function RealityWatchSection({
                 { width: 96, render: (_, target) => spareActions(target) },
               ]}
             />
-          )}
           <Space wrap>
             <Button
               icon={<SearchOutlined aria-hidden />}
@@ -276,15 +362,7 @@ export default function RealityWatchSection({
             <Button
               disabled={!spares.length || busy !== ''}
               loading={busy === 'testAll'}
-              onClick={async () => {
-                setBusy('testAll');
-                setTests({});
-                try {
-                  for (const r of spares) await test(r, true);
-                } finally {
-                  setBusy('');
-                }
-              }}
+              onClick={testAllSpares}
             >
               {t('pages.inbounds.realityWatch.testAll')}
             </Button>
@@ -310,15 +388,7 @@ export default function RealityWatchSection({
           </Space>
         </Form.Item>
       )}
-      <RealityTargetScannerModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        scanRealityCandidates={scanRealityCandidates}
-        onPick={(r) => {
-          setSpares((prev) => addSpare(prev, r.target, currentTarget));
-          setDirty(true);
-        }}
-      />
+      {scanner}
     </>
   );
 }

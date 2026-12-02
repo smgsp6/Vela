@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 
-const origin = 'http://127.0.0.1:5173';
+const origin = process.env.VELA_TEST_ORIGIN ?? 'http://127.0.0.1:5173';
 const records = ['日常使用', '备用线路', '临时测试'].map((remark, index) => ({
   id: index + 1,
   remark,
@@ -61,6 +61,7 @@ const fixtures = {
   'inbounds/1/fallbacks': [],
   'inbounds/allLinks': ['vela-synthetic-export-one', 'vela-synthetic-export-two'],
   'server/getNewX25519Cert': { privateKey: 'synthetic-private-draft', publicKey: 'synthetic-public-draft' },
+  'server/getNewEchCert': { echServerKeys: 'synthetic-ech-key', echConfigList: 'synthetic-ech-list' },
   'server/scanRealityTargets': [{
     target: 'preview.example.invalid:443',
     feasible: true,
@@ -73,9 +74,9 @@ const fixtures = {
     latencyMs: 12,
   }],
 };
-const output = 'test-artifacts/inbound';
+const output = process.env.VELA_TEST_OUTPUT ?? 'test-artifacts/inbound';
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+const browser = await chromium.launch({ executablePath: process.env.VELA_TEST_BROWSER ?? '/usr/bin/google-chrome' });
 try {
   for (const theme of ['light', 'dark']) {
     const context = await browser.newContext({
@@ -1292,6 +1293,29 @@ try {
       await page.waitForURL('**/panel/inbounds/new/security');
       await securityMode('tls').waitFor();
     };
+    const checkMobileFields = async (panel) => {
+      assert.equal(await panel.locator('.ant-form-item:visible, .ant-input:visible, .ant-btn:visible').count(), 0);
+      const overflow = await panel.evaluate((screen) => {
+        const rect = screen.getBoundingClientRect();
+        return [...screen.querySelectorAll('input, select, textarea, button, p, code, label')]
+          .filter((node) => node.getClientRects().length)
+          .map((node) => [node.getBoundingClientRect(), node])
+          .filter(([bounds]) => bounds.left < rect.left - 1 || bounds.right > rect.right + 1)
+          .map(([, node]) => node.getAttribute('aria-label') ?? node.textContent ?? node.tagName);
+      });
+      assert.deepEqual(overflow, []);
+    };
+    const checkRoundMaskButtons = async (panel) => {
+      await checkMobileFields(panel);
+      const geometry = await panel.locator('.vela-mask-icon:visible').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { width, height } = button.getBoundingClientRect();
+          return [width, height, getComputedStyle(button).borderTopLeftRadius];
+        }));
+      assert.ok(geometry.length > 0);
+      assert.ok(geometry.every(([width, height, radius]) => width >= 44 && width === height && radius === '50%'),
+        JSON.stringify(geometry));
+    };
     for (let index = 0; index < 14; index += 1) {
       const name = (await options.nth(index).textContent()).trim();
       await options.nth(index).click();
@@ -1488,8 +1512,24 @@ try {
           await openSecurityDetail('fallback-limits');
           assert.equal(await threshold.inputValue(), '1234');
           await closeSecurityDetail();
+          const options = await openSecurityDetail('reality-options');
+          await checkMobileFields(options);
+          await page.screenshot({ path: output + '/' + theme + '-security-reality-options.png', animations: 'disabled' });
+          await closeSecurityDetail();
           const watch = await openSecurityDetail('watch');
-          await watch.getByText(/它们会随入站一起保存/).waitFor();
+          const note = watch.getByText(/它们会随入站一起保存/);
+          await note.waitFor();
+          await checkMobileFields(watch);
+          const notePadding = await note.evaluate((node) => {
+            const style = getComputedStyle(node);
+            return [style.paddingLeft, style.paddingRight];
+          });
+          assert.deepEqual(notePadding, ['14px', '14px']);
+          const autoReplace = watch.getByRole('switch', { name: '自动替换', exact: true });
+          await autoReplace.click();
+          assert.equal(await autoReplace.getAttribute('aria-checked'), 'true');
+          await autoReplace.click();
+          await page.screenshot({ path: output + '/' + theme + '-security-reality-watch.png', animations: 'disabled' });
           await closeSecurityDetail();
           assert.equal(await realityTarget.inputValue(), 'preview.example.invalid:443');
           await section.getByRole('button', { name: '查找目标', exact: true }).click();
@@ -1735,16 +1775,38 @@ try {
     await closeStreamGroup();
     assert.equal(await streamLink('http-response').count(), 1);
     const rawMasks = await openStreamGroup('mask-tcp');
-    await rawMasks.getByRole('button', { name: '添加', exact: true }).first().click();
+    await checkRoundMaskButtons(rawMasks);
+    const addMask = rawMasks.getByRole('button', { name: '添加', exact: true });
+    await addMask.first().click();
+    assert.equal(await addMask.count(), 3);
+    await checkRoundMaskButtons(rawMasks);
+    const packets = rawMasks.getByLabel('Packets', { exact: true });
+    await packets.fill('invalid');
+    await rawMasks.getByRole('alert').first().waitFor();
+    await packets.fill('1-3');
+    await packets.blur();
+    await addMask.last().click();
+    const delay = rawMasks.getByPlaceholder('e.g. 10-20 or 0');
+    await delay.fill('20-30');
+    await delay.blur();
+    await checkRoundMaskButtons(rawMasks);
+    await page.screenshot({ path: output + '/' + theme + '-transport-tcp-masks.png', animations: 'disabled' });
     await closeStreamGroup(editSave);
     await openStreamGroup('mask-tcp');
-    assert.ok(await rawMasks.locator('input').count() > 0);
+    assert.equal(await packets.inputValue(), '1-3');
+    assert.equal(await delay.inputValue(), '20-30');
+    await rawMasks.getByRole('button', { name: '移除', exact: true }).last().click();
+    assert.equal(await delay.count(), 0);
     await closeStreamGroup();
 
     await chooseTransport('mKCP');
     assert.equal(await streamLink('mask-tcp').count(), 0);
     assert.equal(await streamLink('mask-udp').count(), 1);
-    await openStreamGroup('mask-udp');
+    const udpMasks = await openStreamGroup('mask-udp');
+    await checkRoundMaskButtons(udpMasks);
+    await udpMasks.getByRole('button', { name: '添加', exact: true }).first().click();
+    await checkRoundMaskButtons(udpMasks);
+    await page.screenshot({ path: output + '/' + theme + '-transport-udp-masks.png', animations: 'disabled' });
     await closeStreamGroup();
     await chooseTransport('XHTTP');
     const xhttpPath = streamAddress.getByRole('textbox', { name: '路径', exact: true });
@@ -1761,6 +1823,8 @@ try {
     const quic = await openStreamGroup('mask-quic');
     const quicSwitch = quic.getByRole('switch', { name: 'QUIC Params', exact: true });
     await quicSwitch.click();
+    await checkMobileFields(quic);
+    await page.screenshot({ path: output + '/' + theme + '-transport-quic-params.png', animations: 'disabled' });
     await closeStreamGroup(editSave);
     await openStreamGroup('mask-tcp');
     assert.equal(await xhttpMasks.locator('input').count(), maskInputs);
@@ -1875,11 +1939,64 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-security-certificates.png', animations: 'disabled' });
     await closeSecurityDetail(editSave);
     assert.equal(await sni.inputValue(), 'vela.example.invalid');
-    await openSecurityDetail('handshake');
+    const handshake = await openSecurityDetail('handshake');
+    await checkMobileFields(handshake);
+    await page.screenshot({ path: output + '/' + theme + '-security-tls-handshake.png', animations: 'disabled' });
     await closeSecurityDetail();
+    const peer = await openSecurityDetail('peer');
+    const fingerprintInput = peer.getByRole('textbox', { name: '固定对端证书 SHA-256' });
+    const pinButtons = peer.getByRole('button', { name: /证书填充|获取哈希/ });
+    const syntheticFingerprint = 'ab'.repeat(32);
+    await fingerprintInput.fill(syntheticFingerprint);
+    await fingerprintInput.press('Enter');
+    await checkMobileFields(peer);
+    const fingerprintRect = await fingerprintInput.boundingBox();
+    const pinCertRect = await pinButtons.first().boundingBox();
+    assert.ok(pinCertRect.y >= fingerprintRect.y + fingerprintRect.height);
+    await page.screenshot({ path: output + '/' + theme + '-security-peer.png', animations: 'disabled' });
+    await closeSecurityDetail(editSave);
     await openSecurityDetail('peer');
+    assert.equal(await peer.getByText(syntheticFingerprint, { exact: true }).count(), 1);
+    await peer.getByRole('button', { name: '移除 ' + syntheticFingerprint }).click();
     await closeSecurityDetail();
+    const ech = await openSecurityDetail('ech');
+    const echConfig = ech.getByRole('textbox', { name: 'ECH 配置列表', exact: true });
+    const echPreset = ech.getByRole('combobox', { name: '预设组合' });
+    const longConfig = 'sample.example.invalid+https://dns.example.invalid/' + 'long-path/'.repeat(10);
+    await echConfig.fill(longConfig);
+    await echConfig.blur();
+    await checkMobileFields(ech);
+    const echTransport = ech.getByRole('switch', { name: 'ECH Sockopt' });
+    await echTransport.click();
+    assert.equal(await echTransport.getAttribute('aria-checked'), 'true');
+    await checkMobileFields(ech);
+    await echTransport.click();
+    await ech.evaluate((node) => node.closest('.vela-mobile-panel-scroll').scrollTo(0, 0));
+    await page.screenshot({ path: output + '/' + theme + '-security-ech-overview.png', animations: 'disabled' });
+    await echPreset.selectOption('__advanced__');
+    const customDomain = ech.getByRole('combobox', { name: 'ECH 解析域名', exact: true });
+    await customDomain.selectOption('__custom__');
+    await ech.getByRole('textbox', { name: 'ECH 解析域名', exact: true }).fill('preview.example.invalid');
+    const getEch = ech.getByRole('button', { name: '获取新 ECH 证书', exact: true });
+    await getEch.click();
+    await ech.getByTestId('ech-existing-not-dynamic').waitFor();
+    assert.equal(await echConfig.inputValue(), 'synthetic-ech-list');
+    const applyEch = ech.getByTestId('ech-dynamic-apply');
+    const echConfirm = ech.getByTestId('ech-dynamic-overwrite-warning');
+    await applyEch.click();
+    await echConfirm.getByRole('button', { name: '取消', exact: true }).click();
+    assert.equal(await echConfig.inputValue(), 'synthetic-ech-list');
+    await applyEch.click();
+    await echConfirm.getByRole('button', { name: '覆盖并清空本地密钥', exact: true }).click();
+    assert.equal(await ech.getByLabel('ECH key', { exact: true }).inputValue(), '');
+    assert.match(await echConfig.inputValue(), /^preview\.example\.invalid\+https:/);
+    await checkMobileFields(ech);
+    await page.screenshot({ path: output + '/' + theme + '-security-ech.png', animations: 'disabled' });
+    await closeSecurityDetail(editSave);
     await openSecurityDetail('ech');
+    assert.match(await echConfig.inputValue(), /^preview\.example\.invalid\+https:/);
+    await echConfig.fill('');
+    await echConfig.blur();
     await closeSecurityDetail();
     await backToCreate();
     const sniffing = await openSection('sniffing');

@@ -679,6 +679,8 @@
         "cipherSuitesNeedUnsafe": "Clients apply these cipher suites only with the uTLS fingerprint \"unsafe\"; under any other fingerprint they are ignored.",
         "presets": "Presets",
         "autoOption": "Auto",
+        "minimumTlsVersion": "Minimum version",
+        "maximumTlsVersion": "Maximum version",
         "minMaxVersion": "Min/Max Version",
         "rejectUnknownSni": "Reject Unknown SNI",
         "disableSystemRoot": "Disable System Root",

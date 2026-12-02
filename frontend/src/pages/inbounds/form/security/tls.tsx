@@ -34,7 +34,8 @@ import {
   UTLS_FINGERPRINT,
 } from '@/schemas/primitives';
 import { SockoptStreamSettingsSchema } from '@/schemas/protocols/stream/sockopt';
-import { StreamFieldCard, streamNumber, streamSelect, streamText, streamToggle } from '../transport/MobileStreamFields';
+import { StreamFieldCard, streamNumber, StreamToggleRow, streamSelect, streamText, streamToggle } from '../transport/MobileStreamFields';
+import MobileSecurityChoice from './MobileSecurityChoice';
 import MobileSecurityPanels, { type SecurityNavigation } from './MobileSecurityPanels';
 
 const { TextArea } = Input;
@@ -272,12 +273,32 @@ function CertRow({
   );
 }
 
-function EchSockoptSection() {
+function EchSockoptSection({ mobile = false }: { mobile?: boolean }) {
   const { t } = useTranslation();
   const uid = useId();
   const { control, setValue } = useFormContext();
   const echSockopt = useWatch({ control, name: 'streamSettings.tlsSettings.echSockopt' });
   const on = !!echSockopt;
+  const toggle = (value: boolean) => setValue('streamSettings.tlsSettings.echSockopt',
+    value ? SockoptStreamSettingsSchema.parse({}) : undefined, { shouldDirty: true });
+  if (mobile) {
+    const prefix = 'streamSettings.tlsSettings.echSockopt';
+    return (
+      <StreamFieldCard>
+        <StreamToggleRow label={t('pages.inbounds.form.echSockopt')} checked={on} onChange={toggle} />
+        <p className="vela-basic-detail-note">{t('pages.inbounds.form.echSockoptTip')}</p>
+        {on && (
+          <>
+            {streamText(`${prefix}.dialerProxy`, t('pages.inbounds.form.dialerProxy'))}
+            {streamSelect(`${prefix}.domainStrategy`, t('pages.xray.wireguard.domainStrategy'),
+              Object.values(DOMAIN_STRATEGY_OPTION).map((value) => ({ value, label: value })))}
+            {streamToggle(`${prefix}.tcpFastOpen`, t('pages.inbounds.form.tcpFastOpen'))}
+            {streamToggle(`${prefix}.tcpMptcp`, t('pages.inbounds.form.multipathTcp'))}
+          </>
+        )}
+      </StreamFieldCard>
+    );
+  }
   return (
     <>
       <Form.Item
@@ -289,12 +310,7 @@ function EchSockoptSection() {
           id={`${uid}-echSockopt`}
           aria-describedby={`${uid}-echSockopt-hint`}
           checked={on}
-          onChange={(v) =>
-            setValue(
-              'streamSettings.tlsSettings.echSockopt',
-              v ? SockoptStreamSettingsSchema.parse({}) : undefined,
-            )
-          }
+          onChange={toggle}
         />
         <span id={`${uid}-echSockopt-hint`} hidden>
           {t('pages.inbounds.form.echSockoptTip')}
@@ -337,12 +353,13 @@ function EchSockoptSection() {
 }
 
 interface EchKeySectionProps {
+  mobile?: boolean;
   saving: boolean;
   getNewEchCert: () => void;
   clearEchCert: () => void;
 }
 
-function EchKeySection({ saving, getNewEchCert, clearEchCert }: EchKeySectionProps) {
+function EchKeySection({ mobile = false, saving, getNewEchCert, clearEchCert }: EchKeySectionProps) {
   const { t } = useTranslation();
   const { control, setValue } = useFormContext();
   const localKeys = useWatch({ control, name: 'streamSettings.tlsSettings.echServerKeys' });
@@ -354,6 +371,8 @@ function EchKeySection({ saving, getNewEchCert, clearEchCert }: EchKeySectionPro
     useWatch({ control, name: 'streamSettings.tlsSettings.serverName' }) ?? '';
   const helper = (
     <DynamicEchHelper
+      mobile={mobile}
+      disabled={mobile && saving}
       value={echConfig ?? ''}
       sni={serverName}
       hasLocalKeys={!!localKeys}
@@ -365,6 +384,34 @@ function EchKeySection({ saving, getNewEchCert, clearEchCert }: EchKeySectionPro
       onClearLocalKeys={() => setValue('streamSettings.tlsSettings.echServerKeys', '')}
     />
   );
+  if (mobile) {
+    return (
+      <>
+        <StreamFieldCard>
+          {streamText('streamSettings.tlsSettings.settings.echConfigList', t('pages.inbounds.form.echConfigList'), {
+            multiline: true, placeholder: t('pages.inbounds.form.echDynamicPlaceholder'),
+            note: t('pages.inbounds.form.echConfigListHint'),
+          })}
+        </StreamFieldCard>
+        {helper}
+        <StreamFieldCard>
+          {streamText('streamSettings.tlsSettings.echServerKeys', t('pages.inbounds.form.echKey'), {
+            secret: true, placeholder: t('pages.inbounds.form.echKeyHint'),
+          })}
+          <div className="vela-basic-field" data-testid="ech-cdn-warning">
+            <h3 className="vela-security-section-heading">{t('pages.inbounds.form.echCdnWarningTitle')}</h3>
+            <p>{t('pages.inbounds.form.echCdnWarningBody')}</p>
+            <div className="vela-protocol-actions">
+              <button type="button" className="vela-protocol-action" disabled={saving}
+                onClick={getNewEchCert}>{t('pages.inbounds.form.getNewEchCert')}</button>
+              <button type="button" className="vela-protocol-action" disabled={saving}
+                onClick={clearEchCert}>{t('clear')}</button>
+            </div>
+          </div>
+        </StreamFieldCard>
+      </>
+    );
+  }
   return (
     <>
       <FormField
@@ -406,6 +453,34 @@ function EchKeySection({ saving, getNewEchCert, clearEchCert }: EchKeySectionPro
         </Space>
       </Form.Item>
     </>
+  );
+}
+
+function MobilePeerFields({ saving, pinFromCert, pinFromRemote }: Pick<
+  TlsFormProps, 'saving' | 'pinFromCert' | 'pinFromRemote'
+>) {
+  const { t } = useTranslation();
+  const label = (key: string) => t('pages.inbounds.form.' + key);
+  return (
+    <div className="vela-mobile-security-section">
+      <StreamFieldCard>
+        <MobileSecurityChoice name="streamSettings.tlsSettings.settings.pinnedPeerCertSha256"
+          label={label('pinnedPeerCertSha256')} note={label('pinnedPeerCertSha256Tip')}
+          render={(props) => <Select {...props} disabled={saving} mode="tags"
+            tokenSeparators={[',', ' ']} placeholder={label('pinnedPeerCertSha256Placeholder')} />} />
+        <div className="vela-basic-field">
+          <div className="vela-protocol-actions">
+            <button type="button" className="vela-protocol-action" disabled={saving}
+              onClick={pinFromCert}>{label('pinFromCert')}</button>
+            <button type="button" className="vela-protocol-action" disabled={saving}
+              onClick={() => pinFromRemote()}>{label('pinFromRemote')}</button>
+          </div>
+        </div>
+        {streamText('streamSettings.tlsSettings.verifyPeerCertByName', label('verifyPeerCertByName'), {
+          note: label('verifyPeerCertByNameTip'), placeholder: 'example.com',
+        })}
+      </StreamFieldCard>
+    </div>
   );
 }
 
@@ -640,6 +715,35 @@ export default function TlsForm({
   );
 
   if (navigation) {
+    const settings = 'streamSettings.tlsSettings';
+    const label = (key: string) => t('pages.inbounds.form.' + key);
+    const versionOptions = Object.values(TLS_VERSION_OPTION).map((value) => ({ value, label: value }));
+    const mobileHandshake = (
+      <div className="vela-protocol-list vela-mobile-security-section">
+        <StreamFieldCard>
+          {streamSelect(`${settings}.minVersion`, label('minimumTlsVersion'), versionOptions)}
+          {streamSelect(`${settings}.maxVersion`, label('maximumTlsVersion'), versionOptions)}
+          <MobileSecurityChoice name={`${settings}.cipherSuites`} label={label('cipherSuites')}
+            note={cipherSuitesIgnoredByClients ? label('cipherSuitesNeedUnsafe') : undefined}
+            render={(props) => <CipherSuitesSelect {...props} mobile placeholder={label('autoOption')} />} />
+        </StreamFieldCard>
+        <StreamFieldCard>
+          <MobileSecurityChoice name={`${settings}.alpn`} label="ALPN"
+            render={(props) => <Select {...props} mode="multiple"
+              options={Object.values(ALPN_OPTION).map((value) => ({ value, label: value }))} />} />
+          <MobileSecurityChoice name={`${settings}.curvePreferences`} label={label('curvePreferences')}
+            note={label('curvePreferencesTip')} render={(props) => <Select {...props} mode="tags"
+              tokenSeparators={[',', ' ']}
+              options={['X25519MLKEM768', 'X25519', 'P-256', 'P-384', 'P-521'].map((value) => ({ value, label: value }))} />} />
+          {streamToggle(`${settings}.rejectUnknownSni`, label('rejectUnknownSni'))}
+          {streamToggle(`${settings}.disableSystemRoot`, label('disableSystemRoot'))}
+          {streamToggle(`${settings}.enableSessionResumption`, label('sessionResumption'))}
+          {streamText(`${settings}.masterKeyLog`, label('masterKeyLog'), {
+            placeholder: '/path/to/sslkeylog.txt', note: label('masterKeyLogTip'),
+          })}
+        </StreamFieldCard>
+      </div>
+    );
     return (
       <MobileSecurityPanels mode="tls" navigation={navigation} saving={saving}
         primary={
@@ -662,9 +766,12 @@ export default function TlsForm({
               <PlusOutlined aria-hidden /> {t('add')}
             </button>
           </div>,
-          handshake: <div className="vela-basic-fields">{versions}{handshakeFields}{keyLog}</div>,
-          peer: <div className="vela-basic-fields">{peerFields}</div>,
-          ech: <div className="vela-basic-fields">{echFields}</div>,
+          handshake: mobileHandshake,
+          peer: <MobilePeerFields saving={saving} pinFromCert={pinFromCert} pinFromRemote={pinFromRemote} />,
+          ech: <div className="vela-protocol-list vela-mobile-security-section">
+            <EchSockoptSection mobile />
+            <EchKeySection mobile saving={saving} getNewEchCert={getNewEchCert} clearEchCert={clearEchCert} />
+          </div>,
         }}
       />
     );
