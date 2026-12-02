@@ -297,6 +297,13 @@
   -webkit-overflow-scrolling: touch;
 }
 
+@media not all and (prefers-reduced-transparency: reduce) {
+  html:not([data-vela-keyboard]) .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll {
+    -webkit-mask-image: linear-gradient(to bottom, black calc(100% - var(--vela-flow-gap)), transparent);
+    mask-image: linear-gradient(to bottom, black calc(100% - var(--vela-flow-gap)), transparent);
+  }
+}
+
 @media (min-width: 375px) and (max-width: 768px) and (orientation: portrait) {
   html[data-vela-telegram-title]:not([data-vela-keyboard])
     .vela-inbound-subpage:has(> .vela-inbound-settings[data-vela-inbound-flow]) {

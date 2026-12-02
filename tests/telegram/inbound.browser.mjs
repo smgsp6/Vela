@@ -315,6 +315,7 @@ try {
         contentTop: heading.getBoundingClientRect().top,
         topMask: getComputedStyle(brand, '::after').maskImage,
         oldHeaderCount: settings.querySelectorAll('.vela-inbound-settings-header').length,
+        bottomMask: getComputedStyle(body).maskImage,
         footerTop: footer.getBoundingClientRect().top,
         bodyBottom: body.getBoundingClientRect().bottom,
         gaps: cards.slice(1).map((card, index) => card.top - cards[index].bottom),
@@ -326,8 +327,10 @@ try {
       homeStart,
     );
     assert.equal(basicStart.oldHeaderCount, 0);
+    assert.match(basicStart.bottomMask, /linear-gradient/);
     assert.equal(basicStart.footerTop, basicStart.bodyBottom);
     assert.deepEqual(basicStart.gaps, [12, 12]);
+    await page.screenshot({ path: output + '/' + theme + '-basic-start-rebuilt.png', animations: 'disabled' });
     await basicScroll.evaluate((scroll) => { scroll.scrollTop = 88; });
     const basicMoved = await basicLayout();
     assert.equal(basicMoved.contentTop, basicStart.contentTop - 88);
