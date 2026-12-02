@@ -168,8 +168,9 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
     const end = () => finish(false);
     const cancel = () => finish(true);
     const blockClick = (event: MouseEvent) => {
-      if (lastDrag && Date.now() < lastDrag.until && event.target instanceof Element &&
-          lastDrag.surface.contains(event.target)) {
+      // Suppress the tap left by the touch sequence, while allowing the swipe's back button click.
+      if (event.isTrusted && lastDrag && Date.now() < lastDrag.until &&
+          event.target instanceof Element && lastDrag.surface.contains(event.target)) {
         event.preventDefault();
         event.stopPropagation();
       }
