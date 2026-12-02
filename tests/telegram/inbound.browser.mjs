@@ -42,6 +42,8 @@ const fixtures = {
     disk: { current: 23e9, total: 60e9 },
     xray: { state: 'stop', version: 'preview' },
   },
+  'server/history/tcpCount/2': [24, 63, 40].map((v, index) => ({ t: 1796206700 + index * 5, v })),
+  'server/history/udpCount/2': [8, 13, 26].map((v, index) => ({ t: 1796206700 + index * 5, v })),
   'inbounds/get/1': records[0],
   'inbounds/get/2': records[1],
   'inbounds/get/3': records[2],
@@ -190,6 +192,9 @@ try {
     assert.equal(await memoryArc.evaluate((arc) => getComputedStyle(arc).stroke), alertPink);
     const tcpSwatch = homeScroll.locator('.ov-conn-legend .ov-legend-label', { hasText: 'TCP' }).locator('.ov-swatch');
     assert.equal(await tcpSwatch.evaluate((swatch) => getComputedStyle(swatch).backgroundColor), alertPink);
+    const udpSwatch = homeScroll.locator('.ov-conn-legend .ov-legend-label', { hasText: 'UDP' }).locator('.ov-swatch');
+    const udpColor = await udpSwatch.evaluate((swatch) => getComputedStyle(swatch).backgroundColor);
+    assert.notEqual(udpColor, 'rgba(0, 0, 0, 0)');
     const throughputLabels = homeScroll.locator('.ov-legend-label[data-direction]');
     assert.deepEqual(await throughputLabels.evaluateAll((labels) => labels.map((label) => label.dataset.direction)), ['download', 'upload']);
     const powerActions = homeScroll.locator('.ov-mobile-power-actions');
@@ -197,7 +202,17 @@ try {
     const offlineDot = page.locator('.ov-state[data-state="stop"] .ov-state-dot');
     assert.equal(await offlineDot.evaluate((dot) => getComputedStyle(dot).color), offlineRed);
     await page.screenshot({ path: output + '/' + theme + '-home-alert-colors.png', animations: 'disabled' });
-    await powerActions.click();
+    await page.getByRole('menuitem', { name: '系统历史', exact: true }).click();
+    const history = page.getByRole('dialog', { name: /系统历史/ });
+    await history.getByRole('tab', { name: '连接数', exact: true }).click();
+    await history.getByText('活动连接 (TCP / UDP)', { exact: true }).waitFor();
+    const historyLegend = history.locator('.sparkline-legend');
+    const seriesColor = (name) => historyLegend.getByText(name).evaluate((item) => getComputedStyle(item).color);
+    assert.equal(await seriesColor('TCP'), alertPink);
+    assert.equal(await seriesColor('UDP'), udpColor);
+    await page.screenshot({ path: output + '/' + theme + '-connection-history-colors.png', animations: 'disabled' });
+    await history.locator('.ant-modal-close').click();
+    await history.waitFor({ state: 'hidden' });
     const homeLayout = () => homeScroll.evaluate((scroll) => {
       const brand = document.querySelector('.vela-brand-header[data-panel]');
       return {

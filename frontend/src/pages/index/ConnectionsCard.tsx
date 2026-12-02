@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, theme } from 'antd';
+import { Card } from 'antd';
 
 import { Sparkline } from '@/components/viz';
 import type { Status } from '@/models/status';
+import { TCP_COLOR, UDP_COLOR } from './connectionColors';
 import OverviewRangeSelect from './OverviewRangeSelect';
 import type { OverviewRange } from './OverviewRangeSelect';
 
@@ -17,8 +18,6 @@ interface ConnectionsCardProps {
   onRangeChange: (range: OverviewRange) => void;
 }
 
-const TCP_COLOR = 'var(--vi-upload)';
-
 export default function ConnectionsCard({
   status,
   tcp,
@@ -29,15 +28,13 @@ export default function ConnectionsCard({
   onRangeChange,
 }: ConnectionsCardProps) {
   const { t } = useTranslation();
-  const { token } = theme.useToken();
-  const udpColor = token.colorTextTertiary;
 
   const referenceLines = useMemo(
     () => [
-      { y: status.udpCount, color: udpColor, dash: '2 4' },
+      { y: status.udpCount, color: UDP_COLOR, dash: '2 4' },
       { y: status.tcpCount, color: TCP_COLOR, dash: '2 4' },
     ],
-    [status.tcpCount, status.udpCount, udpColor],
+    [status.tcpCount, status.udpCount],
   );
 
   return (
@@ -60,7 +57,7 @@ export default function ConnectionsCard({
           <span className="ov-legend-num">{status.tcpCount.toLocaleString()}</span>
         </div>
         <div className="ov-legend-label">
-          <span className="ov-swatch" style={{ background: udpColor }} />
+          <span className="ov-swatch" style={{ background: UDP_COLOR }} />
           UDP
           <span className="ov-legend-num">{status.udpCount.toLocaleString()}</span>
         </div>
@@ -78,7 +75,7 @@ export default function ConnectionsCard({
           showLegend={false}
           valueMax={null}
           stroke={TCP_COLOR}
-          stroke2={udpColor}
+          stroke2={UDP_COLOR}
           name1="TCP"
           name2="UDP"
           yFormatter={(v) => Math.round(v).toLocaleString()}

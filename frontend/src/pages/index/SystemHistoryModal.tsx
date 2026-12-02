@@ -18,6 +18,7 @@ import { HttpUtil, SizeFormatter } from '@/utils';
 import { Sparkline } from '@/components/viz';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { Status } from '@/models/status';
+import { TCP_COLOR, UDP_COLOR } from './connectionColors';
 import './SystemHistoryModal.css';
 
 interface SystemHistoryModalProps {
@@ -105,9 +106,9 @@ const METRICS: MetricDef[] = [
     icon: <ApiOutlined aria-hidden />,
     valueMax: null,
     unit: '',
-    stroke: '#597ef7',
+    stroke: TCP_COLOR,
     key2: 'udpCount',
-    stroke2: '#73d13d',
+    stroke2: UDP_COLOR,
     name1: 'TCP',
     name2: 'UDP',
   },
