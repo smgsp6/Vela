@@ -46,7 +46,7 @@ export function VlessMobileKeys({
     <div className="vela-basic-fields">
       <InboundSettingField name="settings.decryption" label={t('pages.inbounds.decryption')} kind="text" technical />
       <InboundSettingField name="settings.encryption" label={t('pages.inbounds.encryption')} kind="text" technical />
-      <p className="vela-basic-detail-note">{t('pages.inbounds.vlessAuthSelected', { auth: selectedVlessAuth })}</p>
+      <p className="vela-basic-detail-note">{t('pages.inbounds.vlessAuthSelected', { auth: selectedVlessAuth === 'None' ? t('none') : selectedVlessAuth })}</p>
       <label className="vela-basic-field" data-kind="select">
         <span>{t('pages.inbounds.vlessAuthGenerate')}</span>
         <select value={authKind} onChange={(event) => {

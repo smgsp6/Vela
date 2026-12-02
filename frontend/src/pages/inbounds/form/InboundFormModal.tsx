@@ -1290,7 +1290,9 @@ export default function InboundFormModal({
       title: t('pages.inbounds.fallbacks.title'),
       description: t('pages.inbounds.protocolMobile.fallbackCount', { count: fallbacks.length }),
       icon: <RetweetOutlined />,
-      content: <MobileProtocolFallbacks {...fallbackSettings} />,
+      content: activeTab === 'protocol' && editDetail === 'fallbacks'
+        ? <MobileProtocolFallbacks {...fallbackSettings} />
+        : null,
     });
   }
   const activeProtocolGroup = activeTab === 'protocol'

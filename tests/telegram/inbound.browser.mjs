@@ -992,6 +992,10 @@ try {
             assert.equal(await password.evaluate((input) => input === document.activeElement), false);
             await page.evaluate(() => window.setPreviewViewport(844));
             await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+            if (originalCount > 0) {
+              await accounts.first().getByLabel('用户名', { exact: true }).fill('示例原账号');
+              await accounts.first().getByLabel('用户名', { exact: true }).blur();
+            }
             await page.screenshot({ path: output + '/' + theme + '-protocol-account.png', animations: 'disabled' });
             await closeProtocolGroup();
             await backToCreate();
@@ -1008,6 +1012,8 @@ try {
             const authTimeout = advanced.getByLabel('认证超时时间 (秒)', { exact: true });
             await authTimeout.fill('17');
             await authTimeout.blur();
+            const logLevel = advanced.getByLabel('日志级别', { exact: true });
+            assert.ok(await logLevel.evaluate((input) => parseFloat(getComputedStyle(input).paddingInlineEnd) >= 30));
             await page.screenshot({ path: output + '/' + theme + '-protocol-advanced.png', animations: 'disabled' });
             await closeProtocolGroup(editSave);
             await openProtocolGroup('advanced');
@@ -1105,6 +1111,12 @@ try {
           const fallbackRow = fallbacks.locator('[data-protocol-fallback]').first();
           await fallbackRow.getByRole('button', { name: '选择一个入站', exact: true }).click();
           const fallbackPicker = page.locator('.vela-inbound-page-host .vela-inbound-setting-choices');
+          await fallbackPicker.waitFor();
+          await page.evaluate(() => history.back());
+          await protocolLinks.first().waitFor();
+          await fallbackPicker.waitFor({ state: 'hidden' });
+          await openProtocolGroup('fallbacks');
+          await fallbackRow.getByRole('button', { name: '选择一个入站', exact: true }).click();
           await fallbackPicker.getByRole('button', { name: /备用线路/ }).click();
           await fallbackPicker.waitFor({ state: 'hidden' });
           await fallbackRow.getByLabel('Path', { exact: true }).fill('/synthetic-fallback');

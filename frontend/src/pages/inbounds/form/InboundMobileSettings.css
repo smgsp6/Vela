@@ -479,7 +479,7 @@
   min-inline-size: 0;
 }
 
-.vela-basic-select select {
+.vela-basic-field .vela-basic-select select {
   appearance: none;
   padding-inline-end: 32px;
 }
@@ -684,6 +684,10 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-setting
   display: inline;
 }
 
+
+[data-section="protocol"] .vela-basic-field[data-kind="number"] {
+  grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+}
 
 .vela-protocol-list {
   display: grid;
