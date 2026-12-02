@@ -200,3 +200,14 @@ GitHub 测试分支的锁定依赖审查、类型检查、构建、Telegram 事�
 
 - [入站复核浅色截图](previews/vela-iphone14-inbound-list-review-light.png)
 - [入站复核深色截图](previews/vela-iphone14-inbound-list-review-dark.png)
+
+## 入站顶部与底部半透复核
+
+顶部沿用首页的 Vela 品牌栏、模糊和渐变。基础、协议、传输、安全、嗅探、高级设置及导入、导出、克隆和用户操作页的底栏共用首页的半透底色、模糊和渐变参数。没有底栏按钮的页面沿用页面底部渐变，滚到底时预留安全区。模拟键盘打开时底栏改为实色，避免输入内容与按钮相叠。系统启用减少透明度时，上下栏显示实色。
+
+本地 Chromium 用 390 × 844 CSS px 的深浅视口核对了导入页正常、模拟键盘和减少透明度三种状态。测试分支候选为 `304d441483a74bb83b4da603f46b9994f90ecd5c`，已验证源码可回退到 `135086fb33c2701adee84fa90b2124afe05fbf94`。正式发布仍为 App 26 的 `a361a593cb88d37acff2c5b1a444851f9a8ae73d`，VPS 最后确认 App 25，iPhone Telegram 真机待验。
+
+GitHub 已通过锁定依赖审查、类型检查、构建、Telegram 桥接测试和 390 × 844 CSS px 深浅入站回归。逐页读取顶部模糊、渐变及底栏透明底色、模糊和渐变，与首页的计算样式对照。截图使用合成数据，从左至右是基础配置、导入规则和附加现有用户。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46840337221)
+
+- [入站半透浅色截图](previews/vela-iphone14-inbound-glass-light.png)
+- [入站半透深色截图](previews/vela-iphone14-inbound-glass-dark.png)
