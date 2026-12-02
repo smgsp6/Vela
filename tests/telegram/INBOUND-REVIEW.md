@@ -174,3 +174,14 @@ REALITY 的目标、SNI 和 uTLS 同页显示。扫描继续走现有的目标�
 
 - [嗅探浅色截图](previews/vela-iphone14-sniffing-labels-light.png)
 - [嗅探深色截图](previews/vela-iphone14-sniffing-labels-dark.png)
+
+## 高级配置手机端
+
+「编辑范围」和 JSON 编辑框在同一页。按协议提供全部、设置、传输和嗅探范围。切换范围或暂时退出页面时保留草稿。无效 JSON 在编辑框下方提示，保存时拦截提交，并预选有错误的范围。现有的字段解析、校验和提交接口继续使用。
+
+390 × 844 CSS px 深浅视口中，左右边距与卡间距为 12 CSS px，范围设置行高 52 px，选择控件高 44 px。页首与底栏的半透明、模糊及渐变按首页计算样式核对。模拟键盘打开时，编辑框收短，错误提示和底部操作完整可见。首次返回先收键盘，编辑框随后恢复高度。
+
+候选源码 `40fc6e71c454bd5e0e08a8125fbdbae1fc149267` 已通过 GitHub 锁定依赖审查、类型检查、构建、Telegram 事件测试和深浅入站回归。测试使用合成数据，核对草稿保留、JSON 对象校验、失败恢复及保存请求。回退点为 `3892485793f5374232d1391a42b00af74f6cd5c6`。此轮仅在测试分支，正式发布仍为 App 26，VPS 版本与 iPhone Telegram 真机待核。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46834819099)
+
+- [高级配置浅色截图](previews/vela-iphone14-advanced-light.png)
+- [高级配置深色截图](previews/vela-iphone14-advanced-dark.png)
