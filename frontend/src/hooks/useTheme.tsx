@@ -149,7 +149,11 @@ export function buildAntdThemeConfig(isDark: boolean): ThemeConfig {
   }
   return {
     ...SHARED_STYLE_CONFIG,
-    algorithm: antdTheme.darkAlgorithm,
+    algorithm: (seed) => ({
+      ...antdTheme.darkAlgorithm(seed),
+      colorError: seed.colorError,
+      colorWarning: seed.colorWarning,
+    }),
     token: { ...DARK_TOKENS, ...brandTokens },
     components: {
       Button: { dangerColor: style.getPropertyValue('--vi-danger-ink').trim() },
