@@ -34,7 +34,9 @@ export default function FinalMaskField({
   });
   const lastEmitted = useRef(JSON.stringify(initial));
 
-  const finalmask = Form.useWatch('finalmask', form) as FinalMaskStreamSettings | undefined;
+  // The mobile editor shows one section at a time, so include values from
+  // the other sections when reflecting the draft back to the inbound form.
+  const finalmask = Form.useWatch('finalmask', { form, preserve: Boolean(section) }) as FinalMaskStreamSettings | undefined;
 
   useEffect(() => {
     if (finalmask === undefined) return;

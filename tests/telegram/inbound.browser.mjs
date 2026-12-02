@@ -1263,6 +1263,23 @@ try {
     await closeStreamGroup();
     await chooseTransport('XHTTP');
     await page.screenshot({ path: output + '/' + theme + '-transport-directory.png', animations: 'disabled' });
+    const xhttpMasks = await openStreamGroup('mask-tcp');
+    if (await xhttpMasks.locator('input').count() === 0) {
+      await xhttpMasks.getByRole('button', { name: '添加', exact: true }).first().click();
+    }
+    const maskInputs = await xhttpMasks.locator('input').count();
+    assert.ok(maskInputs > 0);
+    await closeStreamGroup(editSave);
+    const quic = await openStreamGroup('mask-quic');
+    const quicSwitch = quic.getByRole('switch', { name: 'QUIC Params', exact: true });
+    await quicSwitch.click();
+    await closeStreamGroup(editSave);
+    await openStreamGroup('mask-tcp');
+    assert.equal(await xhttpMasks.locator('input').count(), maskInputs);
+    await closeStreamGroup();
+    await openStreamGroup('mask-quic');
+    assert.equal(await quicSwitch.getAttribute('aria-checked'), 'true');
+    await closeStreamGroup();
     const download = await openStreamGroup('download');
     await download.getByRole('switch').first().click();
     const host = download.getByRole('textbox', { name: '地址', exact: true });
