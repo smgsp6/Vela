@@ -278,6 +278,7 @@ export default function InboundFormModal({
   const [messageApi, messageContextHolder] = message.useMessage();
   const [modal, modalContextHolder] = Modal.useModal();
   const methods = useForm<InboundFormValues>({ defaultValues: buildAddModeValues() });
+  const { errors: fieldErrors } = methods.formState;
   const setV = methods.setValue as unknown as (name: string, value: unknown) => void;
   const getV = methods.getValues as unknown as (name?: string) => unknown;
   const control = methods.control;
@@ -308,7 +309,7 @@ export default function InboundFormModal({
   const setActiveTab = onEditSectionChange ?? setLocalTab;
   const basicErrorField = editError?.basicField;
   const visibleEditError = basicErrorField &&
-    (activeTab === 'basic' || !methods.formState.errors[basicErrorField]) ? null : editError;
+    (activeTab === 'basic' || !fieldErrors[basicErrorField]) ? null : editError;
   const {
     fallbacks,
     hasStoredFallbacks,
