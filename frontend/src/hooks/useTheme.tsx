@@ -175,6 +175,7 @@ export function buildAntdThemeConfig(isDark: boolean, scope: 'panel' | 'api-docs
       colorError: seed.colorError,
       colorWarning: seed.colorWarning,
       colorInfo: seed.colorInfo,
+      colorLink: seed.colorLink,
     }),
     token: { ...DARK_TOKENS, ...brandTokens, ...(!isApiDocs && panelColors) },
     components: {

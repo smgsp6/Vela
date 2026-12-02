@@ -200,6 +200,8 @@ try {
     const offlineRed = 'rgb(239, 68, 68)';
     const interactionBlue = theme === 'dark' ? 'rgb(88, 166, 255)' : 'rgb(36, 94, 148)';
     const informationBlue = theme === 'dark' ? 'rgb(138, 170, 199)' : 'rgb(80, 106, 128)';
+    const panelLink = await homeScroll.evaluate((scroll) => getComputedStyle(scroll).getPropertyValue('--ant-color-link').trim());
+    assert.equal(panelLink, theme === 'dark' ? '#58a6ff' : '#245e94');
     const cpuArc = homeScroll.locator('[data-resource="cpu"] .ov-gauge-progress');
     assert.equal(await cpuArc.evaluate((arc) => getComputedStyle(arc).stroke), 'rgb(22, 119, 255)');
     const memoryArc = homeScroll.locator('[data-resource="memory"][data-above-half] .ov-gauge-progress');
