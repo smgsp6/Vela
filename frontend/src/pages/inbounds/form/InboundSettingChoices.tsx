@@ -2,6 +2,7 @@ import { CheckOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
+import './InboundSettingChoices.css';
 
 interface InboundSettingChoicesProps<Value extends string | number> {
   options: readonly { value: Value; label: string; disabled?: boolean }[];

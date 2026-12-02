@@ -87,6 +87,7 @@ try {
     let attachSucceeds = false;
     let exposeCloneTargets = false;
     let nodeCloneSucceeds = false;
+    let exposeFilterTargets = false;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -132,6 +133,10 @@ try {
           if (!success) msg = '附加失败，请稍后重试。';
         }
         const obj = key === 'inbounds/bulkDel' ? { deleted: 1, skipped: [] }
+          : key === 'inbounds/list/slim' && exposeFilterTargets
+          ? records.map((record) => record.id === 2 ? { ...record, nodeId: 7 } : record)
+          : key === 'nodes/list' && exposeFilterTargets
+          ? [7, 8, 9, 10].map((id) => ({ id, name: `演示节点 ${id}`, status: 'online' }))
           : key === 'setting/defaultSettings' && subscriptionsEnabled
           ? { subEnable: true, subURI: 'https://subscription.example.invalid/' }
           : key === 'nodes/list' && exposeCloneTargets
@@ -2146,6 +2151,42 @@ try {
     await editBack.click();
     await page.waitForURL('**/panel/inbounds/1/edit/basic');
     await basicInline('listen');
+
+    exposeFilterTargets = true;
+    await page.goto(origin + '/panel/inbounds', { waitUntil: 'domcontentloaded' });
+    const nodeFilter = page.locator('.vela-inbound-node-filter button');
+    await nodeFilter.getByText('全部', { exact: true }).waitFor();
+    await search.fill('备用');
+    await nodeFilter.click();
+    await openTask('node-filter');
+    const nodeChoice = taskSurface.locator('[data-setting-option]');
+    assert.equal(await nodeChoice.count(), 6);
+    assert.equal(await nodeChoice.filter({ hasText: /^全部$/ }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.ant-drawer, .vela-action-sheet').count(), 0);
+    await page.screenshot({ path: output + '/' + theme + '-node-filter.png', animations: 'disabled' });
+    const nodeSearch = taskSurface.getByRole('searchbox');
+    await nodeSearch.fill('演示节点 7');
+    assert.equal(await nodeChoice.count(), 1);
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await taskBack.click();
+    assert.equal(await nodeSearch.inputValue(), '演示节点 7');
+    assert.equal(await nodeSearch.evaluate((input) => input === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await nodeChoice.first().click();
+    await page.waitForURL('**/panel/inbounds');
+    await nodeFilter.getByText('演示节点 7', { exact: true }).waitFor();
+    assert.equal(await search.inputValue(), '备用');
+    await search.fill('');
+    assert.equal(await rows.count(), 1);
+    assert.equal(await rows.first().getAttribute('data-inbound-id'), '2');
+    await nodeFilter.click();
+    await openTask('node-filter');
+    assert.equal(await nodeChoice.filter({ hasText: '演示节点 7' }).getAttribute('aria-pressed'), 'true');
+    await nodeChoice.filter({ hasText: '本机（此面板）' }).click();
+    await page.waitForURL('**/panel/inbounds');
+    assert.deepEqual(await rows.evaluateAll((items) => items.map((row) => row.dataset.inboundId)), ['1', '3']);
 
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);

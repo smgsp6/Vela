@@ -1,0 +1,58 @@
+.vela-inbound-setting-choices {
+  display: grid;
+  gap: var(--vela-list-spacing);
+}
+
+.vela-inbound-setting-options {
+  overflow: hidden;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
+.vela-inbound-setting-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: var(--vela-list-row);
+  padding: 8px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.vela-inbound-setting-options button + button {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+:is([data-basic-detail="protocol"], [data-stream-detail="network"]) .vela-inbound-setting-options button {
+  padding-block: 7px 9px;
+}
+
+.vela-inbound-setting-options button[aria-pressed="true"] {
+  background: var(--vi-raised);
+  font-weight: 700;
+}
+
+.vela-inbound-setting-options :is(button:focus-visible, button:active) {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-inbound-setting-options button:disabled:not([aria-pressed="true"]) {
+  color: var(--vi-disabled);
+}
+
+.vela-inbound-setting-options p {
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--vi-muted);
+  font-size: 15px;
+}

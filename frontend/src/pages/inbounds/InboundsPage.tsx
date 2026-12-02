@@ -53,10 +53,13 @@ import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from 
 import InboundMobileSummary from './InboundMobileSummary';
 import { InboundList } from './list';
 import { buildRowActionsMenu } from './list/RowActions';
-import type { DBInboundRecord, GeneralAction, RowAction } from './list/types';
+import type { DBInboundRecord, GeneralAction, InboundNodeFilter, RowAction } from './list/types';
 import InboundStatsModal from './list/InboundStatsModal';
+import InboundSettingChoices from './form/InboundSettingChoices';
 import { LazyMount } from '@/components/utility';
 import { INBOUND_EDIT_ROUTE, INBOUND_NEW_ROUTE, INBOUND_TASK_ROUTE } from '@/routes/panelRoutes';
+import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 const loadInboundForm = () => import('./form/InboundFormModal');
 const InboundFormModal = lazy(loadInboundForm);
 const CloneInboundModal = lazy(() => import('./CloneInboundModal'));
@@ -85,7 +88,7 @@ interface ClientMatchTarget {
   password?: string;
 }
 
-type InboundTask = 'operations' | 'record-actions' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
+type InboundTask = 'operations' | 'record-actions' | 'node-filter' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
 
 interface EditNavigation {
   fromList?: boolean;
@@ -249,6 +252,14 @@ export default function InboundsPage() {
     [dbInbounds],
   );
   const showNodeInfo = hasNodeAttachedInbound || hasActiveNode;
+  // Zero represents this panel. The selection is kept while moving between list pages.
+  const [nodeFilter, setNodeFilter] = useState<InboundNodeFilter>('all');
+  const nodeFilterLabel = t('pages.clients.filters.nodes');
+  const nodeFilterOptions = nodesById.size || hasNodeAttachedInbound ? [
+    { value: 'all' as const, label: isMobile ? t('all') : nodeFilterLabel },
+    { value: 0, label: t('pages.clients.filters.localPanel') },
+    ...Array.from(nodesById.values(), ({ id, name }) => ({ value: id, label: name || `#${id}` })),
+  ] : [];
 
   // Ports already bound per clone target (0 = local panel, matching the
   // clients page node-filter sentinel), for the clone dialog's client-side
@@ -979,6 +990,7 @@ export default function InboundsPage() {
   const hasRoutedTask =
     choosingOperation ||
     showingRowActions ||
+    taskName === 'node-filter' ||
     (taskName === 'info' && infoOpen) ||
     (taskName === 'stats' && statsRecord !== null) ||
     (taskName === 'attach' && attachOpen) ||
@@ -1059,6 +1071,25 @@ export default function InboundsPage() {
               ))}
             </div>
           ) : <p className="card-empty">{t('noData')}</p>}
+        </MobilePanelSurface>
+      )}
+      {taskName === 'node-filter' && (
+        <MobilePanelSurface mode="screen" className="vela-inbound-node-filter-page" title={nodeFilterLabel}
+          onClose={closeTaskPage} telegramBack={false}>
+          {nodesFetched && fetched ? (
+            <InboundSettingChoices
+              options={nodeFilterOptions}
+              value={nodeFilter}
+              label={nodeFilterLabel}
+              readOnly={false}
+              searchable={nodeFilterOptions.length > 5}
+              onChoose={(value) => {
+                if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
+                setNodeFilter(value);
+                closeTaskPage();
+              }}
+            />
+          ) : <PanelLoading />}
         </MobilePanelSurface>
       )}
       {taskName === 'stats' && statsRecord && (
@@ -1279,12 +1310,16 @@ export default function InboundsPage() {
                       isMobile={isMobile}
                       subEnable={subSettings.enable}
                       nodesById={nodesById}
+                      nodeFilter={nodeFilter}
+                      nodeFilterOptions={nodeFilterOptions}
                       hasActiveNode={showNodeInfo}
                       hosts={hosts}
                       onAddInbound={onAddInbound}
                       onGeneralAction={onGeneralAction}
                       onOpenActions={() => openTaskPage('operations')}
                       onOpenRowActions={(id) => openTaskPage('record-actions', id)}
+                      onOpenNodeFilter={() => openTaskPage('node-filter')}
+                      onChangeNodeFilter={setNodeFilter}
                       onRowAction={({ key, dbInbound }) =>
                         onRowAction({ key, dbInbound: dbInbound as unknown as DBInbound })
                       }

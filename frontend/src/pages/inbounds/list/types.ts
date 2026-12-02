@@ -68,6 +68,7 @@ export type RowAction =
   | 'clone';
 
 export type GeneralAction = 'import' | 'export' | 'subs' | 'resetInbounds';
+export type InboundNodeFilter = number | 'all';
 
 export interface InboundListProps {
   dbInbounds: DBInboundRecord[];
@@ -81,12 +82,16 @@ export interface InboundListProps {
   isMobile: boolean;
   subEnable: boolean;
   nodesById: Map<number, NodeRecord>;
+  nodeFilter: InboundNodeFilter;
+  nodeFilterOptions: { value: InboundNodeFilter; label: string }[];
   hasActiveNode: boolean;
   hosts: HostRecord[];
   onAddInbound: () => void;
   onGeneralAction: (key: GeneralAction) => void;
   onOpenActions: () => void;
   onOpenRowActions: (id: number) => void;
+  onOpenNodeFilter: () => void;
+  onChangeNodeFilter: (value: InboundNodeFilter) => void;
   onRowAction: (action: { key: RowAction; dbInbound: DBInboundRecord }) => void;
   onBulkDelete: (ids: number[]) => Promise<boolean>;
   onStats: (record: DBInboundRecord) => void;

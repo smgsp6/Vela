@@ -204,6 +204,19 @@
   font-size: 15px;
 }
 
+.vela-inbound-node-filter-value {
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--vi-muted);
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-node-filter-value .anticon {
+  font-size: 12px;
+}
+
 .vela-inbound-operation-links {
   display: grid;
   gap: var(--vela-list-spacing);

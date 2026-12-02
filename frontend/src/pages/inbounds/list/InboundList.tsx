@@ -27,6 +27,7 @@ import {
   InfoCircleOutlined,
   DeleteOutlined,
   SearchOutlined,
+  RightOutlined,
 } from '@ant-design/icons';
 
 import { HttpUtil } from '@/utils';
@@ -57,12 +58,16 @@ export default function InboundList({
   isMobile,
   subEnable,
   nodesById,
+  nodeFilter,
+  nodeFilterOptions,
   hasActiveNode,
   hosts,
   onAddInbound,
   onGeneralAction,
   onOpenActions,
   onOpenRowActions,
+  onOpenNodeFilter,
+  onChangeNodeFilter,
   onRowAction,
   onBulkDelete,
   onStats,
@@ -72,9 +77,6 @@ export default function InboundList({
   const [enablePending, setEnablePending] = useState(() => new Map<number, boolean>());
   const [selecting, setSelecting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
-  // Node filter (#4997): 'all' shows everything, 0 is the local-panel
-  // sentinel (inbounds without a nodeId), otherwise a node id. Session-only.
-  const [nodeFilter, setNodeFilter] = useState<number | 'all'>('all');
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const searchParam = searchParams.get('search');
@@ -87,20 +89,6 @@ export default function InboundList({
       setSearchKey(searchParam);
     }
   }
-
-  const showNodeFilter = useMemo(
-    () => nodesById.size > 0 || dbInbounds.some((ib) => ib.nodeId != null),
-    [nodesById, dbInbounds],
-  );
-
-  const nodeFilterOptions = useMemo(
-    () => [
-      { value: 'all' as const, label: t('pages.clients.filters.nodes') },
-      { value: 0, label: t('pages.clients.filters.localPanel') },
-      ...Array.from(nodesById.values()).map((n) => ({ value: n.id, label: n.name || `#${n.id}` })),
-    ],
-    [nodesById, t],
-  );
 
   const hostRemarksByInboundId = useMemo(() => buildHostRemarksByInboundId(hosts), [hosts]);
 
@@ -232,15 +220,16 @@ export default function InboundList({
     onClick: ({ key }) => onGeneralAction(key as GeneralAction),
   };
 
-  const filter = (mobile: boolean) => showNodeFilter && (
+  const nodeLabel = t('pages.clients.filters.nodes');
+  const desktopFilter = nodeFilterOptions.length > 0 && (
     <Select
       value={nodeFilter}
-      onChange={setNodeFilter}
+      onChange={onChangeNodeFilter}
       options={nodeFilterOptions}
-      showSearch={!mobile || nodeFilterOptions.length > 5}
+      showSearch
       popupMatchSelectWidth={false}
-      style={mobile ? { width: '100%' } : { minWidth: 140 }}
-      aria-label={t('pages.clients.filters.nodes')}
+      style={{ minWidth: 140 }}
+      aria-label={nodeLabel}
     />
   );
 
@@ -258,7 +247,17 @@ export default function InboundList({
           <span>{t('pages.index.actions')}</span>
         </button>
       </div>
-      {filter(true)}
+      {nodeFilterOptions.length > 0 && (
+        <div className="vela-inbound-settings-directory vela-inbound-node-filter">
+          <button type="button" onClick={onOpenNodeFilter}>
+            <span>{nodeLabel}</span>
+            <span className="vela-inbound-node-filter-value">
+              {nodeFilterOptions.find(({ value }) => value === nodeFilter)?.label ?? `#${nodeFilter}`}
+              <RightOutlined aria-hidden />
+            </span>
+          </button>
+        </div>
+      )}
       <section className="vela-inbound-phone-records" aria-label={t('appearance.allInbounds')}>
         <header className="vela-inbound-phone-section">
           <h2>
@@ -384,7 +383,7 @@ export default function InboundList({
               {t('pages.inbounds.generalActions')}
             </Button>
           </Dropdown>
-          {filter(false)}
+          {desktopFilter}
           <Input
             value={searchKey}
             onChange={(event) => setSearchKey(event.target.value)}
