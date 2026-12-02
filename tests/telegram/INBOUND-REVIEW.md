@@ -139,3 +139,14 @@ REALITY 的目标、SNI 和 uTLS 同页显示。扫描继续走现有的目标�
 
 - [浅色截图](previews/vela-iphone14-sniffing-light.png)
 - [深色截图](previews/vela-iphone14-sniffing-dark.png)
+
+### 嗅探排除项边框复查
+
+排除 IP 和域名的输入框由外层统一绘制边框、底色和聚焦描边。复查两种主题的普通与聚焦状态，确认输入文本与加号都在同一个外框内，左侧边线和四角连续。左右边距及卡间距仍为 12 CSS px，输入与添加按钮可点击区域至少 44 × 44 CSS px。
+
+本次回退点为 `994ccac8b224501b17b14880d172cbb841cba566`。正式发布仍为 App 26，iPhone Telegram 真机和 VPS 版本待核。
+
+候选源码为 `2616611d6566c76eef9b5ab88bfbc9dacecd9760`。GitHub 锁定依赖审查、类型检查、构建和深浅浏览器回归通过。用 390 × 844 CSS px 的合成数据截图核对边线与圆角，测试覆盖内部输入透明、控件位于外框内、聚焦描边、键盘回退和保存。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46829404627)
+
+- [修正后浅色截图](previews/vela-iphone14-sniffing-border-light.png)
+- [修正后深色截图](previews/vela-iphone14-sniffing-border-dark.png)
