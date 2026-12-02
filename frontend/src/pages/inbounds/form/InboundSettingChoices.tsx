@@ -8,6 +8,7 @@ interface InboundSettingChoicesProps<Value extends string | number> {
   value: Value;
   label: string;
   readOnly: boolean;
+  searchable?: boolean;
   onChoose: (value: Value) => void;
 }
 
@@ -16,6 +17,7 @@ export default function InboundSettingChoices<Value extends string | number>({
   value,
   label,
   readOnly,
+  searchable = true,
   onChoose,
 }: InboundSettingChoicesProps<Value>) {
   const { t } = useTranslation();
@@ -27,7 +29,7 @@ export default function InboundSettingChoices<Value extends string | number>({
 
   return (
     <div className="vela-inbound-setting-choices">
-      {!readOnly && (
+      {!readOnly && searchable && (
         <MobileDirectorySearch placeholder={t('search')} value={query} onChange={setQuery} />
       )}
       <div className="vela-inbound-setting-options" aria-label={label} role="group">

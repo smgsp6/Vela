@@ -2,6 +2,8 @@ import { useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownOutlined, ArrowUpOutlined, RightOutlined } from '@ant-design/icons';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import type FallbacksCard from '../FallbacksCard';
 import InboundSettingChoices from '../InboundSettingChoices';
 
@@ -22,6 +24,7 @@ export default function MobileProtocolFallbacks({
   const choose = (value: number) => {
     if (!current) return;
     updateFallback(current.rowKey, { childId: value || null });
+    if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
     closePicker();
   };
 
@@ -80,6 +83,7 @@ export default function MobileProtocolFallbacks({
             value={current.childId ?? 0}
             label={t('pages.inbounds.fallbacks.pickInbound')}
             readOnly={false}
+            searchable={fallbackChildOptions.length > 5}
             onChoose={choose}
           />
         </MobilePanelSurface>

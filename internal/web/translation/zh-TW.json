@@ -307,6 +307,8 @@
       "deployTo": "部署到",
       "localPanel": "本機面板",
       "protocolMobile": {
+        "title": "協定參數",
+        "fallbackNeedsSecurity": "RAW 傳輸的 VLESS 或 Trojan 可以在「安全」選用 TLS 或 REALITY 後設定回落。",
         "encryption": "加密設定",
         "encryptionHint": "加密、解密與金鑰",
         "visionHint": "Vision 用戶端參數",

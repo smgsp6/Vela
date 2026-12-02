@@ -1098,6 +1098,25 @@ try {
           await result.getByRole('button', { name: '使用', exact: true }).click();
           await reviewPage.waitFor({ state: 'hidden' });
           await section.locator('.vela-inbound-result-card').getByText('preview.example.invalid:443', { exact: true }).waitFor();
+          await backToCreate();
+          await openSection('protocol');
+          const fallbacks = await openProtocolGroup('fallbacks');
+          await fallbacks.getByRole('button', { name: '添加回落', exact: true }).click();
+          const fallbackRow = fallbacks.locator('[data-protocol-fallback]').first();
+          await fallbackRow.getByRole('button', { name: '选择一个入站', exact: true }).click();
+          const fallbackPicker = page.locator('.vela-inbound-page-host .vela-inbound-setting-choices');
+          await fallbackPicker.getByRole('button', { name: /备用线路/ }).click();
+          await fallbackPicker.waitFor({ state: 'hidden' });
+          await fallbackRow.getByLabel('Path', { exact: true }).fill('/synthetic-fallback');
+          await closeProtocolGroup(editSave);
+          await openProtocolGroup('fallbacks');
+          assert.equal(await fallbackRow.getByLabel('Path', { exact: true }).inputValue(), '/synthetic-fallback');
+          assert.match(await fallbackRow.locator('.vela-protocol-target').textContent(), /备用线路/);
+          await fallbackRow.getByRole('button', { name: '删除', exact: true }).click();
+          assert.equal(await fallbacks.locator('[data-protocol-fallback]').count(), 0);
+          await closeProtocolGroup();
+          await backToCreate();
+          await openSection('security');
           await securityOption(/^无$/).click();
         }
         await backToCreate();
@@ -1446,6 +1465,7 @@ try {
     await backToCreate();
     await openSection('protocol');
     const httpAccounts = await openProtocolGroup('accounts');
+    const existingHttpCount = await httpAccounts.locator('[data-protocol-account]').count();
     await httpAccounts.getByRole('button', { name: '添加', exact: true }).click();
     const syntheticAccount = httpAccounts.locator('[data-protocol-account]').last();
     await syntheticAccount.getByLabel('用户名', { exact: true }).fill('synthetic-http-account');
@@ -1458,10 +1478,12 @@ try {
     await page.waitForURL('**/panel/inbounds');
     const httpBody = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/add').body);
     assert.equal(httpBody.get('protocol'), 'http');
-    assert.deepEqual(JSON.parse(httpBody.get('settings')), {
-      accounts: [{ user: 'synthetic-http-account', pass: 'synthetic-http-password' }],
-      allowTransparent: true,
+    const httpSettings = JSON.parse(httpBody.get('settings'));
+    assert.equal(httpSettings.accounts.length, existingHttpCount + 1);
+    assert.deepEqual(httpSettings.accounts.at(-1), {
+      user: 'synthetic-http-account', pass: 'synthetic-http-password',
     });
+    assert.equal(httpSettings.allowTransparent, true);
 
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);

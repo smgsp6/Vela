@@ -1306,7 +1306,7 @@ export default function InboundFormModal({
     ? t('pages.inbounds.fallbacks.decryptionConflict')
     : (protocol === Protocols.VLESS || protocol === Protocols.TROJAN) &&
         network === 'tcp' && !isFallbackHost
-      ? t('pages.inbounds.fallbacks.needsTls')
+      ? t('pages.inbounds.protocolMobile.fallbackNeedsSecurity')
       : null;
 
   const mobileProtocol = (
@@ -1741,7 +1741,7 @@ export default function InboundFormModal({
       ? [
           {
             key: 'protocol',
-            label: t('pages.inbounds.protocol'),
+            label: t(useSettingsDirectory ? 'pages.inbounds.protocolMobile.title' : 'pages.inbounds.protocol'),
             children: useSettingsDirectory ? mobileProtocol : protocolTab,
             forceRender: true,
           },
