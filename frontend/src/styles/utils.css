@@ -59,6 +59,32 @@
   animation: online-blink 1.1s ease-in-out infinite;
 }
 
+[data-status-pulse]::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  animation: vela-status-pulse 1.6s infinite ease-out;
+}
+
+@keyframes vela-status-pulse {
+  from {
+    transform: scale(0.9);
+    opacity: 0.5;
+  }
+  to {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-status-pulse]::after {
+    animation: none;
+  }
+}
+
 /* For Tags that carry a status dot: inline layout aligns the dot to
    baseline + half x-height (vertical-align: middle), which sits visibly
    off-centre next to the label; flex centring is exact. */

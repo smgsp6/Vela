@@ -10,7 +10,7 @@ const records = [
 ];
 const inbound = { id: 1, tag: 'fixture-in', remark: '合成入站', protocol: 'vless', port: 4101, enable: true };
 const summary = {
-  total: records.length, active: 1, onlineCount: 1, deactiveCount: 1, online: [records[0].email],
+  total: records.length, active: 1, onlineCount: 0, deactiveCount: 1, online: [],
   depleted: [], expiring: [], deactive: [records[1].email],
 };
 
@@ -122,6 +122,26 @@ try {
     await rows.last().waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await rows.count(), 2);
+    const enabledRow = rows.filter({ hasText: 'fixture-alex' });
+    const disabledRow = rows.filter({ hasText: 'fixture-bao' });
+    assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
+    assert.equal(await disabledRow.locator('.vela-client-state').textContent(), '关闭');
+    const enabledDot = enabledRow.locator('.vela-client-name-dot');
+    const disabledDot = disabledRow.locator('.vela-client-name-dot');
+    const dotColor = (dot) => dot.evaluate((node) => getComputedStyle(node).backgroundColor);
+    const stats = page.locator('.vela-client-summary');
+    assert.equal(await dotColor(enabledDot), await dotColor(stats.locator('.dot-green')));
+    assert.equal(await dotColor(disabledDot), await dotColor(stats.locator('.dot-gray')));
+    assert.notEqual(await dotColor(enabledDot), await dotColor(disabledDot));
+    const animation = (dot) => dot.evaluate((node) => {
+      const { animationName, animationDuration } = getComputedStyle(node, '::after');
+      return [animationName, animationDuration];
+    });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.deepEqual(await animation(enabledDot), ['vela-status-pulse', '1.6s']);
+    assert.deepEqual(await animation(disabledDot), ['none', '0s']);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.deepEqual(await animation(enabledDot), ['none', '0s']);
     assert.equal(await layout.locator('.vela-client-pagination').count(), 0);
     const statRows = await page.locator('.vela-client-summary .vela-directory-stats > .ant-col')
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));

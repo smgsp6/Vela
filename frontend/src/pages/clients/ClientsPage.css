@@ -463,7 +463,7 @@
 }
 
 .vela-client-heading h2 > span:last-child,
-.vela-client-name > * {
+.vela-client-name > :is(strong, small) {
   display: block;
   min-inline-size: 0;
   overflow: hidden;
@@ -550,6 +550,10 @@
 }
 
 .vela-client-name {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
   min-inline-size: 0;
   flex: 1;
   color: var(--vi-text);
@@ -558,9 +562,23 @@
 }
 
 .vela-client-name small {
+  grid-column: 2;
   margin-top: 3px;
   color: var(--vi-muted);
   font-size: 15px;
+}
+
+.vela-client-name-dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  color: var(--ant-color-text-quaternary);
+  background: currentColor;
+}
+
+.vela-client-name-dot[data-status-pulse] {
+  color: var(--ant-color-success);
 }
 
 .vela-client-state {

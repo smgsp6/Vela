@@ -57,32 +57,6 @@
   flex: none;
 }
 
-:is(.ov-state, .ov-mobile-power-uptime)[data-state='running'] .ov-state-dot::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: 50%;
-  border: 1px solid currentColor;
-  animation: ovPulse 1.6s infinite ease-out;
-}
-
-@keyframes ovPulse {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.5;
-  }
-  100% {
-    transform: scale(2.4);
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  :is(.ov-state, .ov-mobile-power-uptime)[data-state='running'] .ov-state-dot::after {
-    animation: none;
-  }
-}
-
 .ov-state-version,
 .ov-panel-version {
   padding: 0;

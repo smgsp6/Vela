@@ -332,7 +332,7 @@ export default function OverviewActionBar({
             : t('appearance.slideToStartXray', { defaultValue: 'Slide right to start Xray' }))}
           detail={sliderRunning && (
             <span className="ov-mobile-power-uptime" data-state={transition ? 'starting' : 'running'}>
-              <span className="ov-state-dot" />
+              <span className="ov-state-dot" data-status-pulse={!transition || undefined} />
               <span role="timer">{formatXrayUptime(transition ? 0 : status.appStats.uptime)}</span>
             </span>
           )}
@@ -349,7 +349,7 @@ export default function OverviewActionBar({
             <div className="ov-system-actions">
               <div className="ov-system-actions-status" role="status">
                 <span className="ov-state" data-state={status.xray.state}>
-                  <span className="ov-state-dot" aria-hidden />
+                  <span className="ov-state-dot" data-status-pulse={isRunning || undefined} aria-hidden />
                   <span>{statusLabel}</span>
                   {hasVersion && <span className="ov-mobile-version">{`v${status.xray.version}`}</span>}
                 </span>
@@ -391,7 +391,7 @@ export default function OverviewActionBar({
 
   const statePill = (
     <span className="ov-state" data-state={status.xray.state}>
-      <span className="ov-state-dot" aria-hidden />
+      <span className="ov-state-dot" data-status-pulse={isRunning || undefined} aria-hidden />
       <span>{`${t('pages.index.xrayStatus')} · ${stateText}`}</span>
       {hasVersion && (
         <Tooltip title={t('pages.index.xraySwitch')}>

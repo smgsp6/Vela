@@ -1582,6 +1582,7 @@ export default function ClientsPage() {
             : isOnline(row.email) ? t('online') : t('pages.clients.offline');
           const title = (
             <span className="vela-client-name">
+              <span className="vela-client-name-dot" data-status-pulse={row.enable || undefined} aria-hidden />
               <strong>{row.email}</strong>
               {row.comment && <small>{row.comment}</small>}
             </span>
