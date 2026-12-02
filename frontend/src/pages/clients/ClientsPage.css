@@ -866,3 +866,27 @@ html body .vela-client-subpage .vela-mobile-panel-footer .ant-btn:not(.ant-btn-d
   margin-block: 2px;
   white-space: normal;
 }
+
+html body .vela-panel-surface .vela-client-summary > .ant-card-body {
+  padding: 12px 14px;
+}
+
+.vela-client-summary .vela-directory-stats {
+  column-gap: 12px;
+}
+
+.vela-client-summary .vela-directory-stats > :first-child {
+  grid-column: auto;
+  padding: 0;
+  border: 0;
+}
+
+.vela-client-summary .vela-directory-stats > :nth-child(n + 4) {
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-client-summary .ant-statistic .ant-statistic-title {
+  font-size: 13px;
+  line-height: 1.25;
+}

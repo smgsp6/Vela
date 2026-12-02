@@ -1932,7 +1932,7 @@ export default function ClientsPage() {
               ) : (
                 <Row gutter={[isMobile ? 12 : 16, 12]}>
                   <Col span={24}>
-                    <Card size="small" hoverable={!isMobile} className="summary-card">
+                    <Card size="small" hoverable={!isMobile} className={isMobile ? 'summary-card vela-client-summary' : 'summary-card'}>
                       <Row
                         gutter={isMobile ? undefined : [16, 12]}
                         className={isMobile ? 'vela-directory-stats' : undefined}

@@ -70,6 +70,10 @@ try {
       localStorage.setItem('theme-mode', mode);
       const viewport = Object.assign(new EventTarget(), { height: 844, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 });
       Object.defineProperty(window, 'visualViewport', { value: viewport });
+      window.setPreviewViewport = (height) => {
+        viewport.height = height;
+        viewport.dispatchEvent(new Event('resize'));
+      };
       window.TelegramWebviewProxy = {
         postEvent(event) {
           const receive = window.TelegramGameProxy?.receiveEvent;
@@ -119,6 +123,12 @@ try {
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await rows.count(), 2);
     assert.equal(await layout.locator('.vela-client-pagination').count(), 0);
+    const statRows = await page.locator('.vela-client-summary .vela-directory-stats > .ant-col')
+      .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
+    assert.equal(statRows.length, 6);
+    assert.deepEqual(statRows.slice(0, 3), Array(3).fill(statRows[0]));
+    assert.deepEqual(statRows.slice(3), Array(3).fill(statRows[3]));
+    assert.ok(statRows[3] > statRows[0]);
     const sizes = await layout.locator('.vela-client-tools').evaluate((node) => {
       const [left, right] = Array.from(node.children, (child) => child.getBoundingClientRect());
       return { width: left.width, rightWidth: right.width, gap: right.left - left.right,
@@ -221,7 +231,13 @@ try {
     await categories.filter({ hasText: '基本' }).click();
     const email = surface.locator('input[id$="-email"]');
     await email.fill('fixture-draft');
-    await email.blur();
+    await page.evaluate(() => window.setPreviewViewport(435));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await back();
+    assert.equal(new URL(page.url()).searchParams.get('section'), 'basic');
+    assert.notEqual(await email.evaluate((input) => input === document.activeElement), true);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     await back();
     await categories.filter({ hasText: '基本' }).click();
     assert.equal(await email.inputValue(), 'fixture-draft');
