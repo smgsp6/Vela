@@ -309,3 +309,11 @@ Linux amd64 版本 `dev+velapp29` 已发布到原通道 `vela-app-preview-2026-1
 创建、保存、导入、克隆和用户关联操作的手机端请求失败复用 Vela 提示弹窗。编辑失败可关闭或重试并保留草稿及滚动位置。390 × 844 CSS px 深浅浏览器回归使用合成数据复现了 Hysteria 双项校验、逐项修复、逐层返回、地址及 JSON 校验、创建重试和相关操作失败。依赖审核、类型检查、构建和 Telegram 桥接测试通过。
 
 测试源码为 `bca2f417f2d771f24649a57f7477fa8a11554c5a`，测试分支回退点为 `23b147c5cd16d547bb72531177d6fe80b213fbd0`。正式包仍为 App 29，iPhone Telegram 真机待验。[测试记录与截图](https://github.com/smgsp6/Vela/actions/runs/46903681113)
+
+## App 30 发布与验证
+
+Linux amd64 版本 `dev+velapp30` 已发布到原通道 `vela-app-preview-2026-11-30`。前端和语言文件来自 `bca2f417f2d771f24649a57f7477fa8a11554c5a`，后端沿用 App 29。包括入站「检查配置」卡片、证书和私钥的逐项定位，以及手机端保存和相关操作的失败提示。[深浅回归与截图](https://github.com/smgsp6/Vela/actions/runs/46903681113)
+
+发布提交为 `f5fa1647e86ff095ae9a94ba0b2c06af1f7197a8`。从固定提交重新下载了升级包与校验文件，并与候选包逐字节核对。升级包 SHA-256 为 `e74eb9aee1e4c2dce7d3a46ec35c35113bd86d7aef4ee10071638fdb7d4edf52`。内置程序 SHA-256 为 `01b345dbc7def42c30787f28ad7c06c4dcb5785f67d2daf48b3074ceb098a04c`，版本输出为 `dev+velapp30`。[固定发布提交](https://github.com/smgsp6/Vela/commit/f5fa1647e86ff095ae9a94ba0b2c06af1f7197a8)
+
+依赖审核、构建、Go 模块摘要与会话及控制器测试均通过。分别从 App 25 至 29 在隔离环境验证了损坏包拒绝、程序及 SQLite 备份、启动失败后自动恢复、升级成功与重复运行。实际 App 30 二进制通过回环 HTTPS、Telegram 登录、入站读取和 SQLite 完整性检查。App 29 可作为固定回退包，已重新下载并校验摘要。VPS 升级和 iPhone Telegram 真机验收待确认。[App 29 回退点](https://github.com/smgsp6/Vela/commit/0a67380561899f161a415a0fc276612f6d42489f)
