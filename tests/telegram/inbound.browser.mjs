@@ -392,7 +392,7 @@ try {
       const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
       // Start inside the card edge and clear of every input and option.
       const directory = await basicDirectory.isVisible();
-      const start = { x: 31, y: Math.round(form.y + (directory ? 74 : 2)) };
+      const start = { x: 31, y: Math.round(form.y + (directory ? 34 : 2)) };
       if (dx < 0) start.x = 345;
       const trace = await page.evaluate(({ x, y }) => {
         const target = document.elementFromPoint(x, y);
@@ -783,7 +783,6 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-create-entry-rebuilt.png', animations: 'disabled' });
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/new/basic');
-    const protocol = editor.locator('#protocol');
     const openSection = async (key) => {
       await editor.locator(`[data-section-link="${key}"]`).click();
       await page.waitForURL(`**/panel/inbounds/new/${key}`);
@@ -797,36 +796,42 @@ try {
       await page.waitForURL('**/panel/inbounds/new');
     };
     await openBasicDetail('protocol');
-    await protocol.click();
-    const protocolPage = page.locator('.vela-inbound-page-host .vela-form-picker');
-    const protocolSearch = protocolPage.getByRole('searchbox');
-    const pickerBack = protocolPage.locator('.vela-mobile-panel-back');
-    await protocolPage.waitFor();
-    assert.equal(await protocolPage.getAttribute('data-mode'), 'page');
-    assert.equal(await editor.isVisible(), false);
+    const protocolChoice = basicDetail('protocol');
+    const protocolSearch = protocolChoice.getByRole('searchbox');
+    const options = protocolChoice.locator('[data-protocol-option]');
+    assert.equal(await options.count(), 14);
+    assert.equal(await protocolChoice.locator('[aria-pressed="true"]').textContent(), 'vless');
+    assert.equal(await editor.locator('.ant-drawer, .vela-form-picker').count(), 0);
     assert.equal(await protocolSearch.evaluate((input) => input === document.activeElement), false);
+    assert.equal(await editSave.isVisible(), false);
+    const protocolSizes = await options.evaluateAll((items) => items.map((item) => {
+      const style = getComputedStyle(item);
+      return [item.getBoundingClientRect().height, style.fontSize, style.fontWeight, style.color];
+    }));
+    assert.ok(protocolSizes.every(([height, size]) => height === 52 && size === '17px'));
+    assert.equal(protocolSizes[0][2], '700');
+    assert.equal(protocolSizes[0][3], protocolSizes[1][3]);
+    assert.equal(await protocolChoice.locator('[aria-pressed="true"] svg').count(), 1);
+    await page.screenshot({ path: output + '/' + theme + '-protocol-choice.png', animations: 'disabled' });
     await protocolSearch.fill('VLESS');
-    assert.deepEqual(await protocolPage.locator('.vela-form-picker-options button').allTextContents(), ['vless']);
+    assert.deepEqual(await options.allTextContents(), ['vless']);
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
-    await pickerBack.click();
-    await protocolPage.waitFor();
+    await editBack.click();
+    await protocolChoice.waitFor();
     assert.equal(await protocolSearch.inputValue(), 'VLESS');
     assert.equal(await protocolSearch.evaluate((input) => input === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await pickerBack.click();
-    await protocolPage.waitFor({ state: 'hidden' });
-    assert.equal(new URL(page.url()).searchParams.get('field'), 'protocol');
-    await protocol.click();
-    await page.screenshot({ path: output + '/' + theme + '-protocol-picker.png', animations: 'disabled' });
-    const options = page.locator('.vela-form-picker .vela-form-picker-options button');
-    assert.equal(await options.count(), 14);
+    await backToBasic();
+    await openBasicDetail('protocol');
+    assert.equal(await protocolSearch.inputValue(), '');
     const protocolSections = {};
     for (let index = 0; index < 14; index += 1) {
       const name = (await options.nth(index).textContent()).trim();
       await options.nth(index).click();
-      await finishBasic();
+      await basicDirectory.waitFor();
+      assert.match(await basicLink('protocol').textContent(), new RegExp(name, 'i'));
       await backToCreate();
       const keys = await editor.locator('[data-section-link]').evaluateAll(
         (links) => links.map((link) => link.dataset.sectionLink),
@@ -947,12 +952,11 @@ try {
       protocolSections[name] = keys;
       await openSection('basic');
       await openBasicDetail('protocol');
-      await protocol.click();
     }
     assert.equal(Object.keys(protocolSections).length, 14);
     console.log('inbound protocol sections', JSON.stringify(protocolSections));
     await options.filter({ hasText: /^VLESS$/i }).click();
-    await finishBasic();
+    await basicDirectory.waitFor();
     await openBasicDetail('remark');
     await remark.fill('合成新增草稿');
     await finishBasic();
@@ -1103,17 +1107,15 @@ try {
     await enable.click();
     await finishBasic();
     await openBasicDetail('protocol');
-    await protocol.click();
     await options.filter({ hasText: /^MTPROTO$/i }).click();
-    await finishBasic();
+    await basicDirectory.waitFor();
     assert.equal(await basicLink('share').count(), 0);
     await openBasicDetail('subscription');
     assert.equal(await disableFlow.count(), 0);
     await finishBasic();
     await openBasicDetail('protocol');
-    await protocol.click();
     await options.filter({ hasText: /^VLESS$/i }).click();
-    await finishBasic();
+    await basicDirectory.waitFor();
     await openBasicDetail('node');
     await deploy.click();
     assert.equal(await picker.getByRole('button', { name: /离线样例/ }).isDisabled(), true);
@@ -1264,7 +1266,9 @@ try {
     await basic.waitFor();
     assert.equal(await basicLink('enable').count(), 0);
     await openBasicDetail('protocol');
-    assert.equal(await protocol.isDisabled(), true);
+    assert.equal(await options.count(), 1);
+    assert.equal(await options.first().isDisabled(), true);
+    assert.equal(await options.first().getAttribute('aria-pressed'), 'true');
     await backToBasic();
     await openBasicDetail('node');
     assert.equal(await deploy.isDisabled(), true);

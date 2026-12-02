@@ -346,6 +346,11 @@
   padding-inline: 24px;
 }
 
+.vela-basic-directory,
+.vela-basic-directory > button {
+  touch-action: pan-y pinch-zoom;
+}
+
 .vela-basic-setting-icon {
   display: grid;
   justify-items: center;
@@ -422,6 +427,66 @@
   position: absolute;
   inset: -10px -2px;
   content: "";
+}
+
+.vela-basic-detail-card[data-basic-detail="protocol"] {
+  border: 0;
+  background: transparent;
+}
+
+.vela-inbound-protocol-choice {
+  display: grid;
+  gap: var(--vela-flow-gap);
+}
+
+.vela-inbound-protocol-options {
+  overflow: hidden;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
+.vela-inbound-protocol-options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: var(--vela-list-row);
+  padding: 8px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.vela-inbound-protocol-options button + button {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-inbound-protocol-options button[aria-pressed="true"] {
+  background: var(--vi-raised);
+  font-weight: 700;
+}
+
+.vela-inbound-protocol-options :is(button:focus-visible, button:active) {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-inbound-protocol-options p {
+  margin: 0;
+  padding: 16px 18px;
+  color: var(--vi-muted);
+  font-size: 15px;
+}
+
+html:not([data-vela-keyboard]) .vela-inbound-settings-save[data-keyboard-only] {
+  display: none;
 }
 
 .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-actions {

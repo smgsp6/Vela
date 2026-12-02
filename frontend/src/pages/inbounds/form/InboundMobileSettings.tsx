@@ -9,7 +9,7 @@ interface InboundMobileSettingsProps {
   title: string;
   activeKey: string;
   creating: boolean;
-  detail?: { key: string; label: string; complete: () => Promise<void>; back: () => void };
+  detail?: { key: string; label: string; complete?: () => Promise<void>; back: () => void };
   sections: { key: string; label: ReactNode; children: ReactNode }[];
   onSectionChange: (key: string) => void;
   onClose: () => void;
@@ -69,7 +69,7 @@ export default function InboundMobileSettings({
     if (savingNow.current || saving || hideKeyboard()) return;
     savingNow.current = true;
     try {
-      await (detail ? detail.complete() : onSave());
+      await (detail ? detail.complete?.() : onSave());
     } finally {
       savingNow.current = false;
     }
@@ -95,7 +95,8 @@ export default function InboundMobileSettings({
       const target = event.target;
       if (event.touches.length !== 1 || savingNow.current ||
           document.documentElement.hasAttribute('data-vela-keyboard') ||
-          !(target instanceof Element) || target.closest(formControl)) return;
+          !(target instanceof Element)) return;
+      if (target.closest(formControl) && !target.closest('[data-basic-link]')) return;
       const surface = target.closest<HTMLElement>('.vela-inbound-app-fields');
       const touch = event.touches[0];
       if (!surface || touch.clientX < 24 || touch.clientX > window.innerWidth - 24) return;
@@ -222,6 +223,7 @@ export default function InboundMobileSettings({
         <button
           type="button"
           className="vela-inbound-settings-save"
+          data-keyboard-only={Boolean(detail && !detail.complete) || undefined}
           disabled={saving}
           aria-busy={saving}
           aria-label={saving ? t('loading') : undefined}

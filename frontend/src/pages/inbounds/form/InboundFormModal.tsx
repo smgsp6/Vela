@@ -1,4 +1,7 @@
 import InboundMobileSettings from './InboundMobileSettings';
+import InboundProtocolChoice from './InboundProtocolChoice';
+import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useRef, useState, useId } from 'react';
@@ -1070,7 +1073,24 @@ export default function InboundFormModal({
       value: selectableNodes.find(({ id }) => id === wNodeId)?.name ?? t('pages.inbounds.localPanel'),
       icon: <CloudServerOutlined />, content: basicNode, hidden: !nodeShareOptionAvailable },
     { key: 'protocol', label: t('pages.inbounds.protocol'), value: protocol,
-      icon: <NodeIndexOutlined />, content: basicProtocol },
+      icon: <NodeIndexOutlined />, content: editBasicDetail === 'protocol' && (
+        <Controller
+          name="protocol"
+          control={control}
+          render={({ field }) => (
+            <InboundProtocolChoice
+              options={PROTOCOL_OPTIONS}
+              value={field.value}
+              readOnly={mode === 'edit'}
+              onChoose={(choice) => {
+                field.onChange(choice);
+                if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
+                onBasicDetailChange?.('');
+              }}
+            />
+          )}
+        />
+      ) },
     { key: 'listen', label: t('pages.inbounds.form.basicListenGroup'),
       value: [wListen || t('pages.inbounds.form.basicListenAny'), !isUdsListen && wPort].filter(Boolean).join(' · '),
       icon: <ApiOutlined />, content: <>{basicListen}{portField}</>, validation: 'port' },
@@ -1104,11 +1124,11 @@ export default function InboundFormModal({
     key: activeBasicSetting.key,
     label: activeBasicSetting.label,
     back: () => onBasicDetailChange?.(''),
-    complete: async () => {
+    complete: activeBasicSetting.key !== 'protocol' ? async () => {
       const { validation } = activeBasicSetting;
       if (validation && !await methods.trigger(validation, { shouldFocus: false })) return;
       onBasicDetailChange?.('');
-    },
+    } : undefined,
   };
 
   const basicTab = useSettingsDirectory ? (
