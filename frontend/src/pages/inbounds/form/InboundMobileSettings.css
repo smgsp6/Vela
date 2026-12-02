@@ -685,6 +685,10 @@
   border-block-start: 1px solid var(--vi-border);
 }
 
+:is([data-basic-detail="protocol"], [data-stream-detail="network"]) .vela-inbound-setting-options button {
+  padding-block: 7px 9px;
+}
+
 .vela-inbound-setting-options button[aria-pressed="true"] {
   background: var(--vi-raised);
   font-weight: 700;
