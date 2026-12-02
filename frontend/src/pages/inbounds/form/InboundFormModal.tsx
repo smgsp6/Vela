@@ -87,6 +87,7 @@ import { DateTimePicker } from '@/components/form';
 import { FinalMaskField } from '@/lib/xray/forms/fields';
 import XDriveForm from '@/lib/xray/forms/transport/XDriveForm';
 import './InboundFormModal.css';
+import { useInboundConfirmation } from '../useInboundConfirmation';
 import '../InboundEditorDialog.css';
 
 import { AdvancedAllEditor, AdvancedSliceEditor } from './advanced-editors';
@@ -462,6 +463,7 @@ export default function InboundFormModal({
     network === 'tcp' &&
     (security === 'tls' || security === 'reality');
 
+  const { confirm: confirmSecurityAction, dialog: securityConfirmation } = useInboundConfirmation(useSettingsDirectory, modal, messageApi);
   const {
     genRealityKeypair,
     clearRealityKeypair,
@@ -483,7 +485,7 @@ export default function InboundFormModal({
     methods,
     setSaving,
     messageApi,
-    modal,
+    confirm: confirmSecurityAction,
     nodeId: typeof wNodeId === 'number' ? wNodeId : null,
     setScanResult,
     setScanning,
@@ -1939,6 +1941,7 @@ export default function InboundFormModal({
     <ConfigProvider virtual={false} getPopupContainer={inboundPopupContainer}>
       {messageContextHolder}
       {modalContextHolder}
+      {securityConfirmation}
       {useSettingsDirectory ? (
         open && (
           <FormProvider {...methods}>
@@ -1947,7 +1950,6 @@ export default function InboundFormModal({
                 title={title}
                 onClose={onClose}
                 activeKey={activeTab}
-                creating={mode === 'add'}
                 detail={mobileDetail ?? protocolDetail ?? streamDetail ?? securityDetail}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}

@@ -2,7 +2,7 @@ import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseFormReturn } from 'react-hook-form';
 import type { MessageInstance } from 'antd/es/message/interface';
-import type { HookAPI as ModalHookAPI } from 'antd/es/modal/useModal';
+import type { InboundConfirmation } from '../useInboundConfirmation';
 
 import { HttpUtil, RandomUtil } from '@/utils';
 import { createTlsSettingsWithDefaultCert } from '@/lib/xray/inbound-tls-defaults';
@@ -14,7 +14,7 @@ interface UseSecurityActionsArgs {
   methods: UseFormReturn<InboundFormValues>;
   setSaving: Dispatch<SetStateAction<boolean>>;
   messageApi: MessageInstance;
-  modal: ModalHookAPI;
+  confirm: (options: InboundConfirmation) => void;
   /*
    * Node the inbound is deployed to (null = central panel). "Set Cert from
    * Panel" must read the node's own cert paths for a node-assigned inbound —
@@ -35,7 +35,7 @@ export function useSecurityActions({
   methods,
   setSaving,
   messageApi,
-  modal,
+  confirm,
   nodeId,
   setScanResult,
   setScanning,
@@ -138,7 +138,7 @@ export function useSecurityActions({
        * it; the retry carries the opt-in for this one probe.
        */
       if (r.privateTarget && !allowPrivate) {
-        modal.confirm({
+        confirm({
           title: t('pages.inbounds.form.scanPrivateConfirmTitle'),
           content: t('pages.inbounds.form.scanPrivateConfirmContent', {
             target: r.target || target,
@@ -277,7 +277,7 @@ export function useSecurityActions({
       // The SSRF guard refuses a LAN/loopback endpoint until the operator confirms it.
       const blocked = (msg?.obj as { privateTarget?: boolean } | null | undefined)?.privateTarget;
       if (!msg?.success && blocked && !allowPrivate) {
-        modal.confirm({
+        confirm({
           title: t('pages.inbounds.form.scanPrivateConfirmTitle'),
           content: t('pages.inbounds.form.scanPrivateConfirmContent', { target }),
           okText: t('confirm'),

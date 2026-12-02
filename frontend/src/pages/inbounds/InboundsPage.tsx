@@ -22,8 +22,8 @@ import { setMessageInstance } from '@/utils/messageBus';
 import {
   PieChartOutlined, BarsOutlined, DownloadOutlined, LinkOutlined,
   ReloadOutlined, UploadOutlined, EditOutlined, InfoCircleOutlined, UserOutlined,
-  SettingOutlined, BlockOutlined, DeleteOutlined, CopyOutlined, UsergroupAddOutlined,
-  UsergroupDeleteOutlined, TagsOutlined, ExportOutlined,
+  BlockOutlined, DeleteOutlined, CopyOutlined, UsergroupAddOutlined,
+  UsergroupDeleteOutlined, TagsOutlined, ExportOutlined, CheckSquareOutlined,
 } from '@ant-design/icons';
 
 import { HttpUtil, SizeFormatter, RandomUtil } from '@/utils';
@@ -72,18 +72,9 @@ const AttachExistingClientsModal = lazy(() => import('./clients/AttachExistingCl
 const DetachClientsModal = lazy(() => import('./clients/DetachClientsModal'));
 const AddClientsToGroupModal = lazy(() => import('./clients/AddClientsToGroupModal'));
 
+import { useInboundConfirmation } from './useInboundConfirmation';
 import './InboundEditorDialog.css';
 import './InboundMobile.css';
-
-interface InboundConfirmation {
-  title: ReactNode;
-  content?: ReactNode;
-  okText: ReactNode;
-  cancelText: ReactNode;
-  okType?: 'danger';
-  onOk: () => Promise<void>;
-  onCancel?: () => void;
-}
 
 interface ClientMatchTarget {
   id?: string;
@@ -143,7 +134,7 @@ export default function InboundsPage() {
   const taskPage = isMobile && taskMatch !== null;
   const subpageOpen = formPage || taskPage;
   const taskName = taskMatch?.params.task;
-  const showingRowActions = taskPage && taskName === 'record-actions';
+  const showingRowActions = taskPage && (taskName === 'record-actions' || taskName === 'record-maintenance');
   const recordTask = taskPage && taskName?.startsWith('record-');
   const rowActionsId = recordTask ? Number(new URLSearchParams(search).get('id')) : null;
   const creating = formPage && newMatch !== null;
@@ -221,34 +212,8 @@ export default function InboundsPage() {
 
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
-  const [confirmation, setConfirmation] = useState<InboundConfirmation | null>(null);
-  const [confirmSaving, setConfirmSaving] = useState(false);
-  const confirmationInFlight = useRef(false);
-  const confirmInbound = useCallback((options: InboundConfirmation) => {
-    if (isMobile) setConfirmation(options);
-    else modal.confirm(options);
-  }, [isMobile, modal]);
-
-  function cancelConfirmation() {
-    if (confirmationInFlight.current) return;
-    confirmation?.onCancel?.();
-    setConfirmation(null);
-  }
-
-  async function applyConfirmation() {
-    if (!confirmation || confirmationInFlight.current) return;
-    confirmationInFlight.current = true;
-    setConfirmSaving(true);
-    try {
-      await confirmation.onOk();
-      setConfirmation(null);
-    } catch {
-      messageApi.error(t('somethingWentWrong'));
-    } finally {
-      confirmationInFlight.current = false;
-      setConfirmSaving(false);
-    }
-  }
+  const [selectingInbounds, setSelectingInbounds] = useState(false);
+  const { confirm: confirmInbound, dialog: confirmationDialog } = useInboundConfirmation(isMobile, modal, messageApi);
 
   useEffect(() => {
     setMessageInstance(messageApi);
@@ -1047,7 +1012,7 @@ export default function InboundsPage() {
     'record-actions': recordName,
     'record-share': mobileText('share', 'Share and export'),
     'record-users': mobileText('users', 'Inbound users'),
-    'record-maintenance': mobileText('maintenance', 'Maintenance'),
+    'record-maintenance': recordName,
   }[taskName as 'record-actions' | 'record-share' | 'record-users' | 'record-maintenance'];
 
   const taskContent = (
@@ -1056,6 +1021,15 @@ export default function InboundsPage() {
         <MobilePanelSurface mode="screen" className="vela-inbound-operations"
           title={t('pages.inbounds.inboundActions')} onClose={closeTaskPage} telegramBack={false} scrollKey={entryKey}>
           <div className="vela-inbound-operation-directory">
+            {taskName === 'operations' && dbInbounds.length > 0 && (
+              <MobileInboundOperationGroup>
+                <MobileInboundOperationRow label={mobileText('batchManage', 'Manage multiple inbounds')}
+                  icon={<CheckSquareOutlined />} onClick={() => {
+                    setSelectingInbounds(true);
+                    closeTaskPage();
+                  }} />
+              </MobileInboundOperationGroup>
+            )}
             {taskName !== 'export-options' && (
               <MobileInboundOperationGroup title={mobileText('rules', 'Inbound rules')}>
                 <MobileInboundOperationRow label={t('pages.inbounds.importInbound')}
@@ -1117,8 +1091,12 @@ export default function InboundsPage() {
                       <MobileInboundOperationRow label={mobileText('users', 'Inbound users')} icon={<UserOutlined />}
                         onClick={() => openTaskPage('record-users', rowActionsRecord.id)} />
                     )}
-                    <MobileInboundOperationRow label={mobileText('maintenance', 'Maintenance')} icon={<SettingOutlined />}
-                      onClick={() => openTaskPage('record-maintenance', rowActionsRecord.id)} />
+                  </MobileInboundOperationGroup>
+                  <MobileInboundOperationGroup title={mobileText('maintenance', 'Maintenance')}>
+                    <MobileInboundOperationRow label={t('pages.inbounds.clone')} icon={<BlockOutlined />}
+                      onClick={() => runRecordAction('clone')} />
+                    <MobileInboundOperationRow label={mobileText('deleteRecord', 'Delete this inbound')} icon={<DeleteOutlined />}
+                      onClick={() => runRecordAction('delete')} danger opensPage={false} />
                   </MobileInboundOperationGroup>
                 </>
               )}
@@ -1158,18 +1136,6 @@ export default function InboundsPage() {
                         onClick={() => runRecordAction('delAllClients')} danger opensPage={false} />
                     </MobileInboundOperationGroup>
                   )}
-                </>
-              )}
-              {taskName === 'record-maintenance' && (
-                <>
-                  <MobileInboundOperationGroup>
-                    <MobileInboundOperationRow label={t('pages.inbounds.clone')} icon={<BlockOutlined />}
-                      onClick={() => runRecordAction('clone')} />
-                  </MobileInboundOperationGroup>
-                  <MobileInboundOperationGroup>
-                    <MobileInboundOperationRow label={mobileText('deleteRecord', 'Delete this inbound')} icon={<DeleteOutlined />}
-                      onClick={() => runRecordAction('delete')} danger opensPage={false} />
-                  </MobileInboundOperationGroup>
                 </>
               )}
             </div>
@@ -1422,6 +1388,8 @@ export default function InboundsPage() {
                       onAddInbound={onAddInbound}
                       onGeneralAction={onGeneralAction}
                       onOpenActions={() => openTaskPage('operations')}
+                      selecting={selectingInbounds}
+                      onSelectionModeChange={setSelectingInbounds}
                       onOpenRowActions={(id) => openTaskPage('record-actions', id)}
                       onOpenNodeFilter={() => openTaskPage('node-filter')}
                       onChangeNodeFilter={setNodeFilter}
@@ -1438,32 +1406,7 @@ export default function InboundsPage() {
           </Layout.Content>
         </Layout>
 
-        {confirmation && (
-          <MobilePanelSurface
-            mode="sheet"
-            telegramBack={false}
-            className="vela-inbound-dialog"
-            title={confirmation.title}
-            onClose={cancelConfirmation}
-            footer={
-              <>
-                <Button disabled={confirmSaving} onClick={cancelConfirmation}>
-                  {confirmation.cancelText}
-                </Button>
-                <Button
-                  type="primary"
-                  danger={confirmation.okType === 'danger'}
-                  loading={confirmSaving}
-                  onClick={applyConfirmation}
-                >
-                  {confirmation.okText}
-                </Button>
-              </>
-            }
-          >
-            {confirmation.content}
-          </MobilePanelSurface>
-        )}
+        {confirmationDialog}
 
         <LazyMount when={formOpen} fallback={isMobile ? null : undefined}>
           <InboundFormModal

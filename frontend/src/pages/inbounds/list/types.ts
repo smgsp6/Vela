@@ -80,6 +80,8 @@ export interface InboundListProps {
   trafficDiff: number;
   pageSize: number;
   isMobile: boolean;
+  selecting: boolean;
+  onSelectionModeChange: (active: boolean) => void;
   subEnable: boolean;
   nodesById: Map<number, NodeRecord>;
   nodeFilter: InboundNodeFilter;

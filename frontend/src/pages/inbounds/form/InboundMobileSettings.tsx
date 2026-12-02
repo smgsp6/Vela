@@ -1,4 +1,7 @@
-import { LeftOutlined, LoadingOutlined, RightOutlined } from '@ant-design/icons';
+import {
+  ApartmentOutlined, CodeOutlined, LeftOutlined, LoadingOutlined, RadarChartOutlined,
+  RightOutlined, SafetyCertificateOutlined, SettingOutlined, SwapOutlined,
+} from '@ant-design/icons';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
@@ -8,7 +11,6 @@ import './InboundMobileSettings.css';
 interface InboundMobileSettingsProps {
   title: string;
   activeKey: string;
-  creating: boolean;
   detail?: { key: string; label: string; complete?: () => Promise<void>; back: () => void };
   sections: { key: string; label: ReactNode; children: ReactNode }[];
   onSectionChange: (key: string) => void;
@@ -20,11 +22,18 @@ interface InboundMobileSettingsProps {
 }
 
 const detailLink = '[data-basic-link], [data-protocol-link], [data-stream-link], [data-security-link]';
+const sectionIcons = new Map([
+  ['basic', SettingOutlined],
+  ['protocol', ApartmentOutlined],
+  ['stream', SwapOutlined],
+  ['security', SafetyCertificateOutlined],
+  ['sniffing', RadarChartOutlined],
+  ['advanced', CodeOutlined],
+]);
 
 export default function InboundMobileSettings({
   title,
   activeKey,
-  creating,
   detail,
   sections,
   onSectionChange,
@@ -39,9 +48,7 @@ export default function InboundMobileSettings({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const savingNow = useRef(false);
   const directoryOffsets = useRef(new Map<string, number>());
-  const activeIndex = sections.findIndex(({ key }) => key === activeKey);
-  const opened = sections[activeIndex];
-  const inFlow = ['basic', 'protocol', 'stream', 'security', 'sniffing', 'advanced'].includes(activeKey) || (creating && !opened);
+  const opened = sections.find(({ key }) => key === activeKey);
   const detailKey = detail?.key;
   const errorSection = sections.find(({ key }) => key === error?.section && key !== activeKey);
 
@@ -83,46 +90,14 @@ export default function InboundMobileSettings({
     else onClose();
   }
 
-  const backButton = (
-    <button
-      type="button"
-      className="vela-inbound-settings-back"
-      aria-label={t('appearance.back', { defaultValue: 'Back' })}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={back}
-      disabled={saving}
-    >
-      <LeftOutlined aria-hidden />
-      {inFlow && <span>{t('appearance.back', { defaultValue: 'Back' })}</span>}
-    </button>
-  );
-  const heading = (
-    <>
-      <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{detail?.label ?? opened?.label ?? title}</h1>
-      {error && (
-        <div className="vela-inbound-settings-feedback" role="alert" tabIndex={0}>
-          {errorSection && <>{errorSection.label} · </>}
-          {error.text}
-        </div>
-      )}
-    </>
-  );
-
   return (
     <main
       className="vela-inbound-settings"
-      data-vela-inbound-flow={inFlow || undefined}
       aria-labelledby="vela-inbound-settings-title"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) back();
       }}
     >
-      {!inFlow && (
-        <header className="vela-inbound-settings-header">
-          {backButton}
-          <div className="vela-inbound-settings-title">{heading}</div>
-        </header>
-      )}
       <div
         className="vela-inbound-settings-scroll"
         ref={scrollRef}
@@ -132,15 +107,27 @@ export default function InboundMobileSettings({
           }
         }}
       >
-        {inFlow && <header className="vela-inbound-flow-heading">{heading}</header>}
+        <header className="vela-inbound-flow-heading">
+          <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{detail?.label ?? opened?.label ?? title}</h1>
+          {error && (
+            <div className="vela-inbound-settings-feedback" role="alert" tabIndex={0}>
+              {errorSection && <>{errorSection.label} · </>}
+              {error.text}
+            </div>
+          )}
+        </header>
         {!opened && (
-          <nav className={inFlow ? 'vela-inbound-flow-directory' : 'vela-inbound-settings-directory'} aria-label={title}>
-            {sections.map(({ key, label }) => (
-              <button key={key} type="button" data-section-link={key} disabled={saving} onClick={() => onSectionChange(key)}>
-                <span>{label}</span>
-                <RightOutlined aria-hidden />
-              </button>
-            ))}
+          <nav className="vela-inbound-flow-directory" aria-label={title}>
+            {sections.map(({ key, label }) => {
+              const Icon = sectionIcons.get(key) ?? SettingOutlined;
+              return (
+                <button key={key} type="button" data-section-link={key} disabled={saving} onClick={() => onSectionChange(key)}>
+                  <Icon className="vela-inbound-section-icon" aria-hidden />
+                  <span>{label}</span>
+                  <RightOutlined aria-hidden />
+                </button>
+              );
+            })}
           </nav>
         )}
         {sections.map(({ key, children }) => (
@@ -150,7 +137,16 @@ export default function InboundMobileSettings({
         ))}
       </div>
       <footer className="vela-inbound-settings-actions vela-mobile-bottom-bar">
-        {inFlow && backButton}
+        <button
+          type="button"
+          className="vela-inbound-settings-back"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={back}
+          disabled={saving}
+        >
+          <LeftOutlined aria-hidden />
+          <span>{t('appearance.back', { defaultValue: 'Back' })}</span>
+        </button>
         <button
           type="button"
           className="vela-inbound-settings-save"

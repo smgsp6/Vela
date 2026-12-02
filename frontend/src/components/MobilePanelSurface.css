@@ -36,6 +36,97 @@
   background: var(--vi-surface);
 }
 
+.vela-mobile-panel-layer[data-mode='confirm'] {
+  z-index: 1200;
+  align-items: center;
+  justify-content: center;
+  padding-block: max(12px, var(--vela-overlay-safe-top, 0px)) max(12px, var(--vela-overlay-safe-bottom, 0px));
+  padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
+  background: var(--vi-scrim);
+}
+
+[data-mode='confirm'] > .vela-mobile-panel-pane {
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  inline-size: min(100%, 348px);
+  max-block-size: 100%;
+  padding: 18px;
+  border: 1px solid var(--vi-border);
+  border-radius: 22px;
+  background: var(--vi-surface);
+}
+
+[data-mode='confirm'] .vela-mobile-panel-heading {
+  display: block;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+}
+
+[data-mode='confirm'] .vela-mobile-panel-heading h1 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+[data-mode='confirm'] .vela-mobile-panel-scroll {
+  flex: 0 1 auto;
+  margin-block-start: 8px;
+  padding: 0;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+[data-mode='confirm'] .vela-mobile-panel-scroll:empty {
+  display: none;
+}
+
+[data-mode='confirm'] .vela-mobile-panel-footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-start: 16px;
+  padding: 0;
+  border: 0;
+}
+
+[data-mode='confirm'] .vela-mobile-panel-footer button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--vi-border);
+  border-radius: 999px;
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  font: 600 15px/1.25 var(--vela-list-font-family);
+  cursor: pointer;
+}
+
+[data-mode='confirm'] .vela-mobile-panel-footer button:last-child {
+  border-color: transparent;
+  background: var(--vela-switch-on);
+  color: var(--vela-switch-on-knob);
+}
+
+[data-mode='confirm'] .vela-mobile-panel-footer button[data-danger] {
+  border-color: var(--vi-border);
+  background: var(--vi-raised);
+  color: var(--vi-danger);
+}
+
+[data-mode='confirm'] .vela-mobile-panel-footer button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: 2px;
+}
+
+[data-mode='confirm'] .vela-mobile-panel-footer button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .vela-mobile-panel-heading {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

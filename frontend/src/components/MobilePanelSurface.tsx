@@ -17,7 +17,7 @@ interface MobilePanelSurfaceProps {
   footer?: ReactNode;
   navigation?: ReactNode;
   className?: string;
-  mode: 'screen' | 'sheet';
+  mode: 'screen' | 'sheet' | 'confirm';
   onClose?: () => void;
   zIndex?: number;
   scrollKey?: string;
@@ -38,16 +38,18 @@ export default function MobilePanelSurface({
   zIndex,
   scrollKey,
   id,
-  backPriority = mode === 'sheet' ? 2 : 1,
+  backPriority = mode === 'screen' ? 1 : 2,
   nestedPage = false,
   telegramBack = true,
 }: MobilePanelSurfaceProps) {
   const { t } = useTranslation();
   const inlinePage = useContext(MobilePanelPageContext);
   const pageHost = useContext(MobilePanelPageHost);
-  const nestedHost = nestedPage && !inlinePage ? pageHost : null;
-  const page = inlinePage || !!nestedHost;
+  const confirmation = mode === 'confirm';
+  const nestedHost = !confirmation && nestedPage && !inlinePage ? pageHost : null;
+  const page = !confirmation && (inlinePage || !!nestedHost);
   const headingId = useId();
+  const descriptionId = confirmation && children != null ? `${headingId}-description` : undefined;
   const pane = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
 
@@ -126,6 +128,7 @@ export default function MobilePanelSurface({
             role={page ? undefined : 'dialog'}
             aria-modal={page ? undefined : true}
             aria-labelledby={headingId}
+            aria-describedby={descriptionId}
             onKeyDown={(event) => {
               if (!event.currentTarget.contains(event.target as Node)) return;
               if (event.key === 'Escape') {
@@ -147,7 +150,7 @@ export default function MobilePanelSurface({
             }}
           >
             <header className="vela-mobile-panel-heading">
-              {onClose && !page && (
+              {onClose && !page && !confirmation && (
                 <button
                   type="button"
                   className="vela-mobile-panel-back"
@@ -161,17 +164,19 @@ export default function MobilePanelSurface({
                 </button>
               )}
               <h1 id={headingId}>{title}</h1>
-              <button
-                type="button"
-                className="vela-mobile-panel-keyboard-done"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={dismissKeyboard}
-              >
-                {t('done')}
-              </button>
+              {!confirmation && (
+                <button
+                  type="button"
+                  className="vela-mobile-panel-keyboard-done"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={dismissKeyboard}
+                >
+                  {t('done')}
+                </button>
+              )}
             </header>
             {navigation}
-            <div ref={scroll} className="vela-mobile-panel-scroll">
+            <div id={descriptionId} ref={scroll} className="vela-mobile-panel-scroll">
               {children}
             </div>
             {(footer || (page && isClosable)) && (

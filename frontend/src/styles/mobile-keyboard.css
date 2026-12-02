@@ -78,6 +78,11 @@
     height: var(--vela-visible-height);
   }
 
+  html[data-vela-keyboard][data-vela-keyboard-anchored] #app:has(.vela-panel-surface) {
+    top: 0;
+    height: calc(var(--vela-visible-top) + var(--vela-visible-height));
+  }
+
   html[data-vela-keyboard] .login-app {
     min-height: 0;
     overflow: auto;

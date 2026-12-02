@@ -100,6 +100,7 @@ export function installMobileKeyboardViewport(): void {
       if (wasOpen) {
         root.removeAttribute('data-vela-keyboard');
         root.removeAttribute('data-vela-keyboard-overlay');
+        root.removeAttribute('data-vela-keyboard-anchored');
         overlayKeyboard = false;
         panelKeyboardTarget?.removeAttribute('data-vela-keyboard-target');
         panelKeyboardTarget = null;
@@ -114,6 +115,7 @@ export function installMobileKeyboardViewport(): void {
     const roundedHeight = Math.round(height);
     const viewportChanged = top !== viewportTop || roundedHeight !== viewportHeight;
     if (field) {
+      root.toggleAttribute('data-vela-keyboard-anchored', !!field.closest('[data-vela-search-anchor]'));
       const inOverlay = !!field.closest(OVERLAY);
       if (inOverlay !== overlayKeyboard) {
         overlayKeyboard = inOverlay;

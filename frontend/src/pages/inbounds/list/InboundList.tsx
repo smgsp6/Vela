@@ -1,5 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type Key } from 'react';
-import { flushSync } from 'react-dom';
+import { useCallback, useId, useMemo, useState, type Key } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,7 +17,7 @@ import Select from '@/components/form/FormSelect';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
 import {
   PlusOutlined,
-  SettingOutlined,
+  CloseOutlined,
   MenuOutlined,
   ExportOutlined,
   ImportOutlined,
@@ -54,6 +53,8 @@ export default function InboundList({
   trafficDiff,
   pageSize,
   isMobile,
+  selecting,
+  onSelectionModeChange,
   subEnable,
   nodesById,
   nodeFilter,
@@ -71,7 +72,6 @@ export default function InboundList({
   onSwitchEnable,
 }: InboundListProps) {
   const { t } = useTranslation();
-  const [selecting, setSelecting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -79,7 +79,6 @@ export default function InboundList({
   const [searchKey, setSearchKey] = useState(() => searchParam || '');
   const [searchOpen, setSearchOpen] = useState(false);
   const searchVisible = searchOpen || Boolean(searchKey);
-  const searchRef = useRef<HTMLInputElement>(null);
   const searchId = useId();
   const [prevLocationKey, setPrevLocationKey] = useState(location.key);
 
@@ -154,8 +153,7 @@ export default function InboundList({
       setSearchKey('');
       return;
     }
-    flushSync(() => setSearchOpen(true));
-    searchRef.current?.focus({ preventScroll: true });
+    setSearchOpen(true);
   }
 
   const columns = useInboundColumns({
@@ -224,21 +222,10 @@ export default function InboundList({
 
   const mobileDirectory = (
     <div className="vela-inbound-phone-list">
-      {!selecting && (
-        <button type="button" className="vela-inbound-phone-tools"
-          aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
-          <SettingOutlined aria-hidden />
-          <span>
-            <strong>{t('pages.inbounds.inboundActions')}</strong>
-            <small>{t('pages.inbounds.mobile.toolsSubtitle', { defaultValue: 'Import, export and reset traffic' })}</small>
-          </span>
-          <RightOutlined aria-hidden />
-        </button>
-      )}
       <section className="vela-inbound-phone-records" aria-label={t('appearance.allInbounds')}>
         <header className="vela-inbound-phone-section">
           <div className="vela-inbound-phone-heading">
-            <h2>{t('appearance.allInbounds')}</h2>
+            {!searchVisible && <h2>{t('appearance.allInbounds')}</h2>}
             <button
               type="button"
               className="vela-inbound-phone-search-toggle"
@@ -249,21 +236,22 @@ export default function InboundList({
               aria-controls={searchId}
               onClick={toggleSearch}
             >
-              <SearchOutlined aria-hidden />
+              {searchVisible ? <CloseOutlined aria-hidden /> : <SearchOutlined aria-hidden />}
             </button>
+            <div id={searchId} className="vela-inbound-phone-searchbar" data-vela-search-anchor hidden={!searchVisible}>
+              {searchVisible && (
+                <MobileDirectorySearch value={searchKey} onChange={setSearchKey} clearable={false}
+                  placeholder={t('pages.inbounds.mobile.searchPlaceholder', { defaultValue: 'Search inbounds' })} />
+              )}
+            </div>
           </div>
-          {!selecting && visibleInbounds.length > 0 && (
-            <button type="button" className="vela-inbound-phone-select" onClick={() => setSelecting(true)}>
-              {t('appearance.select')}
+          {!selecting && (
+            <button type="button" className="vela-inbound-phone-actions"
+              aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
+              {t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}
             </button>
           )}
         </header>
-        <div id={searchId} className="vela-inbound-phone-searchbar" hidden={!searchVisible}>
-          {searchVisible && (
-            <MobileDirectorySearch value={searchKey} onChange={setSearchKey} inputRef={searchRef} clearable={false}
-              placeholder={t('pages.inbounds.mobile.searchPlaceholder', { defaultValue: 'Search inbounds' })} />
-          )}
-        </div>
         {nodeFilterOptions.length > 0 && (
           <div className="vela-inbound-node-filter">
             <button type="button" onClick={onOpenNodeFilter}>
@@ -340,7 +328,7 @@ export default function InboundList({
           className="vela-inbound-batch-bar vela-mobile-bottom-bar">
           <button type="button" onClick={() => {
             setSelectedRowKeys([]);
-            setSelecting(false);
+            onSelectionModeChange(false);
           }}>{t('done')}</button>
           <span role="status">{t('pages.inbounds.selectedCount', { count: visibleSelectionCount })}</span>
           <button type="button" data-danger disabled={visibleSelectionCount === 0} onClick={handleBulkDelete}>

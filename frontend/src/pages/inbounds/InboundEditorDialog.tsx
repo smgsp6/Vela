@@ -29,7 +29,7 @@ export default function InboundEditorDialog({ rootClassName, ...props }: Inbound
 
     return (
       <MobilePanelSurface
-        mode="sheet"
+        mode="screen"
         nestedPage
         className={['vela-inbound-dialog', rootClassName].filter(Boolean).join(' ')}
         title={props.title}

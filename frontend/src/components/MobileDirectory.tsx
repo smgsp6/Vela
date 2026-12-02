@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { ReactNode } from 'react';
 import { CloseOutlined, SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import './MobileDirectory.css';
@@ -8,14 +8,12 @@ export function MobileDirectorySearch({
   value,
   onChange,
   children,
-  inputRef,
   clearable = true,
 }: {
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
   children?: ReactNode;
-  inputRef?: Ref<HTMLInputElement>;
   clearable?: boolean;
 }) {
   const { t } = useTranslation();
@@ -23,7 +21,6 @@ export function MobileDirectorySearch({
     <div className="vela-phone-search" role="search">
       <SearchOutlined aria-hidden />
       <input
-        ref={inputRef}
         type="search"
         aria-label={t('search')}
         value={value}

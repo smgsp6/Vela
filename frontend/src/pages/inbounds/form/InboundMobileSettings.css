@@ -33,7 +33,7 @@
 }
 
 .vela-inbound-settings {
-  --vela-settings-header-height: 56px;
+  --vela-flow-gap: var(--vela-list-spacing);
   display: flex;
   flex-direction: column;
   min-block-size: 0;
@@ -59,54 +59,17 @@
   line-height: 1.25;
 }
 
-.vela-inbound-settings-header {
-  display: grid;
-  flex: none;
-  grid-template-columns: 44px minmax(0, 1fr);
-  align-items: center;
-  column-gap: 2px;
-  block-size: var(--vela-settings-header-height);
-  padding-inline: 8px 12px;
-}
-
-.vela-inbound-settings-header h1 {
-  inline-size: 100%;
-  margin: 0;
-  color: var(--vi-text);
-  font-size: var(--vela-list-font);
-  line-height: var(--vela-list-line-height);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.vela-inbound-settings-title {
-  position: relative;
-  display: flex;
-  align-items: center;
-  align-self: stretch;
-  min-inline-size: 0;
-}
-
 .vela-inbound-settings-feedback {
-  position: absolute;
-  inset-block-start: calc(50% + var(--vela-list-font) * var(--vela-list-line-height) / 2 + 1px);
-  inset-inline: 0;
-  overflow-x: auto;
+  margin-block-start: 4px;
   color: var(--vi-danger);
   font-size: 13px;
   line-height: 1.25;
-  white-space: nowrap;
-  scrollbar-width: none;
+  overflow-wrap: anywhere;
 }
 
 .vela-inbound-settings-feedback:focus-visible {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
-}
-
-.vela-inbound-settings-header h1:focus {
-  outline: none;
 }
 
 .vela-inbound-settings-back,
@@ -123,10 +86,8 @@
 }
 
 .vela-inbound-settings-back {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  padding-inline: 0 8px;
+  gap: 6px;
+  padding-inline: 4px;
 }
 
 .vela-inbound-settings :is(.vela-inbound-settings-back, .vela-inbound-settings-save):focus-visible {
@@ -143,7 +104,8 @@
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
   scroll-padding-block: 12px;
-  padding: 4px 12px 12px;
+  padding: 8px 12px var(--vela-flow-gap);
+  scrollbar-width: none;
 }
 
 .vela-inbound-advanced-editor {
@@ -252,19 +214,9 @@
 .vela-inbound-settings-actions {
   display: flex;
   flex: none;
-  justify-content: flex-end;
+  justify-content: space-between;
   align-items: center;
   padding: 3px 12px;
-}
-
-.vela-inbound-settings[data-vela-inbound-flow] {
-  --vela-flow-gap: var(--vela-list-spacing);
-}
-
-.vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll {
-  padding: 8px 12px var(--vela-flow-gap);
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
 }
 
 .vela-inbound-flow-heading {
@@ -281,13 +233,6 @@
 
 .vela-inbound-flow-heading h1:focus {
   outline: none;
-}
-
-.vela-inbound-flow-heading .vela-inbound-settings-feedback {
-  position: static;
-  margin-block-start: 4px;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .vela-inbound-flow-directory,
@@ -311,7 +256,7 @@
 .vela-basic-directory > button,
 .vela-protocol-directory > button {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 16px;
+  grid-template-columns: 22px minmax(0, 1fr) 16px;
   align-items: center;
   gap: 12px;
   min-block-size: var(--vela-list-row);
@@ -324,7 +269,6 @@
 }
 
 :is(.vela-basic-directory, .vela-protocol-directory) > button {
-  grid-template-columns: 22px minmax(0, 1fr) 16px;
   column-gap: 17px;
   min-block-size: var(--vela-list-detail-row);
   padding-inline: 24px;
@@ -357,10 +301,15 @@
   white-space: nowrap;
 }
 
-:is(.vela-inbound-flow-directory, .vela-basic-directory, .vela-protocol-directory) > button > .anticon {
+:is(.vela-inbound-flow-directory, .vela-basic-directory, .vela-protocol-directory) > button > .anticon:last-child {
   justify-self: center;
   color: var(--vi-muted);
   font-size: 12px;
+}
+
+.vela-inbound-flow-directory .vela-inbound-section-icon {
+  justify-self: center;
+  font-size: 18px;
 }
 
 :is(.vela-inbound-flow-directory, .vela-basic-directory, .vela-protocol-directory) > button:active {
@@ -677,21 +626,8 @@ html:not([data-vela-keyboard]) .vela-inbound-settings-save[data-keyboard-only] {
   display: none;
 }
 
-.vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-actions {
-  justify-content: space-between;
-}
-
-.vela-inbound-settings[data-vela-inbound-flow] .vela-inbound-settings-back {
-  justify-content: flex-start;
-  gap: 6px;
-  padding-inline: 4px;
-  font-size: 15px;
-}
-
 .vela-inbound-settings-save {
   padding-inline: 6px;
-  font-size: 15px;
-  font-weight: 650;
   white-space: nowrap;
 }
 

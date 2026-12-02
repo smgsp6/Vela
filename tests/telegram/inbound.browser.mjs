@@ -224,11 +224,10 @@ try {
         up: rect(card.querySelector('[data-direction="upload"]')),
         card: rect(card),
         search: rect(document.querySelector('.vela-inbound-phone-searchbar')),
-        tools: rect(document.querySelector('.vela-inbound-phone-tools')),
+        actions: rect(document.querySelector('.vela-inbound-phone-actions')),
         records: rect(document.querySelector('.vela-inbound-phone-records')),
         listHeader: rect(document.querySelector('.vela-inbound-phone-section')),
         searchButton: rect(document.querySelector('.vela-inbound-phone-search-toggle')),
-        selectButton: rect(document.querySelector('.vela-inbound-phone-select')),
         rows: Array.from(document.querySelectorAll('[data-inbound-id]'), rect),
         slider: rect(document.querySelector('.vela-slide-add[data-variant="inbound"]')),
       };
@@ -236,14 +235,12 @@ try {
     assert.equal(boxes.down.y, boxes.up.y);
     assert.ok(boxes.down.x < boxes.up.x);
     assert.ok(boxes.down.x + boxes.down.width <= boxes.up.x);
-    assert.equal(boxes.tools.y - boxes.card.bottom, 12);
-    assert.equal(boxes.records.y - boxes.tools.bottom, 12);
-    assert.equal(boxes.listHeader.height, 44);
+    assert.equal(boxes.listHeader.y - boxes.card.bottom, 12);
+    assert.equal(boxes.listHeader.height, 52);
     assert.equal(boxes.searchButton.height, 44);
-    assert.equal(boxes.selectButton.height, 44);
-    assert.equal(boxes.selectButton.x - boxes.searchButton.x - boxes.searchButton.width, 4);
+    assert.equal(boxes.actions.height, 44);
     assert.equal(boxes.search.height, 0);
-    assert.equal(boxes.listHeader.bottom, boxes.rows[0].y);
+    assert.equal(boxes.rows[0].y - boxes.listHeader.bottom, 4);
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
     assert.deepEqual(boxes.rows.slice(1).map(({ y }, index) => y - boxes.rows[index].bottom), [12, 12]);
     assert.equal(await rows.first().getByRole('button').count(), 1);
@@ -255,8 +252,26 @@ try {
     const search = page.locator('.vela-inbound-phone-searchbar input');
     const searchToggle = page.getByRole('button', { name: '搜索入站', exact: true });
     assert.equal(await search.count(), 0);
+    assert.equal(await page.getByRole('button', { name: '选择', exact: true }).count(), 0);
+    const listAnchors = () => page.evaluate(() => [
+      document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect().top,
+      document.querySelector('.vela-inbound-summary').getBoundingClientRect().top,
+      document.querySelector('.vela-inbound-phone-section').getBoundingClientRect().top,
+      document.querySelector('.vela-inbound-phone-rows').getBoundingClientRect().top,
+      document.querySelector('.inbounds-page .content-area').scrollTop,
+    ]);
+    const anchors = await listAnchors();
     await searchToggle.click();
-    assert.equal(await search.evaluate((input) => input === document.activeElement), true);
+    assert.equal(await search.evaluate((input) => input === document.activeElement), false);
+    assert.deepEqual(await listAnchors(), anchors);
+    await search.focus();
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard-anchored'));
+    assert.deepEqual(await listAnchors(), anchors);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard-anchored'));
+    await search.blur();
+    await page.screenshot({ path: output + '/' + theme + '-list-search-open.png', animations: 'disabled' });
     await search.fill('备用');
     assert.equal(await rows.count(), 1);
     assert.match(await rows.first().innerText(), /备用线路/);
@@ -264,11 +279,12 @@ try {
     assert.equal(await rows.count(), 0);
     const recordList = page.locator('.vela-inbound-phone-records');
     assert.equal(await recordList.locator('.card-empty').textContent(), '没有匹配的入站');
-    assert.equal(await recordList.locator('.vela-inbound-phone-select').count(), 0);
     await search.fill('');
     assert.equal(await rows.count(), 3);
 
-    await page.locator('.vela-inbound-phone-select').click();
+    await page.getByRole('button', { name: '入站操作', exact: true }).click();
+    await page.getByRole('button', { name: '批量管理', exact: true }).click();
+    await page.waitForURL('**/panel/inbounds');
     await rows.first().locator('.vela-inbound-phone-name').click();
     assert.equal(await rows.first().getByRole('checkbox').isChecked(), true);
     const selectionColorsMatch = await page.locator('.vela-inbound-phone-rows').evaluate((list) => {
@@ -295,6 +311,9 @@ try {
     assert.equal(await batchBar.getByRole('status').textContent(), '已选 1 项');
     await bulkDelete.click();
     const bulkConfirmation = page.getByRole('dialog', { name: '删除 1 个入站？' });
+    await bulkConfirmation.waitFor();
+    assert.equal(await bulkConfirmation.locator('..').getAttribute('data-mode'), 'confirm');
+    await page.screenshot({ path: output + '/' + theme + '-confirm-inbounds-bulkDel.png', animations: 'disabled' });
     assert.equal(posts.filter(({ key }) => key === 'inbounds/bulkDel').length, 0);
     await bulkConfirmation.getByRole('button', { name: '取消', exact: true }).click();
     await bulkConfirmation.waitFor({ state: 'hidden' });
@@ -310,6 +329,7 @@ try {
     assert.equal(await batchBar.getByRole('status').textContent(), '已选 0 项');
     await page.getByRole('button', { name: '关闭搜索' }).click();
     assert.equal(await search.count(), 0);
+    assert.deepEqual(await listAnchors(), anchors);
     await batchBar.getByRole('button', { name: '完成', exact: true }).click();
     assert.equal(await rows.first().getByRole('switch').count(), 0);
     await rows.first().locator('.vela-inbound-phone-name').click();
@@ -347,32 +367,31 @@ try {
       return [style.backgroundColor, style.fontSize, width, height];
     });
     assert.deepEqual(editControls, ['rgba(0, 0, 0, 0)', '15px', 44, 44]);
-    assert.equal(await editor.locator('header .vela-inbound-settings-save').count(), 0);
+    assert.equal(await editor.locator('header button').count(), 0);
     const clearance = await page.evaluate(() => {
       const brand = document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect();
-      const header = document.querySelector('.vela-inbound-settings-header').getBoundingClientRect();
+      const header = document.querySelector('.vela-inbound-flow-heading').getBoundingClientRect();
       return header.top - brand.bottom;
     });
     assert.ok(clearance >= 0 && clearance <= 8, 'the edit header starts below the Vela brand');
-    const toolbarCenters = await editor.locator('.vela-inbound-settings-header').evaluate((header) => (
-      Array.from(header.querySelectorAll('h1, button'), (control) => {
-        const { top, height } = control.getBoundingClientRect();
+    const footerActions = await editor.locator('footer').evaluate((footer) => ({
+      labels: Array.from(footer.querySelectorAll('button'), (button) => button.innerText.trim()),
+      centers: Array.from(footer.querySelectorAll('button'), (button) => {
+        const { top, height } = button.getBoundingClientRect();
         return top + height / 2;
-      })
-    ));
-    assert.equal(toolbarCenters.length, 2);
-    assert.ok(Math.max(...toolbarCenters) - Math.min(...toolbarCenters) <= 0.5, JSON.stringify(toolbarCenters));
-    const backSpacing = await editBack.evaluate((button) => {
-      const icon = button.querySelector('svg').getBoundingClientRect();
-      const heading = button.parentElement.querySelector('h1').getBoundingClientRect();
-      return [heading.left - icon.right, button.getBoundingClientRect().width];
-    });
-    assert.deepEqual(backSpacing, [10, 44]);
+      }),
+    }));
+    assert.deepEqual(footerActions.labels, ['返回', '保存']);
+    assert.equal(footerActions.centers[0], footerActions.centers[1]);
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
-    const rowSizes = await sections.evaluateAll((buttons) =>
-      buttons.map((button) => [button.getBoundingClientRect().height, getComputedStyle(button).fontSize]));
-    assert.deepEqual(rowSizes, Array.from({ length: 6 }, () => [52, '17px']));
+    const editDirectory = await sections.evaluateAll((buttons) => buttons.map((button) => {
+      const { top, bottom, height } = button.getBoundingClientRect();
+      return { top, bottom, height, size: getComputedStyle(button).fontSize, icons: button.querySelectorAll('svg').length };
+    }));
+    assert.deepEqual(editDirectory.map(({ height, size, icons }) => [height, size, icons]),
+      Array.from({ length: 6 }, () => [52, '17px', 2]));
+    assert.ok(editDirectory.slice(1).every(({ top }, index) => top - editDirectory[index].bottom === 12));
     await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
 
     const baseHeading = await sections.first().textContent();
@@ -779,9 +798,9 @@ try {
       await openRowActions(row);
       const share = ['导出入站规则', '连接链接', '订阅链接'].includes(name);
       const users = ['附加用户到…', '附加现有用户…', '分离用户', '将用户添加到分组…', '删除所有用户'].includes(name);
-      if (share || users || ['克隆', '删除此入站'].includes(name)) {
+      if (share || users) {
         await rowActions.getByRole('button', {
-          name: share ? '分享与导出' : users ? '入站用户' : '维护', exact: true,
+          name: share ? '分享与导出' : '入站用户', exact: true,
         }).click();
       } else if (name === '重置流量') {
         await rowActions.getByRole('button', { name: '流量', exact: true }).click();
@@ -805,6 +824,14 @@ try {
     assert.ok(rowActionSizes.gap >= 12);
     assert.deepEqual(rowActionSizes.rows, [52]);
     assert.deepEqual(rowActionSizes.sizes, ['17px']);
+    const deleteRow = rowActions.getByRole('button', { name: '删除此入站', exact: true });
+    assert.ok(await deleteRow.evaluate((button) => {
+      const page = button.closest('.vela-mobile-panel-pane');
+      const scroller = page.querySelector('.vela-mobile-panel-scroll');
+      const footer = page.querySelector('footer');
+      const bounds = button.getBoundingClientRect();
+      return scroller.scrollTop === 0 && bounds.bottom <= footer.getBoundingClientRect().top;
+    }), 'the single-inbound delete is visible on the first detail screen');
     await page.screenshot({ path: output + '/' + theme + '-row-actions.png', animations: 'disabled' });
     const lastActionClearance = await rowActions.evaluate((surface) => {
       const scroll = surface.querySelector('.vela-mobile-panel-scroll');
@@ -820,12 +847,34 @@ try {
     await page.waitForURL('**/panel/inbounds/1/edit');
     await editBack.click();
     await page.waitForURL('**/panel/inbounds/actions/record-actions?id=1');
+    const cloneRequests = posts.filter(({ key }) => key === 'inbounds/add').length;
     await selectAction('克隆');
     const clone = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '克隆', exact: true }) });
     await clone.waitFor();
+    const confirmationLayout = await clone.evaluate((panel) => {
+      const { top, bottom, width, height } = panel.getBoundingClientRect();
+      const actions = Array.from(panel.querySelectorAll('footer button'), (button) => {
+        const rect = button.getBoundingClientRect();
+        return [rect.width, rect.height, getComputedStyle(button).borderRadius];
+      });
+      return { mode: panel.parentElement.dataset.mode, width, height, top, bottom, actions,
+        headerButtons: panel.querySelectorAll('header button').length };
+    });
+    assert.equal(confirmationLayout.mode, 'confirm');
+    assert.equal(confirmationLayout.headerButtons, 0);
+    assert.ok(confirmationLayout.width < 390 && confirmationLayout.top > 250 && confirmationLayout.bottom < 600);
+    assert.deepEqual(confirmationLayout.actions[0], confirmationLayout.actions[1]);
+    assert.ok(confirmationLayout.actions[0][1] >= 44);
+    await page.screenshot({ path: output + '/' + theme + '-clone-confirm.png', animations: 'disabled' });
     await clone.getByRole('button', { name: '取消', exact: true }).click();
     await clone.waitFor({ state: 'hidden' });
-    assert.equal(await taskSurface.getByRole('heading', { name: '维护' }).isVisible(), true);
+    await page.waitForURL('**/panel/inbounds/actions/record-actions?id=1');
+    assert.equal(posts.filter(({ key }) => key === 'inbounds/add').length, cloneRequests);
+    await rowActions.getByRole('button', { name: '克隆', exact: true }).click();
+    await clone.waitFor();
+    await page.keyboard.press('Escape');
+    await clone.waitFor({ state: 'hidden' });
+    assert.equal(posts.filter(({ key }) => key === 'inbounds/add').length, cloneRequests);
 
     const dismissOrConfirm = async ({ action, label, path, general = false }) => {
       const openConfirmation = async () => {
@@ -841,6 +890,12 @@ try {
         has: page.getByRole('button', { name: label, exact: true }),
       });
       await dialog.waitFor();
+      assert.equal(await dialog.locator('..').getAttribute('data-mode'), 'confirm');
+      if (action === '删除此入站') {
+        assert.match(await dialog.getByRole('heading').innerText(), /日常使用/);
+      }
+      const confirmationName = path.split('/').join('-');
+      await page.screenshot({ path: output + '/' + theme + '-confirm-' + confirmationName + '.png', animations: 'disabled' });
       assert.equal(posts.some((post) => post.key === path), false);
       await dialog.getByRole('button', { name: '取消', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
@@ -2014,7 +2069,7 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-clone.png', animations: 'disabled' });
     nodeCloneSucceeds = true;
     await Promise.all([page.waitForResponse(createRequest), cloneAction.click()]);
-    await page.waitForURL('**/panel/inbounds/actions/record-maintenance?id=1');
+    await page.waitForURL('**/panel/inbounds/actions/record-actions?id=1');
     assert.deepEqual(postedClones().map((id) => id === '' ? null : id), [null, '7', '7']);
 
     await page.goto(origin + '/panel/inbounds/new/basic', { waitUntil: 'domcontentloaded' });

@@ -58,7 +58,7 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
       if (!mobile.matches || opening || event.touches.length !== 1 ||
           !(target instanceof Element) || target.closest(gestureLocks) ||
           document.documentElement.hasAttribute('data-vela-keyboard') ||
-          document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open, .vela-mobile-panel-layer[data-mode="sheet"]')) return;
+          document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open, .vela-mobile-panel-layer:is([data-mode="sheet"], [data-mode="confirm"])')) return;
 
       const content = target.closest<HTMLElement>(gestureSurfaces);
       if (!content) return;
