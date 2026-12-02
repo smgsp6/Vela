@@ -291,3 +291,5 @@ API 文档不参与面板配色调整。文档样式恢复到 `bcedd0a`，独立
 TLS 的握手设置、对端验证和 ECH，以及 REALITY 的连接选项、检测结果和「保持 REALITY 可用」采用手机端布局。对端哈希可换行，两个取哈希操作在输入区域下方。ECH 的预设、长配置、预览、生成和覆盖确认都在卡片内。REALITY 可用性说明左右各留 14 CSS px，页面标题只显示一次。
 
 测试用合成数据覆盖 390 × 844 CSS px 深浅主题、掩码按钮尺寸、错误提示、列表添加与移除、ECH 覆盖确认与取消、哈希换行、配置草稿及逐层返回。用测试分支复核，可回退到 `e2a3f7e3c331a44c63e352e3df4c0ebd8f84c2da`。本轮候选未发正式版，VPS 版本和 iPhone Telegram 真机仍待验。
+
+候选 `69a87cc10bdf911ee3ca0e6e48660f0da29b8191` 的依赖审查、类型检查、前端构建、Telegram 事件测试和深浅入站回归均已通过。本地 Chromium 也复核了 320 CSS px 窄屏的传输和 TLS 改动。[GitHub 测试记录与截图](https://github.com/smgsp6/Vela/actions/runs/46892405424)
