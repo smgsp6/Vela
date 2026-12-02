@@ -8,39 +8,50 @@ import type { InboundFormValues } from '@/schemas/forms/inbound-form';
 type FieldName = FieldPath<InboundFormValues>;
 
 export type SettingFieldProps = {
-  name: FieldName | `settings.${string}`;
+  name: FieldName | `settings.${string}` | `streamSettings.${string}`;
   label: string;
   note?: string;
   rules?: UseControllerProps<InboundFormValues, FieldName>['rules'];
   disabled?: boolean;
 } & (
-  | { kind: 'text'; placeholder?: string; technical?: boolean; secret?: boolean; suggestions?: string[] }
+  | { kind: 'text'; placeholder?: string; technical?: boolean; secret?: boolean; suggestions?: string[]; multiline?: boolean; onTextChange?: (value: string) => void; transformText?: (value: string) => unknown }
   | { kind: 'number'; min?: number; max?: number; step?: number; scale?: number; placeholder?: string; initial?: number; constrainOnBlur?: boolean }
-  | { kind: 'select'; options: readonly { value: string; label: string }[]; onSelect?: (value: string) => void; clearOnEmpty?: boolean }
-  | { kind: 'toggle' }
+  | { kind: 'select'; options: readonly { value: string; label: string; disabled?: boolean }[]; onSelect?: (value: string) => void; clearOnEmpty?: boolean }
+  | { kind: 'toggle'; defaultOn?: boolean; onToggle?: (value: boolean) => void }
   | { kind: 'date' }
 );
 
 function SettingTextInput({
-  field, common, label, placeholder, technical, secret, suggestions,
+  field, common, label, placeholder, technical, secret, suggestions, multiline, onTextChange, transformText,
 }: Extract<SettingFieldProps, { kind: 'text' }> & {
   field: ControllerRenderProps<InboundFormValues, FieldName>;
   common: ComponentProps<'input'> & { id: string };
 }) {
   const { t } = useTranslation();
   const [revealed, setRevealed] = useState(false);
+  const value = typeof field.value === 'number' || typeof field.value === 'string' ? String(field.value) : '';
+  const change = (value: string) => {
+    field.onChange(transformText ? transformText(value) : value);
+    onTextChange?.(value);
+  };
+  if (multiline) {
+    const { id, name, disabled } = common;
+    return <textarea id={id} name={name} disabled={disabled} onBlur={field.onBlur} ref={field.ref}
+      aria-describedby={common['aria-describedby']} aria-invalid={common['aria-invalid']}
+      value={value} rows={4} placeholder={placeholder} onChange={(event) => change(event.currentTarget.value)} />;
+  }
   const control = (
     <input
       {...common}
       ref={field.ref}
       type={secret && !revealed ? 'password' : 'text'}
       list={suggestions?.length ? `${common.id}-suggestions` : undefined}
-      value={typeof field.value === 'string' ? field.value : ''}
+      value={value}
       placeholder={placeholder}
       autoCapitalize={technical || secret ? 'none' : undefined}
       autoComplete={secret ? 'new-password' : technical ? 'off' : undefined}
       spellCheck={technical || secret ? false : undefined}
-      onChange={(event) => field.onChange(event.currentTarget.value)}
+      onChange={(event) => change(event.currentTarget.value)}
     />
   );
   if (secret) {
@@ -140,27 +151,32 @@ export default function InboundSettingField(props: SettingFieldProps) {
             }}
           >
             {!props.options.some((option) => option.value === value) && <option value={value}>{value}</option>}
-            {props.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {props.options.map((option) => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}
           </select>
           <DownOutlined aria-hidden />
         </div>
       );
       break;
     }
-    case 'toggle':
+    case 'toggle': {
+      const checked = field.value == null ? Boolean(props.defaultOn) : Boolean(field.value);
       input = (
         <button
           {...common}
           ref={field.ref}
           type="button"
           role="switch"
-          aria-checked={Boolean(field.value)}
-          onClick={() => field.onChange(!field.value)}
+          aria-checked={checked}
+          onClick={() => {
+            field.onChange(!checked);
+            props.onToggle?.(!checked);
+          }}
         >
           <span aria-hidden />
         </button>
       );
       break;
+    }
     case 'date': {
       const selected = typeof field.value === 'number' && field.value > 0 ? dayjs(field.value) : null;
       input = (

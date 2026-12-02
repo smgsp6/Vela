@@ -12,15 +12,15 @@ import { XDriveServiceSchema } from '@/schemas/protocols/stream/xdrive';
 
 const BASE = ['streamSettings', 'xdriveSettings'] as const;
 
-const SERVICE_LABEL_KEYS: Partial<Record<string, string>> = {
+export const SERVICE_LABEL_KEYS: Partial<Record<string, string>> = {
   local: 'pages.inbounds.form.xdrive.serviceLocal',
   template: 'pages.inbounds.form.xdrive.serviceTemplate',
 };
-const SERVICE_NAMES: Partial<Record<string, string>> = { 'google-drive': 'Google Drive', s3: 'S3' };
+export const SERVICE_NAMES: Partial<Record<string, string>> = { 'google-drive': 'Google Drive', s3: 'S3' };
 
 // Core defaults (transport/internet/xdrive/params.go), shown as placeholders so an
 // empty field keeps meaning "use the core's value".
-const TUNING_FIELDS = [
+export const TUNING_FIELDS = [
   ['segmentBytes', 'segmentBytes', 524288],
   ['flushIntervalMs', 'flushInterval', 20],
   ['pollIntervalMs', 'pollInterval', 50],
@@ -32,14 +32,14 @@ const TUNING_FIELDS = [
 ] as const;
 
 // xray-core 26.11.9 (#7340, #7352) gives the Google Drive backend its own defaults.
-const GOOGLE_DRIVE_TUNING_DEFAULTS: Partial<Record<string, number>> = {
+export const GOOGLE_DRIVE_TUNING_DEFAULTS: Partial<Record<string, number>> = {
   flushIntervalMs: 10,
   maxPollIntervalMs: 200,
   concurrency: 64,
 };
 
-const GOOGLE_DRIVE_SECRETS = ['clientId', 'clientSecret', 'refreshToken'] as const;
-const S3_SECRETS = [
+export const GOOGLE_DRIVE_SECRETS = ['clientId', 'clientSecret', 'refreshToken'] as const;
+export const S3_SECRETS = [
   ['accessKeyId', true],
   ['secretAccessKey', true],
   ['sessionToken', false],

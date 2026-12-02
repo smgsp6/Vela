@@ -1,3 +1,6 @@
+import { finalMaskSections } from '@/lib/xray/forms/transport/FinalMaskForm';
+import { mobileStreamGroups, type StreamGroup } from './transport/mobileStreamGroups';
+import MobileSockopt from './transport/MobileSockopt';
 import InboundMobileSettings from './InboundMobileSettings';
 import InboundSettingField from './InboundSettingField';
 import { mobileProtocolGroups } from './protocols/mobileProtocolGroups';
@@ -11,6 +14,9 @@ import { useEffect, useRef, useState, useId } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import {
   ApiOutlined,
+  ApartmentOutlined,
+  ControlOutlined,
+  PartitionOutlined,
   RetweetOutlined,
   CalendarOutlined,
   CloudServerOutlined,
@@ -317,9 +323,11 @@ export default function InboundFormModal({
   const [localTab, setLocalTab] = useState('basic');
   const [advancedSlice, setAdvancedSlice] = useState('all');
   const invalidAdvancedDrafts = useRef(new Set<string>());
+  const invalidXDriveTemplate = useRef(false);
   const [editError, setEditError] = useState<{
     text: string;
     section?: string;
+    invalidStreamTemplate?: boolean;
     invalidJsonSlice?: string;
     basicField?: BasicValidatedField;
   } | null>(null);
@@ -408,6 +416,8 @@ export default function InboundFormModal({
     protocol !== Protocols.TUNNEL &&
     protocol !== Protocols.TUIC;
 
+  const rawHttp = useWatch({ control, name: 'streamSettings.tcpSettings.header.type' }) === 'http';
+  const sockoptValue = useWatch({ control, name: 'streamSettings.sockopt' });
   const wEnabled = useWatch({ control, name: 'enable' });
   const wRemark = useWatch({ control, name: 'remark' });
   const protocolAccounts = useWatch({ control, name: 'settings.accounts' });
@@ -588,6 +598,7 @@ export default function InboundFormModal({
     setScanResult(null);
     setLocalTab('basic');
     invalidAdvancedDrafts.current.clear();
+    invalidXDriveTemplate.current = false;
     setAdvancedSlice('all');
     const initialTag = (initial.tag ?? '') as string;
     autoTagRef.current = isAutoInboundTag(initialTag, {
@@ -805,6 +816,14 @@ export default function InboundFormModal({
 
   function submit() {
     if (useSettingsDirectory) {
+      if (network === 'xdrive' && getV('streamSettings.xdriveSettings.service') === 'template' && invalidXDriveTemplate.current) {
+        setEditError({
+          text: t('pages.inbounds.form.xdrive.templateInvalid'),
+          section: 'stream',
+          invalidStreamTemplate: true,
+        });
+        return Promise.resolve();
+      }
       const invalidSlice = advancedItems.find(({ key }) => invalidAdvancedDrafts.current.has(key));
       if (invalidSlice) {
         setEditError({
@@ -1407,6 +1426,8 @@ export default function InboundFormModal({
    * FinalMask mkcp-legacy UDP mask when moving to mKCP (removed otherwise).
    */
   const onNetworkChange = (next: string) => {
+    invalidXDriveTemplate.current = false;
+    setEditError((previous) => previous?.invalidStreamTemplate ? null : previous);
     const ALL = [
       'tcpSettings',
       'kcpSettings',
@@ -1462,6 +1483,113 @@ export default function InboundFormModal({
     setV('streamSettings', cleaned);
   };
 
+  const transportOptions = [
+    { value: 'tcp', label: 'RAW' },
+    { value: 'kcp', label: 'mKCP' },
+    { value: 'ws', label: 'WebSocket' },
+    { value: 'grpc', label: 'gRPC' },
+    { value: 'httpupgrade', label: 'HTTPUpgrade' },
+    { value: 'xhttp', label: 'XHTTP' },
+    ...(protocol === Protocols.VLESS ? [{ value: 'xdrive', label: 'XDRIVE' }] : []),
+  ];
+  const streamGroupTitle = (key: string) => t(`pages.inbounds.form.mobileStream.${key}`);
+  const transportName = transportOptions.find(({ value }) => value === network)?.label ||
+    (network === 'raw' ? 'RAW' : network);
+  const streamGroups: StreamGroup[] = useSettingsDirectory && streamEnabled
+    ? mobileStreamGroups(t, {
+        network, protocol, rawHttp, onInvalidTemplate: (invalid) => {
+          invalidXDriveTemplate.current = invalid;
+          if (!invalid) setEditError((previous) => previous?.invalidStreamTemplate ? null : previous);
+        },
+      })
+    : [];
+  const masks = useSettingsDirectory && streamEnabled && protocol !== Protocols.TUNNEL
+    ? finalMaskSections(network, protocol, 'server')
+    : [];
+  if (useSettingsDirectory && streamEnabled) {
+    if (hasSelectableTransport) {
+      streamGroups.unshift({
+        key: 'network',
+        title: streamGroupTitle('network'),
+        description: transportName,
+        icon: <ApartmentOutlined />,
+        content: <InboundSettingChoices
+          options={transportOptions}
+          value={network === 'raw' ? 'tcp' : network}
+          label={streamGroupTitle('network')}
+          readOnly={false}
+          searchable={false}
+          onChoose={(choice) => {
+            if (choice !== (network === 'raw' ? 'tcp' : network)) onNetworkChange(choice);
+            onDetailChange?.('');
+          }}
+        />,
+      });
+    }
+    streamGroups.push({
+      key: 'sockopt',
+      title: 'Sockopt',
+      description: t(sockoptValue && Object.keys(sockoptValue).length ? 'enabled' : 'disabled'),
+      icon: <PartitionOutlined />,
+      content: <MobileSockopt network={network} toggleSockopt={toggleSockopt} />,
+    });
+    for (const section of masks) {
+      streamGroups.push({
+        key: `mask-${section}`,
+        title: streamGroupTitle(section),
+        description: streamGroupTitle(`${section}Hint`),
+        icon: <ControlOutlined />,
+      });
+    }
+  }
+  const activeStreamGroup = activeTab === 'stream'
+    ? streamGroups.find(({ key }) => key === editDetail)
+    : undefined;
+  const activeMask = masks.find((value) => activeStreamGroup?.key === `mask-${value}`);
+  const streamDetail = activeStreamGroup && {
+    key: activeStreamGroup.key,
+    label: activeStreamGroup.title,
+    back: () => onDetailChange?.(''),
+    complete: activeStreamGroup.key !== 'network' ? async () => onDetailChange?.('') : undefined,
+  };
+  const mobileStream = (
+    <>
+      {!activeStreamGroup && (
+        <div className="vela-protocol-directory">
+          {streamGroups.map(({ key, title, description, icon }) => (
+            <button key={key} type="button" data-stream-link={key} disabled={saving}
+              onClick={() => onDetailChange?.(key)}>
+              <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
+              <span className="vela-basic-setting-label">
+                <span>{title}</span>
+                <span className="vela-basic-setting-value">{description}</span>
+              </span>
+              <RightOutlined aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
+      {streamGroups.filter(({ content }) => content).map(({ key, content }) => (
+        <div key={key} data-stream-detail={key} hidden={key !== activeStreamGroup?.key}>{content}</div>
+      ))}
+      {protocol !== Protocols.TUNNEL && (
+        <div className="vela-basic-fields vela-mobile-mask-settings" data-stream-detail={activeMask ? `mask-${activeMask}` : undefined} hidden={!activeMask}>
+          <Controller control={control} name="streamSettings.finalmask" render={({ field }) => (
+            <FinalMaskField
+              key={`${protocol}:${network}`}
+              value={field.value}
+              onChange={field.onChange}
+              network={network}
+              protocol={protocol}
+              section={activeMask ?? 'none'}
+              side="server"
+            />
+          )} />
+        </div>
+      )}
+    </>
+  );
+
   const streamTab = (
     <>
       {hasSelectableTransport && (
@@ -1471,15 +1599,7 @@ export default function InboundFormModal({
             style={useSettingsDirectory ? undefined : { width: '75%' }}
             value={network}
             onChange={onNetworkChange}
-            options={[
-              { value: 'tcp', label: 'RAW' },
-              { value: 'kcp', label: 'mKCP' },
-              { value: 'ws', label: 'WebSocket' },
-              { value: 'grpc', label: 'gRPC' },
-              { value: 'httpupgrade', label: 'HTTPUpgrade' },
-              { value: 'xhttp', label: 'XHTTP' },
-              ...(protocol === Protocols.VLESS ? [{ value: 'xdrive', label: 'XDRIVE' }] : []),
-            ]}
+            options={transportOptions}
           />
         </Form.Item>
       )}
@@ -1754,7 +1874,7 @@ export default function InboundFormModal({
           {
             key: 'stream',
             label: t('pages.inbounds.streamTab'),
-            children: streamTab,
+            children: useSettingsDirectory ? mobileStream : streamTab,
             forceRender: true,
           },
           ...(protocol !== Protocols.WIREGUARD && protocol !== Protocols.TUNNEL
@@ -1789,7 +1909,7 @@ export default function InboundFormModal({
 
   const mobileSections = sections.map(({ children, ...section }) => ({
     ...section,
-    children: ['basic', 'protocol'].includes(section.key) ? children : <Form colon={false} layout="vertical">{children}</Form>,
+    children: ['basic', 'protocol', 'stream'].includes(section.key) ? children : <Form colon={false} layout="vertical">{children}</Form>,
   }));
 
   return (
@@ -1805,7 +1925,7 @@ export default function InboundFormModal({
                 onClose={onClose}
                 activeKey={activeTab}
                 creating={mode === 'add'}
-                detail={mobileDetail ?? protocolDetail}
+                detail={mobileDetail ?? protocolDetail ?? streamDetail}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}
                 saveLabel={mode === 'add' ? t('create') : t('save')}

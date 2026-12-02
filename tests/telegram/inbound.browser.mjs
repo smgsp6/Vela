@@ -910,6 +910,27 @@ try {
       await protocolLinks.first().waitFor();
       assert.equal(new URL(page.url()).searchParams.has('field'), false);
     };
+    const streamSection = editor.locator('[data-section="stream"]:visible');
+    const streamLinks = streamSection.locator('[data-stream-link]');
+    const streamLink = (key) => streamSection.locator(`[data-stream-link="${key}"]`);
+    const openStreamGroup = async (key) => {
+      await streamLink(key).click();
+      const detail = streamSection.locator(`[data-stream-detail="${key}"]:visible`);
+      await detail.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('field'), key);
+      return detail;
+    };
+    const closeStreamGroup = async (button = editBack) => {
+      await button.click();
+      await streamLinks.first().waitFor();
+      assert.equal(new URL(page.url()).searchParams.has('field'), false);
+    };
+    const chooseTransport = async (label) => {
+      const choice = await openStreamGroup('network');
+      await choice.getByRole('button', { name: label, exact: true }).click();
+      await streamLinks.first().waitFor();
+      assert.match(await streamLink('network').textContent(), new RegExp(label));
+    };
     const protocolSections = {};
     for (let index = 0; index < 14; index += 1) {
       const name = (await options.nth(index).textContent()).trim();
@@ -925,6 +946,23 @@ try {
         const section = await openSection(key);
         const bounds = await section.boundingBox();
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, name + '/' + key);
+        if (key === 'stream') {
+          const linkKeys = await streamLinks.evaluateAll((links) => links.map((link) => link.dataset.streamLink));
+          assert.ok(linkKeys.includes('sockopt'), name);
+          if (['wireguard', 'tunnel', 'hysteria', 'masque'].includes(name)) {
+            assert.ok(!linkKeys.includes('network'), name);
+          }
+          if (name === 'hysteria') {
+            const pageSettings = await openStreamGroup('hysteria-page');
+            await pageSettings.getByRole('switch', { name: '伪装', exact: true }).click();
+            await pageSettings.locator('select').selectOption('string');
+            await pageSettings.getByRole('textbox', { name: 'Body', exact: true }).fill('合成响应');
+            await closeStreamGroup(editSave);
+            await openStreamGroup('hysteria-page');
+            assert.equal(await pageSettings.getByRole('textbox', { name: 'Body', exact: true }).inputValue(), '合成响应');
+            await closeStreamGroup();
+          }
+        }
         if (key === 'protocol') {
           assert.equal(await section.locator('form, .ant-form-item, .ant-switch, .ant-select, .ant-card').count(), 0);
           const rows = await protocolLinks.evaluateAll((buttons) => buttons.map((button, index) => {
@@ -1152,18 +1190,132 @@ try {
     await expiry.blur();
     await finishBasic();
     await backToCreate();
-    const transport = await openSection('stream');
-    const network = transport.locator('select').first();
-    const networks = await network.locator('option').allTextContents();
+    await openSection('stream');
+    const streamGlass = await editor.evaluate((form) => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
+      const footer = form.querySelector('footer');
+      return {
+        topBlur: getComputedStyle(brand, '::before').backdropFilter,
+        bottomBlur: getComputedStyle(footer).backdropFilter,
+        bottomFill: getComputedStyle(footer).backgroundColor,
+        bottomMask: getComputedStyle(footer, '::before').maskImage,
+        edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+      };
+    });
+    assert.deepEqual(streamGlass, homeGlass);
+    const types = await openStreamGroup('network');
+    const networks = await types.locator('[data-setting-option]').allTextContents();
     assert.deepEqual(networks, ['RAW', 'mKCP', 'WebSocket', 'gRPC', 'HTTPUpgrade', 'XHTTP', 'XDRIVE']);
+    await page.screenshot({ path: output + '/' + theme + '-transport-types.png', animations: 'disabled' });
+    await closeStreamGroup();
     for (const label of networks) {
-      await network.selectOption({ label });
-      assert.equal(await network.locator('option:checked').textContent(), label);
+      await chooseTransport(label);
+      const names = await streamLinks.evaluateAll((buttons) => buttons.map((button, index) => {
+        const rect = button.getBoundingClientRect();
+        const next = buttons[index + 1]?.getBoundingClientRect();
+        const [title, subtitle] = button.querySelector('.vela-basic-setting-label').children;
+        return [rect.height, next ? next.top - rect.bottom : 12, getComputedStyle(title).fontSize,
+          getComputedStyle(subtitle).fontSize, button.dataset.streamLink];
+      }));
+      for (const [height, gap, title, subtitle, group] of names) {
+        assert.deepEqual([height, gap, title, subtitle], [68, 12, '17px', '15px'], label + '/' + group);
+      }
+      const connection = await openStreamGroup('connection');
+      assert.equal(await connection.locator('.ant-form-item, .ant-select').count(), 0);
+      const bounds = await connection.locator('input,button,select,textarea').evaluateAll((controls) =>
+        controls.filter((control) => control.getClientRects().length).map((control) => control.getBoundingClientRect().height));
+      assert.ok(bounds.length > 0 && bounds.every((height) => height >= 44), label + '/' + bounds);
+      await closeStreamGroup();
     }
-    await network.selectOption({ label: 'WebSocket' });
-    const wsPath = transport.getByRole('textbox', { name: '路径', exact: true });
+
+    const xdrive = await openStreamGroup('connection');
+    await xdrive.locator('select').first().selectOption('template');
+    const template = xdrive.locator('textarea');
+    await template.fill('{"config":');
+    await closeStreamGroup(editSave);
+    const postCountWithInvalidTemplate = posts.filter(({ key }) => key === 'inbounds/add').length;
+    await editSave.click();
+    await editor.getByRole('alert').waitFor();
+    assert.equal(posts.filter(({ key }) => key === 'inbounds/add').length, postCountWithInvalidTemplate);
+    await openStreamGroup('connection');
+    assert.equal(await template.inputValue(), '{"config":');
+    await template.fill('{"config": "synthetic"}');
+    await closeStreamGroup(editSave);
+
+    await chooseTransport('RAW');
+    const raw = await openStreamGroup('connection');
+    await raw.getByRole('switch', { name: /HTTP/ }).click();
+    await closeStreamGroup(editSave);
+    await openStreamGroup('http-request');
+    await closeStreamGroup();
+    assert.equal(await streamLink('http-response').count(), 1);
+    const rawMasks = await openStreamGroup('mask-tcp');
+    await rawMasks.getByRole('button', { name: '添加', exact: true }).first().click();
+    await closeStreamGroup(editSave);
+    await openStreamGroup('mask-tcp');
+    assert.ok(await rawMasks.locator('input').count() > 0);
+    await closeStreamGroup();
+
+    await chooseTransport('mKCP');
+    assert.equal(await streamLink('mask-tcp').count(), 0);
+    assert.equal(await streamLink('mask-udp').count(), 1);
+    await openStreamGroup('mask-udp');
+    await closeStreamGroup();
+    await chooseTransport('XHTTP');
+    await page.screenshot({ path: output + '/' + theme + '-transport-directory.png', animations: 'disabled' });
+    const download = await openStreamGroup('download');
+    await download.getByRole('switch').first().click();
+    const host = download.getByRole('textbox', { name: '地址', exact: true });
+    await host.fill('download.example.invalid');
+    await host.blur();
+    await closeStreamGroup(editSave);
+    const xhttp = await openStreamGroup('connection');
+    const streamMode = xhttp.getByLabel('模式', { exact: true });
+    assert.equal(await streamMode.locator('option[value="stream-one"]').isDisabled(), true);
+    await closeStreamGroup();
+    await openStreamGroup('download');
+    assert.equal(await host.inputValue(), 'download.example.invalid');
+    await page.screenshot({ path: output + '/' + theme + '-transport-download.png', animations: 'disabled' });
+    await closeStreamGroup();
+
+    await chooseTransport('WebSocket');
+    const ws = await openStreamGroup('connection');
+    const wsPath = ws.getByRole('textbox', { name: '路径', exact: true });
     await wsPath.fill('/vela-preview');
-    await wsPath.blur();
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await editBack.click();
+    assert.equal(await ws.isVisible(), true);
+    assert.equal(await wsPath.evaluate((el) => document.activeElement === el), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await closeStreamGroup(editSave);
+    await chooseTransport('WebSocket');
+    await openStreamGroup('connection');
+    assert.equal(await wsPath.inputValue(), '/vela-preview');
+    await page.screenshot({ path: output + '/' + theme + '-transport-connection.png', animations: 'disabled' });
+    await closeStreamGroup();
+    const wsHeaders = await openStreamGroup('headers');
+    await wsHeaders.getByRole('button', { name: '添加', exact: true }).click();
+    await wsHeaders.getByRole('textbox', { name: '标头名称', exact: true }).fill('X-Vela-Example');
+    await wsHeaders.getByRole('textbox', { name: '标头值', exact: true }).fill('synthetic-value');
+    await closeStreamGroup(editSave);
+    const socket = await openStreamGroup('sockopt');
+    await socket.getByRole('switch', { name: 'Sockopt', exact: true }).click();
+    const proxyPreset = socket.locator('[data-setting-option="proxy"]');
+    await proxyPreset.click();
+    await closeStreamGroup(editSave);
+    await openStreamGroup('sockopt');
+    assert.equal(await proxyPreset.getAttribute('aria-pressed'), 'true');
+    await socket.getByRole('button', { name: '添加自定义选项', exact: true }).click();
+    await socket.getByLabel('Opt', { exact: true }).fill('19');
+    await closeStreamGroup(editSave);
+    await openStreamGroup('sockopt');
+    assert.equal(await socket.getByLabel('Opt', { exact: true }).inputValue(), '19');
+    await socket.getByRole('button', { name: '移除', exact: true }).last().click();
+    await socket.locator('[data-setting-option="off"]').click();
+    await socket.getByRole('switch', { name: 'Sockopt', exact: true }).click();
+    await closeStreamGroup(editSave);
     await backToCreate();
     const security = await openSection('security');
     await security.locator('.ant-radio-button-wrapper').filter({ hasText: /^TLS$/ }).click();
@@ -1232,6 +1384,10 @@ try {
     const streamSettings = JSON.parse(createBody.get('streamSettings'));
     assert.equal(streamSettings.network, 'ws');
     assert.equal(streamSettings.wsSettings.path, '/vela-preview');
+    assert.deepEqual(streamSettings.wsSettings.headers, { 'X-Vela-Example': 'synthetic-value' });
+    assert.equal(streamSettings.xhttpSettings, undefined);
+    assert.equal(streamSettings.xdriveSettings, undefined);
+    assert.ok(!streamSettings.finalmask?.udp?.some(({ type }) => type === 'mkcp-legacy'));
     const sniffingSettings = JSON.parse(createBody.get('sniffing'));
     assert.equal(sniffingSettings.enabled, true);
     assert.equal(sniffingSettings.routeOnly, true);

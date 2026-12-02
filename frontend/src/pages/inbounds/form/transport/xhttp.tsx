@@ -15,7 +15,7 @@ import {
 import { validateSessionIDLength, validateSessionIDTable } from '@/lib/xray/xhttp-session-id';
 import { int32RangeUpper } from '@/lib/xray/stream-wire-normalize';
 
-function antdValidatorToRhf(fn: (rule: unknown, value: unknown) => Promise<void>) {
+export function antdValidatorToRhf(fn: (rule: unknown, value: unknown) => Promise<void>) {
   return async (value: unknown): Promise<true | string> => {
     try {
       await fn(undefined, value);
@@ -26,8 +26,7 @@ function antdValidatorToRhf(fn: (rule: unknown, value: unknown) => Promise<void>
   };
 }
 
-export default function XhttpForm() {
-  const { t } = useTranslation();
+export function useXhttpSettings() {
   const { control, getValues, setValue } = useFormContext();
   const xhttpMode = useWatch({ control, name: 'streamSettings.xhttpSettings.mode' }) as
     | string
@@ -80,6 +79,21 @@ export default function XhttpForm() {
       setValue('streamSettings.xhttpSettings.xmux.maxConcurrency', '');
     }
   }
+
+  return {
+    xhttpMode, xhttpObfsMode, xhttpSessionIDPlacement, xhttpSessionIDTable,
+    xhttpSeqPlacement, xhttpUplinkPlacement, method, hasDownload, enableXmux,
+    onXmuxToggle, onXmuxMaxConcurrencyChange, onXmuxMaxConnectionsChange,
+  };
+}
+
+export default function XhttpForm() {
+  const { t } = useTranslation();
+  const {
+    xhttpMode, xhttpObfsMode, xhttpSessionIDPlacement, xhttpSessionIDTable,
+    xhttpSeqPlacement, xhttpUplinkPlacement, method, hasDownload, enableXmux,
+    onXmuxToggle, onXmuxMaxConcurrencyChange, onXmuxMaxConnectionsChange,
+  } = useXhttpSettings();
 
   return (
     <>

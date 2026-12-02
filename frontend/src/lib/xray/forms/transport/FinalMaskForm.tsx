@@ -42,9 +42,26 @@ export interface FinalMaskFormProps {
   // udphop runs only on the dialing side (the core refuses it on a listener), so a server keeps
   // the advertised hop range in quicParams.udpHop; filter is the listener-only counterpart.
   side?: 'server' | 'client';
+  section?: FinalMaskSection | 'none';
 }
 
 const TCP_NETWORKS = ['raw', 'tcp', 'httpupgrade', 'ws', 'grpc', 'xhttp', 'xdrive'];
+export type FinalMaskSection = 'tcp' | 'udp' | 'quic';
+
+export function finalMaskSections(
+  network: string, protocol: string, side: 'server' | 'client', showAll = false,
+): FinalMaskSection[] {
+  const sections: FinalMaskSection[] = [];
+  const hysteria = protocol === OutboundProtocols.Hysteria || protocol === 'hysteria';
+  const wireguard = protocol === 'wireguard';
+  if (showAll || (!wireguard && TCP_NETWORKS.includes(network))) sections.push('tcp');
+  if (showAll || hysteria || wireguard || network === 'kcp' || (side === 'client' && network === 'xhttp')) {
+    sections.push('udp');
+  }
+  if (showAll || hysteria || network === 'xhttp') sections.push('quic');
+  return sections;
+}
+
 const DEFAULT_GECKO_PACKET_SIZE = { min: 512, max: 1200 };
 // Xray-core caps the Gecko output packet size at its internal buffer (2048)
 // and needs 1 <= min <= max; mirror those bounds so the panel rejects what
@@ -273,6 +290,7 @@ export default function FinalMaskForm({
   form,
   showAll = false,
   side = 'client',
+  section,
 }: FinalMaskFormProps) {
   const uid = useId();
   const base = asPath(name);
@@ -316,19 +334,12 @@ export default function FinalMaskForm({
   }, []);
 
   const isHysteria = protocol === OutboundProtocols.Hysteria || protocol === 'hysteria';
-  // Wireguard carries no user-selectable transport (always a UDP listener/
-  // dialer), so only the UDP mask section applies — TCP masks would never
-  // wrap anything even though the leftover network value may be 'tcp'.
   const isWireguard = protocol === 'wireguard';
-  const showTcp = showAll || (!isWireguard && TCP_NETWORKS.includes(network));
-  // xhttp's HTTP/3 dial runs the UDP masks too, which is where a client's udphop lives.
-  const showUdp =
-    showAll ||
-    isHysteria ||
-    isWireguard ||
-    network === 'kcp' ||
-    (side === 'client' && network === 'xhttp');
-  const showQuic = showAll || isHysteria || network === 'xhttp';
+  const sections = finalMaskSections(network, protocol, side, showAll);
+  const visible = (key: FinalMaskSection) => (!section || section === key) && sections.includes(key);
+  const showTcp = visible('tcp');
+  const showUdp = visible('udp');
+  const showQuic = visible('quic');
   const quicParams = Form.useWatch([...base, 'quicParams'], { form, preserve: true });
   const hasQuicParams = quicParams != null;
 

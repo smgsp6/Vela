@@ -7,20 +7,64 @@ import { NativeSelect } from '@/components/form/NativeSelect';
 import { FormField } from '@/components/form/rhf';
 import { UTLS_FINGERPRINT } from '@/schemas/primitives';
 
-const root = 'streamSettings.xhttpSettings.downloadSettings';
+export const XHTTP_DOWNLOAD_PATH = 'streamSettings.xhttpSettings.downloadSettings';
 
 // The core refuses to build a REALITY client whose fingerprint is unsafe or unknown.
-const REALITY_FINGERPRINT_OPTIONS = Object.values(UTLS_FINGERPRINT)
+export const REALITY_FINGERPRINT_OPTIONS = Object.values(UTLS_FINGERPRINT)
   .filter((fp) => fp !== UTLS_FINGERPRINT.UTLS_UNSAFE)
   .map((fp) => ({ value: fp, label: fp }));
 
-export function XhttpDownloadForm({ mode }: { mode?: string }) {
-  const { t } = useTranslation();
-  const id = useId();
+const root = XHTTP_DOWNLOAD_PATH;
+
+export function useXhttpDownload() {
   const { control, getValues, setValue, unregister } = useFormContext();
   const download = useWatch({ control, name: root });
   const security = download?.security;
   const securityBlock = security === 'reality' ? 'realitySettings' : 'tlsSettings';
+
+  const toggleDownload = (enabled: boolean) => {
+    if (enabled) {
+      const upload = getValues('streamSettings.xhttpSettings') ?? {};
+      const xhttpSettings: Record<string, unknown> = { path: upload.path || '/' };
+      for (const key of [
+        'host',
+        'headers',
+        'sessionIDPlacement',
+        'sessionIDKey',
+        'sessionIDTable',
+        'sessionIDLength',
+        'seqPlacement',
+        'seqKey',
+        'xPaddingBytes',
+        'xPaddingObfsMode',
+        'xPaddingKey',
+        'xPaddingHeader',
+        'xPaddingPlacement',
+        'xPaddingMethod',
+      ]) {
+        if (upload[key] !== undefined) xhttpSettings[key] = structuredClone(upload[key]);
+      }
+      setValue(
+        root,
+        { network: 'xhttp', port: 443, security: 'tls', xhttpSettings },
+        { shouldDirty: true },
+      );
+    } else {
+      unregister(root);
+    }
+  };
+  const changeSecurity = (value: unknown) => {
+    unregister(root + '.tlsSettings');
+    unregister(root + '.realitySettings');
+    if (value === 'reality') setValue(root + '.realitySettings', { fingerprint: 'chrome' });
+  };
+  return { download, security, securityBlock, toggleDownload, changeSecurity };
+}
+
+export function XhttpDownloadForm({ mode }: { mode?: string }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const { download, security, securityBlock, toggleDownload, changeSecurity } = useXhttpDownload();
 
   return (
     <>
@@ -29,37 +73,7 @@ export function XhttpDownloadForm({ mode }: { mode?: string }) {
           id={id}
           checked={!!download}
           disabled={!download && mode === 'stream-one'}
-          onChange={(enabled) => {
-            if (enabled) {
-              const upload = getValues('streamSettings.xhttpSettings') ?? {};
-              const xhttpSettings: Record<string, unknown> = { path: upload.path || '/' };
-              for (const key of [
-                'host',
-                'headers',
-                'sessionIDPlacement',
-                'sessionIDKey',
-                'sessionIDTable',
-                'sessionIDLength',
-                'seqPlacement',
-                'seqKey',
-                'xPaddingBytes',
-                'xPaddingObfsMode',
-                'xPaddingKey',
-                'xPaddingHeader',
-                'xPaddingPlacement',
-                'xPaddingMethod',
-              ]) {
-                if (upload[key] !== undefined) xhttpSettings[key] = structuredClone(upload[key]);
-              }
-              setValue(
-                root,
-                { network: 'xhttp', port: 443, security: 'tls', xhttpSettings },
-                { shouldDirty: true },
-              );
-            } else {
-              unregister(root);
-            }
-          }}
+          onChange={toggleDownload}
         />
       </Form.Item>
       {download && (
@@ -90,12 +104,7 @@ export function XhttpDownloadForm({ mode }: { mode?: string }) {
           <FormField
             name={root + '.security'}
             label={t('security')}
-            onAfterChange={(value) => {
-              unregister(root + '.tlsSettings');
-              unregister(root + '.realitySettings');
-              if (value === 'reality')
-                setValue(root + '.realitySettings', { fingerprint: 'chrome' });
-            }}
+            onAfterChange={changeSecurity}
           >
             <NativeSelect
               options={['none', 'tls', 'reality'].map((value) => ({ value, label: value }))}

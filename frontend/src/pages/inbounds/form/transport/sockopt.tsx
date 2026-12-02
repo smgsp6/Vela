@@ -24,15 +24,13 @@ const TRUSTED_HEADER_NETWORKS = ['ws', 'httpupgrade', 'xhttp', 'grpc'];
 
 type RealClientIpPreset = 'off' | 'cloudflare' | 'proxy';
 
-export default function SockoptForm({
+export function useSockoptSettings({
   toggleSockopt,
   network,
 }: {
   toggleSockopt: (on: boolean) => void;
   network: string;
 }) {
-  const { t } = useTranslation();
-  const uid = useId();
   const { control, getValues, setValue } = useFormContext();
   const sock = useWatch({ control, name: 'streamSettings.sockopt' });
   const on = !!sock && typeof sock === 'object' && Object.keys(sock).length > 0;
@@ -93,6 +91,21 @@ export default function SockoptForm({
       : 'off';
   const trustedMismatch = trusted.length > 0 && !TRUSTED_HEADER_NETWORKS.includes(network);
   const proxyMismatch = proxyOn && network === 'kcp';
+
+  return { control, on, presetValue, applyRealClientIpPreset, trustedMismatch, proxyMismatch };
+}
+
+export default function SockoptForm({
+  toggleSockopt,
+  network,
+}: {
+  toggleSockopt: (on: boolean) => void;
+  network: string;
+}) {
+  const { t } = useTranslation();
+  const uid = useId();
+  const { control, on, presetValue, applyRealClientIpPreset, trustedMismatch, proxyMismatch } =
+    useSockoptSettings({ toggleSockopt, network });
 
   return (
     <>

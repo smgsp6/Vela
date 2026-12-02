@@ -40,6 +40,8 @@ export function ProtocolStringList({
   placeholder,
   suggestions = [],
   separator,
+  emptyFallback,
+  secret,
 }: {
   name: string;
   label: string;
@@ -47,6 +49,8 @@ export function ProtocolStringList({
   placeholder?: (index: number) => string;
   suggestions?: string[];
   separator?: RegExp;
+  emptyFallback?: string[];
+  secret?: boolean;
 }) {
   const { t } = useTranslation();
   const { control } = useFormContext();
@@ -57,7 +61,8 @@ export function ProtocolStringList({
       render={({ field }) => {
         const values: string[] = Array.isArray(field.value) ? field.value : [];
         const replace = (index: number, replacement: string[]) => {
-          field.onChange([...values.slice(0, index), ...replacement, ...values.slice(index + 1)]);
+          const next = [...values.slice(0, index), ...replacement, ...values.slice(index + 1)];
+          field.onChange(next.length ? next : emptyFallback ?? []);
         };
         return (
           <div className="vela-basic-fields vela-protocol-list-item" role="group" aria-label={label}>
@@ -67,6 +72,7 @@ export function ProtocolStringList({
               <div className="vela-protocol-edit-line" key={index}>
                 <input
                   aria-label={`${label} ${index + 1}`}
+                  type={secret ? 'password' : 'text'}
                   autoCapitalize="none"
                   autoComplete="off"
                   spellCheck={false}

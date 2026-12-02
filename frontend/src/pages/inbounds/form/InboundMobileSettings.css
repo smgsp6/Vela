@@ -385,7 +385,7 @@
   outline-offset: -2px;
 }
 
-.vela-inbound-settings .vela-inbound-app-fields:is([data-section='basic'], [data-section='protocol']) {
+.vela-inbound-settings .vela-inbound-app-fields:is([data-section='basic'], [data-section='protocol'], [data-section='stream']) {
   border: 0;
   background: transparent;
 }
@@ -450,7 +450,7 @@
   color: var(--vi-danger);
 }
 
-.vela-basic-field :is(input, select) {
+.vela-basic-field :is(input, select, textarea) {
   display: block;
   inline-size: 100%;
   min-inline-size: 0;
@@ -551,7 +551,7 @@
   background: var(--vela-switch-on-knob);
 }
 
-.vela-basic-field :is(input, select, button):focus-visible {
+.vela-basic-field :is(input, select, textarea, button):focus-visible {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }
@@ -685,7 +685,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-setting
 }
 
 
-[data-section="protocol"] .vela-basic-field[data-kind="number"] {
+:is([data-section="protocol"], [data-section="stream"]) .vela-basic-field[data-kind="number"] {
   grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
 }
 
@@ -803,4 +803,48 @@ fieldset.vela-protocol-list-item {
 :is(.vela-protocol-action, .vela-protocol-target, .vela-protocol-list-item input, .vela-protocol-list-item select):focus-visible {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
+}
+
+
+.vela-stream-subtitle {
+  margin: 0 14px 6px;
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-basic-field textarea {
+  padding-block: 9px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.vela-mobile-mask-settings :is(.ant-btn, .ant-input, .ant-input-number, .native-select, .vela-form-choice) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+}
+
+.vela-mobile-mask-settings .ant-btn {
+  min-inline-size: 44px;
+}
+
+.vela-mobile-mask-settings .ant-input-number {
+  inline-size: 100%;
+}
+
+.vela-inbound-settings .vela-mobile-mask-settings .ant-form-item {
+  padding: 6px 14px;
+}
+
+.vela-inbound-settings .vela-mobile-mask-settings .ant-form-item-label > label {
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-mobile-mask-settings .ant-divider-inner-text [role="button"] {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  vertical-align: middle;
 }

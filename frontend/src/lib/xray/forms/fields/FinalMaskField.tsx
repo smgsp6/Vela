@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Form } from 'antd';
 
+import type { FinalMaskSection } from '@/lib/xray/forms/transport/FinalMaskForm';
 import { FinalMaskForm } from '@/lib/xray/forms/transport';
 import type { FinalMaskStreamSettings } from '@/schemas/protocols/stream/finalmask';
 
@@ -11,6 +12,7 @@ interface FinalMaskFieldProps {
   protocol: string;
   showAll?: boolean;
   side?: 'server' | 'client';
+  section?: FinalMaskSection | 'none';
 }
 
 const EMPTY: FinalMaskStreamSettings = { tcp: [], udp: [] };
@@ -22,6 +24,7 @@ export default function FinalMaskField({
   protocol,
   showAll,
   side,
+  section,
 }: FinalMaskFieldProps) {
   const [form] = Form.useForm();
   const [initial] = useState(() => value ?? EMPTY);
@@ -41,6 +44,15 @@ export default function FinalMaskField({
     onChangeRef.current?.(finalmask);
   }, [finalmask]);
 
+  useEffect(() => {
+    if (!section) return;
+    const next = value ?? EMPTY;
+    const serialized = JSON.stringify(next);
+    if (serialized === lastEmitted.current) return;
+    lastEmitted.current = serialized;
+    form.setFieldValue('finalmask', next);
+  }, [form, section, value]);
+
   return (
     <Form
       form={form}
@@ -48,6 +60,7 @@ export default function FinalMaskField({
       colon={false}
       labelCol={{ sm: { span: 8 } }}
       wrapperCol={{ sm: { span: 14 } }}
+      layout={section ? 'vertical' : undefined}
       labelWrap
       initialValues={{ finalmask: initial }}
     >
@@ -58,6 +71,7 @@ export default function FinalMaskField({
         form={form}
         showAll={showAll}
         side={side}
+        section={section}
       />
     </Form>
   );
