@@ -43,6 +43,7 @@ const fixtures = {
     xray: { state: 'running', version: 'preview' },
   },
   'inbounds/get/1': records[0],
+  'inbounds/get/2': records[1],
   'inbounds/get/3': records[2],
   'inbounds/add': { id: 99 },
   'clients/groups': [{ name: '演示分组' }],
