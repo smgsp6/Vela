@@ -1527,6 +1527,48 @@ try {
     await sniffingEnabled.click();
     const targetButtons = sniffingTargets.getByRole('button');
     assert.deepEqual(await targetButtons.allTextContents(), ['HTTP', 'TLS', 'QUIC', 'FakeDNS']);
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const checkTargetInk = async () => {
+      const pixels = await page.screenshot({ animations: 'disabled', scale: 'css' });
+      const gaps = await sniffingTargets.evaluate(async (group, encoded) => {
+        const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+        const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        context.drawImage(bitmap, 0, 0);
+        bitmap.close();
+        const { data, width } = context.getImageData(0, 0, canvas.width, canvas.height);
+        return [...group.querySelectorAll('button')].map((button) => {
+          const box = button.getBoundingClientRect();
+          const left = Math.round(box.left);
+          const right = Math.round(box.right);
+          const top = Math.round(box.top);
+          const bottom = top + Math.round(box.height);
+          const background = (top + 8) * width * 4 + (left + 6) * 4;
+          const rows = [];
+          for (let y = top + 6; y < bottom - 6; y++) {
+            for (let x = left + 6; x < right - 6; x++) {
+              const pixel = (y * width + x) * 4;
+              if ([0, 1, 2].some((channel) => Math.abs(data[pixel + channel] - data[background + channel]) >= 85)) {
+                rows.push(y);
+                break;
+              }
+            }
+          }
+          return {
+            label: button.textContent,
+            above: rows.length ? rows[0] - top : -1,
+            below: rows.length ? bottom - 1 - rows.at(-1) : -1,
+          };
+        });
+      }, pixels.toString('base64'));
+      for (const item of gaps) {
+        const tolerance = item.label === 'QUIC' ? 3 : 2;
+        assert.ok(item.above > 0 && item.below > 0 && Math.abs(item.above - item.below) <= tolerance,
+          JSON.stringify(item));
+      }
+      return gaps;
+    };
     const checkTargetSpacing = async () => {
       const measurements = await targetButtons.evaluateAll((buttons) => buttons.map((button) => {
         const box = button.getBoundingClientRect();
@@ -1550,10 +1592,13 @@ try {
       return measurements;
     };
     const selectedTargetSpacing = await checkTargetSpacing();
+    const selectedTargetInk = await checkTargetInk();
     const fakeDnsTarget = sniffingTargets.getByRole('button', { name: 'FakeDNS', exact: true });
     await fakeDnsTarget.click();
     assert.equal(await fakeDnsTarget.getAttribute('aria-pressed'), 'false');
     assert.deepEqual(await checkTargetSpacing(), selectedTargetSpacing);
+    await checkTargetInk();
+    console.log(theme, 'sniffing button glyph gaps', JSON.stringify(selectedTargetInk));
     await fakeDnsTarget.click();
     const quicTarget = sniffingTargets.getByRole('button', { name: 'QUIC', exact: true });
     assert.equal(await quicTarget.getAttribute('aria-pressed'), 'true');

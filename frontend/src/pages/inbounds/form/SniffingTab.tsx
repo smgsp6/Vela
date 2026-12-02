@@ -50,7 +50,7 @@ function MobileSniffing({ value, onChange }: { value: Sniffing; onChange: (next:
                         ...value,
                         destOverride: selected ? dest.filter((entry) => entry !== option) : [...dest, option],
                       })}>
-                      {option === 'fakedns' ? 'FakeDNS' : label}
+                      <span>{option === 'fakedns' ? 'FakeDNS' : label}</span>
                     </button>
                   );
                 })}

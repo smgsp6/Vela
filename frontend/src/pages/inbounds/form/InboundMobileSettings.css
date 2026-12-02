@@ -402,12 +402,18 @@
 }
 
 .vela-sniffing-options button {
-  padding-inline: 10px;
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
   border: 1px solid var(--vi-border);
   background: transparent;
   font-weight: 650;
   text-align: center;
   white-space: nowrap;
+}
+
+.vela-sniffing-options button > span {
+  text-box: trim-both cap alphabetic;
 }
 
 .vela-sniffing-options button[aria-pressed="true"] {
