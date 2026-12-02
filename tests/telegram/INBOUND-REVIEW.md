@@ -254,4 +254,6 @@ Linux amd64 的 `dev+velapp28` 已在原通道 `vela-app-preview-2026-11-30` 发
 
 列表「操作」与「全部入站」采用同一字号、字重和文字色，触控高度仍为 44 px。全局操作和单条详情共用 52 px 设置行、17 px 文字、18 px 卡片圆角和 12 px 卡片间距。导入和导出使用同一套文字区与半透明底栏。导出底栏的返回、下载和复制按同一字号、字重、颜色与高度核对。
 
+样式候选为 `c1429e631b59f0fb50f1fb71924095b2170d617b`。已查看本地深浅截图，并用 Chromium 和合成链接核对两种主题下的导出文件内容及剪贴板内容。[GitHub 测试记录及截图](https://github.com/smgsp6/Vela/actions/runs/46880315624)
+
 本轮使用测试分支。App 28 固定发布提交可作为回退点，iPhone Telegram 真机待验。[App 28 发布提交](https://github.com/smgsp6/Vela/commit/a384a2853f60e4ff98abe91e5518949803e25be9)
