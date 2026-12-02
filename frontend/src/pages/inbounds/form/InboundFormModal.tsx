@@ -191,6 +191,14 @@ function tabForValidationPath(path: PropertyKey[]): string {
   return 'basic';
 }
 
+const BASIC_VALIDATED_FIELDS = {
+  shareAddr: 'pages.inbounds.form.shareAddr',
+  port: 'pages.inbounds.port',
+  trafficResetDay: 'pages.inbounds.periodicTrafficResetDay',
+} as const;
+
+type BasicValidatedField = keyof typeof BASIC_VALIDATED_FIELDS;
+
 interface InboundFormModalProps {
   open: boolean;
   onClose: () => void;
@@ -282,7 +290,12 @@ export default function InboundFormModal({
   const [localTab, setLocalTab] = useState('basic');
   const [advancedSlice, setAdvancedSlice] = useState('all');
   const invalidAdvancedDrafts = useRef(new Set<string>());
-  const [editError, setEditError] = useState<{ text: string; section?: string; invalidJsonSlice?: string } | null>(null);
+  const [editError, setEditError] = useState<{
+    text: string;
+    section?: string;
+    invalidJsonSlice?: string;
+    basicField?: BasicValidatedField;
+  } | null>(null);
   const trackAdvancedDraft = (key: string) => useSettingsDirectory
     ? (invalid: boolean) => {
         if (invalid) invalidAdvancedDrafts.current.add(key);
@@ -293,6 +306,9 @@ export default function InboundFormModal({
     : undefined;
   const activeTab = editSection ?? localTab;
   const setActiveTab = onEditSectionChange ?? setLocalTab;
+  const basicErrorField = editError?.basicField;
+  const visibleEditError = basicErrorField &&
+    (activeTab === 'basic' || !methods.formState.errors[basicErrorField]) ? null : editError;
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -740,6 +756,16 @@ export default function InboundFormModal({
   const submitForm = methods.handleSubmit(saveValues, (errors) => {
     const issue = firstRhfValidationIssue(errors);
     if (!issue) return;
+    const field = issue.path[0];
+    if (useSettingsDirectory && typeof field === 'string' && Object.hasOwn(BASIC_VALIDATED_FIELDS, field)) {
+      const basicField = field as BasicValidatedField;
+      setEditError({
+        basicField,
+        section: 'basic',
+        text: t('pages.inbounds.toasts.checkBasicField', { field: t(BASIC_VALIDATED_FIELDS[basicField]) }),
+      });
+      return;
+    }
     reportError(formatInboundIssue(issue, methods.getValues(), t), tabForValidationPath(issue.path));
   });
 
@@ -1457,7 +1483,7 @@ export default function InboundFormModal({
                 saveLabel={mode === 'add' ? t('create') : t('save')}
                 saving={saving}
                 onSave={submit}
-                error={editError}
+                error={visibleEditError}
               />
             </MobileChoiceContext>
           </FormProvider>

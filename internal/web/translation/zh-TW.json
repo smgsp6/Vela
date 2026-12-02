@@ -474,6 +474,7 @@
         "scanRealityTargetPrivate": "目標可用，但位於內網/本機網路中。",
         "invalidClientField": "使用者 {client}：欄位 {field} — {reason}",
         "invalidField": "{field} — {reason}",
+        "checkBasicField": "請檢查{field}",
         "invalidCertificate": "第 {index} 組 TLS 憑證：{reason}",
         "moreIssues": "{message}  (另有 {count} 項)"
       },

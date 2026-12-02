@@ -1041,10 +1041,18 @@ try {
     await shareAddress.blur();
     const beforeBasic = posts.filter((post) => post.key === 'inbounds/add').length;
     await editSave.click();
-    await editor.getByRole('alert').filter({ hasText: '不带协议和端口' }).first().waitFor();
+    const shareError = basic.locator('.ant-form-item-explain-error').filter({ hasText: '不带协议和端口' });
+    await shareError.waitFor();
+    assert.equal(await shareAddress.getAttribute('aria-invalid'), 'true');
+    assert.equal(await editor.locator('.vela-inbound-settings-feedback').count(), 0);
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
+    await backToCreate();
+    await editSave.click();
+    await editor.getByRole('alert').filter({ hasText: '请检查自定义分享地址' }).waitFor();
+    await openSection('basic');
     await shareAddress.fill('edge.example.invalid');
     await shareAddress.blur();
+    await shareError.waitFor({ state: 'hidden' });
     await sort.fill('3');
     await sort.blur();
     await exclude.click();
@@ -1071,6 +1079,7 @@ try {
     await expiry.fill(expiryInput);
     await expiry.blur();
     await backToCreate();
+    assert.equal(await editor.locator('.vela-inbound-settings-feedback').count(), 0);
     await openSection('basic');
     assert.equal(await shareAddress.inputValue(), 'edge.example.invalid');
     assert.equal(await resetDay.inputValue(), '23');

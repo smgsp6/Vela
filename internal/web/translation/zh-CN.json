@@ -493,6 +493,7 @@
         "scanRealityTargetPrivate": "目标可用，但位于内网/本地网络中。",
         "invalidClientField": "用户 {client}：字段 {field} — {reason}",
         "invalidField": "{field} — {reason}",
+        "checkBasicField": "请检查{field}",
         "invalidCertificate": "第 {index} 组 TLS 证书：{reason}",
         "moreIssues": "{message}  (另有 {count} 项)"
       },
