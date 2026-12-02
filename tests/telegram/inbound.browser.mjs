@@ -1525,7 +1525,36 @@ try {
     assert.equal(await sniffingTargets.count(), 0);
     await page.screenshot({ path: output + '/' + theme + '-sniffing-disabled.png', animations: 'disabled' });
     await sniffingEnabled.click();
-    assert.deepEqual(await sniffingTargets.getByRole('button').allTextContents(), ['HTTP', 'TLS', 'QUIC', 'FakeDNS']);
+    const targetButtons = sniffingTargets.getByRole('button');
+    assert.deepEqual(await targetButtons.allTextContents(), ['HTTP', 'TLS', 'QUIC', 'FakeDNS']);
+    const checkTargetSpacing = async () => {
+      const measurements = await targetButtons.evaluateAll((buttons) => buttons.map((button) => {
+        const box = button.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        const text = range.getBoundingClientRect();
+        const style = getComputedStyle(button);
+        return {
+          label: button.textContent,
+          left: text.left - box.left - parseFloat(style.borderLeftWidth),
+          right: box.right - text.right - parseFloat(style.borderRightWidth),
+          top: box.top,
+          inside: box.left >= 12 && box.right <= 378,
+        };
+      }));
+      assert.equal(new Set(measurements.map(({ top }) => top)).size, 1);
+      for (const item of measurements) {
+        assert.ok(item.inside && item.left >= 10 - 0.03 && item.right >= 10 - 0.03 &&
+          Math.abs(item.left - item.right) < 1, JSON.stringify(item));
+      }
+      return measurements;
+    };
+    const selectedTargetSpacing = await checkTargetSpacing();
+    const fakeDnsTarget = sniffingTargets.getByRole('button', { name: 'FakeDNS', exact: true });
+    await fakeDnsTarget.click();
+    assert.equal(await fakeDnsTarget.getAttribute('aria-pressed'), 'false');
+    assert.deepEqual(await checkTargetSpacing(), selectedTargetSpacing);
+    await fakeDnsTarget.click();
     const quicTarget = sniffingTargets.getByRole('button', { name: 'QUIC', exact: true });
     assert.equal(await quicTarget.getAttribute('aria-pressed'), 'true');
     await quicTarget.click();

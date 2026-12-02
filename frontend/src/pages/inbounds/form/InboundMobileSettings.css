@@ -397,23 +397,25 @@
 
 .vela-sniffing-options {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
   gap: 6px;
 }
 
 .vela-sniffing-options button {
-  padding-inline: 4px;
+  padding-inline: 10px;
   border: 1px solid var(--vi-border);
   background: transparent;
+  font-weight: 650;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .vela-sniffing-options button[aria-pressed="true"] {
   background: var(--vi-raised);
   border-color: var(--vi-muted);
-  font-weight: 650;
 }
 
-@media (max-width: 350px) {
+@media (max-width: 360px) {
   .vela-sniffing-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
