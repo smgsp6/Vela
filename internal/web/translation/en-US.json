@@ -812,6 +812,21 @@
           "listen": "Inbound listen",
           "custom": "Custom"
         },
+        "mobileSecurity": {
+          "targetHint": "Include a port, for example example.com:443.",
+          "handshake": "Handshake",
+          "handshakeHint": "TLS versions, ciphers and ALPN",
+          "peer": "Peer verification",
+          "peerHint": "Certificate pins and server name",
+          "certificateHint": "Certificate files and contents",
+          "echHint": "Encrypted ClientHello keys and connection",
+          "keys": "Keys and Short IDs",
+          "keysHint": "Key pairs, Short IDs and signatures",
+          "realityOptions": "Connection options",
+          "realityOptionsHint": "Protocol version, client versions and tracing",
+          "limitsHint": "Download and upload limits",
+          "watchHint": "Automatic switching and backup targets"
+        },
         "mobileStream": {
           "network": "Transport type",
           "connection": "Connection settings",

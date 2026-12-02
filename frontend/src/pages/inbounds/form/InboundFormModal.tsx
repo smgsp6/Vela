@@ -38,7 +38,7 @@ import {
   message,
 } from 'antd';
 import Select, { MobileChoiceContext } from '@/components/form/FormSelect';
-import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
+import { Controller, FormProvider, useForm, useWatch, type FieldPath } from 'react-hook-form';
 
 import { HttpUtil, NumberFormatter, RandomUtil, SizeFormatter, Wireguard } from '@/utils';
 import type { RealityScanResult, RealityWatchEntry } from '@/generated/types';
@@ -115,6 +115,7 @@ import {
   XhttpForm,
 } from './transport';
 import { RealityForm, TlsForm } from './security';
+import { securityPageLabel } from './security/MobileSecurityPanels';
 import { useSecurityActions } from './useSecurityActions';
 import { useInboundFallbacks } from './useInboundFallbacks';
 import FallbacksCard from './FallbacksCard';
@@ -324,6 +325,7 @@ export default function InboundFormModal({
     invalidStreamTemplate?: boolean;
     invalidJsonSlice?: string;
     basicField?: BasicValidatedField;
+    securityField?: FieldPath<InboundFormValues>;
   } | null>(null);
   const trackAdvancedDraft = (key: string) => useSettingsDirectory
     ? (invalid: boolean) => {
@@ -337,8 +339,10 @@ export default function InboundFormModal({
   const editBasicDetail = activeTab === 'basic' ? editDetail : undefined;
   const setActiveTab = onEditSectionChange ?? setLocalTab;
   const basicErrorField = editError?.basicField;
-  const visibleEditError = basicErrorField &&
-    ((activeTab === 'basic' && editBasicDetail) || !fieldErrors[basicErrorField]) ? null : editError;
+  const basicErrorResolved = basicErrorField &&
+    ((activeTab === 'basic' && editBasicDetail) || !fieldErrors[basicErrorField]);
+  const securityErrorResolved = editError?.securityField && !methods.getFieldState(editError.securityField).invalid;
+  const visibleEditError = basicErrorResolved || securityErrorResolved ? null : editError;
   const {
     fallbacks,
     hasStoredFallbacks,
@@ -802,7 +806,13 @@ export default function InboundFormModal({
       });
       return;
     }
-    reportError(formatInboundIssue(issue, methods.getValues(), t), tabForValidationPath(issue.path));
+    const section = tabForValidationPath(issue.path);
+    const text = formatInboundIssue(issue, methods.getValues(), t);
+    if (useSettingsDirectory && section === 'security') {
+      setEditError({ text, section, securityField: issue.path.join('.') as FieldPath<InboundFormValues> });
+      return;
+    }
+    reportError(text, section);
   });
 
   function submit() {
@@ -1645,27 +1655,53 @@ export default function InboundFormModal({
   const tlsOk = canEnableTls({ protocol, streamSettings: { network, security } });
   const realityOk = canEnableReality({ protocol, streamSettings: { network, security } });
   const tlsOnly = protocol === Protocols.HYSTERIA || protocol === Protocols.MASQUE;
+  const securityLabel = t('pages.inbounds.securityTab');
+  const activeSecurityLabel = activeTab === 'security' ? securityPageLabel(security, editDetail) : undefined;
+  const securityDetail = activeSecurityLabel && editDetail ? {
+    key: editDetail,
+    label: t(activeSecurityLabel),
+    back: () => onDetailChange?.(''),
+    complete: async () => onDetailChange?.(''),
+  } : undefined;
+  const securityNavigation = useSettingsDirectory
+    ? { active: securityDetail?.key, onOpen: (key: string) => onDetailChange?.(key) }
+    : undefined;
 
   const securityTab = (
     <>
-      <Form.Item
-        label={<span id={`${uid}-security-label`}>{t('pages.inbounds.securityTab')}</span>}
-      >
-        <Radio.Group
-          aria-labelledby={`${uid}-security-label`}
-          value={security}
-          buttonStyle="solid"
-          disabled={!tlsOk}
-          onChange={(e) => onSecurityChange(e.target.value)}
-        >
-          {!tlsOnly && <Radio.Button value="none">{t('none')}</Radio.Button>}
-          <Radio.Button value="tls">TLS</Radio.Button>
-          {realityOk && <Radio.Button value="reality">Reality</Radio.Button>}
-        </Radio.Group>
-      </Form.Item>
+      {useSettingsDirectory ? !securityDetail && (
+        <div className="vela-basic-fields vela-security-modes" role="group" aria-label={securityLabel}>
+          {[
+            ...(!tlsOnly ? [{ value: 'none', label: t('none') }] : []),
+            { value: 'tls', label: 'TLS' },
+            ...(realityOk ? [{ value: 'reality', label: 'REALITY' }] : []),
+          ].map(({ value, label }) => (
+            <button type="button" className="vela-protocol-action" key={value} data-security-mode={value}
+              aria-pressed={value === security} disabled={saving || !tlsOk}
+              onClick={() => { if (value !== security) void onSecurityChange(value); }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Form.Item label={<span id={`${uid}-security-label`}>{securityLabel}</span>}>
+          <Radio.Group
+            aria-labelledby={`${uid}-security-label`}
+            value={security}
+            buttonStyle="solid"
+            disabled={!tlsOk}
+            onChange={(e) => onSecurityChange(e.target.value)}
+          >
+            {!tlsOnly && <Radio.Button value="none">{t('none')}</Radio.Button>}
+            <Radio.Button value="tls">TLS</Radio.Button>
+            {realityOk && <Radio.Button value="reality">Reality</Radio.Button>}
+          </Radio.Group>
+        </Form.Item>
+      )}
 
       {security === 'tls' && (
         <TlsForm
+          navigation={securityNavigation}
           saving={saving}
           setCertFromPanel={setCertFromPanel}
           clearCertFiles={clearCertFiles}
@@ -1678,6 +1714,7 @@ export default function InboundFormModal({
 
       {security === 'reality' && (
         <RealityForm
+          navigation={securityNavigation}
           saving={saving}
           scanning={scanning}
           scanResult={scanResult}
@@ -1895,7 +1932,11 @@ export default function InboundFormModal({
 
   const mobileSections = sections.map(({ children, ...section }) => ({
     ...section,
-    children: ['basic', 'protocol', 'stream'].includes(section.key) ? children : <Form colon={false} layout="vertical">{children}</Form>,
+    children: ['basic', 'protocol', 'stream'].includes(section.key)
+      ? children
+      : <Form className={section.key === 'security' ? 'vela-security-content' : undefined} colon={false} layout="vertical">
+          {children}
+        </Form>,
   }));
 
   return (
@@ -1911,7 +1952,7 @@ export default function InboundFormModal({
                 onClose={onClose}
                 activeKey={activeTab}
                 creating={mode === 'add'}
-                detail={mobileDetail ?? protocolDetail ?? streamDetail}
+                detail={mobileDetail ?? protocolDetail ?? streamDetail ?? securityDetail}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}
                 saveLabel={mode === 'add' ? t('create') : t('save')}

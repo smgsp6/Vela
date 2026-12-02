@@ -385,9 +385,52 @@
   outline-offset: -2px;
 }
 
-.vela-inbound-settings .vela-inbound-app-fields:is([data-section='basic'], [data-section='protocol'], [data-section='stream']) {
+.vela-inbound-settings .vela-inbound-app-fields:is([data-section='basic'], [data-section='protocol'], [data-section='stream'], [data-section='security']) {
   border: 0;
   background: transparent;
+}
+
+.vela-security-content {
+  display: grid;
+  gap: var(--vela-flow-gap);
+}
+
+.vela-security-modes {
+  display: flex;
+  gap: 4px;
+  min-block-size: var(--vela-list-row);
+  padding: 3px;
+}
+
+.vela-security-modes button {
+  flex: 1;
+  background: transparent;
+  font-size: var(--vela-list-font);
+}
+
+.vela-security-modes button[aria-pressed="true"] {
+  background: var(--vi-raised);
+  font-weight: 650;
+}
+
+.vela-inbound-settings .vela-security-content .ant-form-item-label > label {
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-security-content :is(.ant-btn, .ant-radio-button-wrapper, .ant-select-selector, .ant-input-number-input) {
+  min-block-size: 44px;
+}
+
+.vela-security-content .ant-radio-button-wrapper {
+  display: inline-flex;
+  align-items: center;
+}
+
+.vela-security-content .ant-alert {
+  border: 0;
+  background: var(--vi-raised);
 }
 
 .vela-basic-field {

@@ -16,6 +16,7 @@ import {
 import Select from '@/components/form/FormSelect';
 import {
   CloudDownloadOutlined,
+  DownOutlined,
   FileProtectOutlined,
   MinusOutlined,
   PlusOutlined,
@@ -33,6 +34,8 @@ import {
   UTLS_FINGERPRINT,
 } from '@/schemas/primitives';
 import { SockoptStreamSettingsSchema } from '@/schemas/protocols/stream/sockopt';
+import { StreamFieldCard, streamNumber, streamSelect, streamText, streamToggle } from '../transport/MobileStreamFields';
+import MobileSecurityPanels, { type SecurityNavigation } from './MobileSecurityPanels';
 
 const { TextArea } = Input;
 
@@ -42,6 +45,7 @@ const CERT_LINES_TRANSFORM = {
 };
 
 interface TlsFormProps {
+  navigation?: SecurityNavigation;
   saving: boolean;
   setCertFromPanel: (certName: number) => void;
   clearCertFiles: (certName: number) => void;
@@ -52,6 +56,7 @@ interface TlsFormProps {
 }
 
 interface CertRowProps {
+  mobile: boolean;
   index: number;
   total: number;
   saving: boolean;
@@ -61,6 +66,7 @@ interface CertRowProps {
 }
 
 function CertRow({
+  mobile,
   index,
   total,
   saving,
@@ -71,7 +77,7 @@ function CertRow({
   const { t } = useTranslation();
   const { control, setValue } = useFormContext();
   const managedCertId = useId();
-  const certPath = `streamSettings.tlsSettings.certificates.${index}`;
+  const certPath = `streamSettings.tlsSettings.certificates.${index}` as const;
   const nodeId = useWatch({ control, name: 'nodeId' });
   const useFile = useWatch({
     control,
@@ -87,6 +93,78 @@ function CertRow({
   );
   const ready = managed?.filter((cert) => cert.path);
   const certificateFile = useWatch({ control, name: `${certPath}.certificateFile` });
+  const selectedManaged = ready?.find((cert) => cert.path === certificateFile)?.domain;
+  const useManagedCertificate = (domain: string) => {
+    const cert = ready?.find((entry) => entry.domain === domain);
+    if (!cert?.path) return;
+    setValue(`${certPath}.certificateFile`, cert.path, { shouldDirty: true });
+    setValue(`${certPath}.keyFile`, cert.path, { shouldDirty: true });
+    setValue(`${certPath}.oneTimeLoading`, false, { shouldDirty: true });
+    setValue('streamSettings.tlsSettings.serverName', domain, { shouldDirty: true });
+  };
+  if (mobile) {
+    const certificateLabel = `${t('certificate')} ${index + 1}`;
+    const textOptions = {
+      multiline: true,
+      transformText: CERT_LINES_TRANSFORM.output,
+      formatText: (value: unknown) => {
+        const text = CERT_LINES_TRANSFORM.input(value);
+        return typeof text === 'string' ? text : '';
+      },
+    };
+    return (
+      <section aria-label={certificateLabel} className="vela-protocol-list">
+        {total > 1 && <h2 className="vela-stream-subtitle">{certificateLabel}</h2>}
+        <div className="vela-basic-fields vela-security-modes" role="group" aria-label={certificateLabel}>
+          {[true, false].map((file) => (
+            <button key={String(file)} type="button" className="vela-protocol-action"
+              data-certificate-source={file ? 'file' : 'content'}
+              aria-pressed={file === Boolean(useFile)}
+              onClick={() => setValue(`${certPath}.useFile`, file, { shouldDirty: true })}>
+              {t(file ? 'pages.inbounds.certificatePath' : 'pages.inbounds.certificateContent')}
+            </button>
+          ))}
+        </div>
+        <div className={useFile ? 'vela-inline-settings' : undefined}>
+          <StreamFieldCard>
+            {streamText(`${certPath}.${useFile ? 'certificateFile' : 'certificate'}`,
+              t('pages.inbounds.publicKey'), useFile ? undefined : textOptions)}
+            {streamText(`${certPath}.${useFile ? 'keyFile' : 'key'}`,
+              t('pages.inbounds.privatekey'), useFile ? undefined : textOptions)}
+            {useFile && ready && ready.length > 0 && (
+              <div className="vela-basic-field" data-kind="select">
+                <label htmlFor={managedCertId}>{t('pages.certificates.select')}</label>
+                <div className="vela-basic-select">
+                  <select id={managedCertId} value={selectedManaged ?? ''} onChange={(event) =>
+                    useManagedCertificate(event.currentTarget.value)}>
+                    <option value="" disabled>{t('pages.certificates.select')}</option>
+                    {ready.map(({ domain }) => <option key={domain} value={domain}>{domain}</option>)}
+                  </select>
+                  <DownOutlined aria-hidden />
+                </div>
+              </div>
+            )}
+            {useFile && <div className="vela-protocol-actions">
+              <button type="button" className="vela-protocol-action" disabled={saving} onClick={() => setCertFromPanel(index)}>
+                {t('pages.inbounds.setDefaultCert')}
+              </button>
+              <button type="button" className="vela-protocol-action" disabled={saving} onClick={() => clearCertFiles(index)}>
+                {t('clear')}
+              </button>
+            </div>}
+          </StreamFieldCard>
+        </div>
+        <StreamFieldCard>
+          {streamNumber(`${certPath}.ocspStapling`, 'OCSP Stapling (s)', { min: 0 })}
+          {streamToggle(`${certPath}.oneTimeLoading`, t('pages.inbounds.form.oneTimeLoading'))}
+          {streamSelect(`${certPath}.usage`, t('pages.inbounds.form.usageOption'),
+            Object.values(USAGE_OPTION).map((value) => ({ value, label: value })))}
+          {usage === 'issue' && streamToggle(`${certPath}.buildChain`, t('pages.inbounds.form.buildChain'))}
+        </StreamFieldCard>
+        {total > 1 && <button type="button" className="vela-protocol-action" onClick={onRemove}>{t('remove')}</button>}
+      </section>
+    );
+  }
   return (
     <div>
       <FormField
@@ -123,17 +201,10 @@ function CertRow({
             <Form.Item label={t('pages.certificates.select')} htmlFor={managedCertId}>
               <NativeSelect
                 id={managedCertId}
-                value={ready.find((cert) => cert.path === certificateFile)?.domain}
+                value={selectedManaged}
                 placeholder={t('pages.certificates.select')}
                 options={ready.map((cert) => ({ value: cert.domain, label: cert.domain }))}
-                onChange={(domain) => {
-                  const cert = ready.find((entry) => entry.domain === domain);
-                  if (!cert?.path) return;
-                  setValue(`${certPath}.certificateFile`, cert.path, { shouldDirty: true });
-                  setValue(`${certPath}.keyFile`, cert.path, { shouldDirty: true });
-                  setValue(`${certPath}.oneTimeLoading`, false, { shouldDirty: true });
-                  setValue('streamSettings.tlsSettings.serverName', domain, { shouldDirty: true });
-                }}
+                onChange={useManagedCertificate}
               />
             </Form.Item>
           )}
@@ -339,6 +410,7 @@ function EchKeySection({ saving, getNewEchCert, clearEchCert }: EchKeySectionPro
 }
 
 export default function TlsForm({
+  navigation,
   saving,
   setCertFromPanel,
   clearCertFiles,
@@ -362,11 +434,15 @@ export default function TlsForm({
   // An empty fingerprint is fine: share links pin it to unsafe whenever cs is set.
   const cipherSuitesIgnoredByClients =
     Boolean(cipherSuites) && Boolean(fingerprint) && fingerprint !== UTLS_FINGERPRINT.UTLS_UNSAFE;
-  return (
+  const sniField = (
     <>
       <FormField name={['streamSettings', 'tlsSettings', 'serverName']} label="SNI">
         <Input placeholder={t('pages.inbounds.form.serverNameIndication')} />
       </FormField>
+    </>
+  );
+  const versions = (
+    <>
       <FormField
         name={['streamSettings', 'tlsSettings', 'cipherSuites']}
         label={t('pages.inbounds.form.cipherSuites')}
@@ -398,6 +474,10 @@ export default function TlsForm({
           </FormField>
         </Space.Compact>
       </Form.Item>
+    </>
+  );
+  const fingerprintField = (
+    <>
       <FormField name={['streamSettings', 'tlsSettings', 'settings', 'fingerprint']} label="uTLS">
         <NativeSelect
           options={[
@@ -406,6 +486,10 @@ export default function TlsForm({
           ]}
         />
       </FormField>
+    </>
+  );
+  const handshakeFields = (
+    <>
       <FormField name={['streamSettings', 'tlsSettings', 'alpn']} label="ALPN">
         <Select
           mode="multiple"
@@ -452,40 +536,43 @@ export default function TlsForm({
       >
         <Switch />
       </FormField>
-
+    </>
+  );
+  const appendCertificate = () => append({
+    useFile: true,
+    certificateFile: '',
+    keyFile: '',
+    certificate: [],
+    key: [],
+    ocspStapling: 0,
+    oneTimeLoading: false,
+    usage: 'encipherment',
+    buildChain: false,
+  });
+  const certificateRows = fields.map((field, idx) => (
+    <CertRow
+      key={field.id}
+      mobile={Boolean(navigation)}
+      index={idx}
+      total={fields.length}
+      saving={saving}
+      onRemove={() => remove(idx)}
+      setCertFromPanel={setCertFromPanel}
+      clearCertFiles={clearCertFiles}
+    />
+  ));
+  const certificates = (
+    <>
       <Form.Item label={t('certificate')}>
-        <Button
-          aria-label={t('add')}
-          type="primary"
-          size="small"
-          onClick={() =>
-            append({
-              useFile: true,
-              certificateFile: '',
-              keyFile: '',
-              certificate: [],
-              key: [],
-              ocspStapling: 0,
-              oneTimeLoading: false,
-              usage: 'encipherment',
-              buildChain: false,
-            })
-          }
-        >
+        <Button aria-label={t('add')} type="primary" size="small" onClick={appendCertificate}>
           <PlusOutlined aria-hidden />
         </Button>
       </Form.Item>
-      {fields.map((field, idx) => (
-        <CertRow
-          key={field.id}
-          index={idx}
-          total={fields.length}
-          saving={saving}
-          onRemove={() => remove(idx)}
-          setCertFromPanel={setCertFromPanel}
-          clearCertFiles={clearCertFiles}
-        />
-      ))}
+      {certificateRows}
+    </>
+  );
+  const keyLog = (
+    <>
       <FormField
         name={['streamSettings', 'tlsSettings', 'masterKeyLog']}
         label={t('pages.inbounds.form.masterKeyLog')}
@@ -493,8 +580,16 @@ export default function TlsForm({
       >
         <Input placeholder="/path/to/sslkeylog.txt" />
       </FormField>
+    </>
+  );
+  const echFields = (
+    <>
       <EchSockoptSection />
       <EchKeySection saving={saving} getNewEchCert={getNewEchCert} clearEchCert={clearEchCert} />
+    </>
+  );
+  const peerFields = (
+    <>
       <Form.Item
         htmlFor={`${uid}-pinnedPeerCertSha256`}
         label={t('pages.inbounds.form.pinnedPeerCertSha256')}
@@ -541,6 +636,44 @@ export default function TlsForm({
       >
         <Input placeholder="example.com" />
       </FormField>
+    </>
+  );
+
+  if (navigation) {
+    return (
+      <MobileSecurityPanels mode="tls" navigation={navigation} saving={saving}
+        primary={
+          <div className="vela-inline-settings">
+            <StreamFieldCard>
+              {streamText('streamSettings.tlsSettings.serverName', 'SNI', {
+                placeholder: t('pages.inbounds.form.serverNameIndication'),
+              })}
+              {streamSelect('streamSettings.tlsSettings.settings.fingerprint', 'uTLS', [
+                { value: '', label: t('none') },
+                ...Object.values(UTLS_FINGERPRINT).map((value) => ({ value, label: value })),
+              ])}
+            </StreamFieldCard>
+          </div>
+        }
+        panels={{
+          certificates: <div className="vela-protocol-list">
+            {certificateRows}
+            <button type="button" className="vela-protocol-action" onClick={appendCertificate} disabled={saving}>
+              <PlusOutlined aria-hidden /> {t('add')}
+            </button>
+          </div>,
+          handshake: <div className="vela-basic-fields">{versions}{handshakeFields}{keyLog}</div>,
+          peer: <div className="vela-basic-fields">{peerFields}</div>,
+          ech: <div className="vela-basic-fields">{echFields}</div>,
+        }}
+      />
+    );
+  }
+
+  return (
+    <>
+      {sniField}{versions}{fingerprintField}{handshakeFields}
+      {certificates}{keyLog}{echFields}{peerFields}
     </>
   );
 }

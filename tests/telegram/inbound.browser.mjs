@@ -49,6 +49,7 @@ const fixtures = {
   'clients/groups': [{ name: '演示分组' }],
   'inbounds/1/fallbacks': [],
   'inbounds/allLinks': ['vela-synthetic-export-one', 'vela-synthetic-export-two'],
+  'server/getNewX25519Cert': { privateKey: 'synthetic-private-draft', publicKey: 'synthetic-public-draft' },
   'server/scanRealityTargets': [{
     target: 'preview.example.invalid:443',
     feasible: true,
@@ -941,6 +942,19 @@ try {
       assert.match(await streamLink('network').textContent(), new RegExp(label));
     };
     const protocolSections = {};
+    const securityMode = (key) => editor.locator(`[data-security-mode="${key}"]:visible`);
+    const openSecurityDetail = async (key) => {
+      await editor.locator(`[data-security-link="${key}"]`).click();
+      const panel = editor.locator(`[data-security-detail="${key}"]:visible`);
+      await panel.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('field'), key);
+      return panel;
+    };
+    const closeSecurityDetail = async (action = editBack) => {
+      await action.click();
+      await page.waitForURL('**/panel/inbounds/new/security');
+      await editor.locator('.vela-security-modes').waitFor();
+    };
     for (let index = 0; index < 14; index += 1) {
       const name = (await options.nth(index).textContent()).trim();
       await options.nth(index).click();
@@ -1096,10 +1110,52 @@ try {
             await closeProtocolGroup();
           }
         }
+        if (key === 'security' && ['hysteria', 'masque'].includes(name)) {
+          assert.equal(await securityMode('none').count(), 0, name);
+          assert.equal(await securityMode('reality').count(), 0, name);
+          assert.equal(await securityMode('tls').getAttribute('aria-pressed'), 'true', name);
+        }
         if (name.toLowerCase() === 'vless' && key === 'security') {
-          const securityOption = (value) => section.locator('.ant-radio-button-wrapper').filter({ hasText: value });
-          await securityOption(/^Reality$/).click();
-          await section.getByRole('button', { name: '查找备用', exact: true }).click();
+          await securityMode('reality').click();
+          const realityTarget = section.getByRole('textbox', { name: '目标', exact: true });
+          await realityTarget.waitFor();
+          await realityTarget.fill('preview.example.invalid');
+          await realityTarget.blur();
+          const addCount = posts.filter(({ key }) => key === 'inbounds/add').length;
+          await editSave.click();
+          await section.locator('[aria-invalid="true"]').filter({ visible: true }).first().waitFor();
+          assert.equal(posts.filter(({ key }) => key === 'inbounds/add').length, addCount);
+          await realityTarget.fill('preview.example.invalid:443');
+          await realityTarget.blur();
+          await page.screenshot({ path: output + '/' + theme + '-security-reality.png', animations: 'disabled' });
+          const keys = await openSecurityDetail('keys');
+          const privateKey = keys.getByLabel('私钥', { exact: true });
+          assert.equal(await privateKey.getAttribute('type'), 'password');
+          await privateKey.fill('synthetic-private-draft');
+          await privateKey.blur();
+          await keys.getByRole('button', { name: /显示.*私钥/ }).click();
+          assert.equal(await privateKey.getAttribute('type'), 'text');
+          await closeSecurityDetail();
+          await openSecurityDetail('keys');
+          assert.equal(await privateKey.inputValue(), 'synthetic-private-draft');
+          assert.equal(await privateKey.getAttribute('type'), 'password');
+          await closeSecurityDetail(editSave);
+          const limits = await openSecurityDetail('fallback-limits');
+          const directions = await limits.getByRole('region').evaluateAll((regions) =>
+            regions.map((region) => region.getAttribute('aria-label')));
+          assert.deepEqual(directions, ['限制 Fallback 下载', '限制 Fallback 上传']);
+          const threshold = limits.getByRole('spinbutton', { name: '起始字节数', exact: true }).first();
+          await threshold.fill('1234');
+          await threshold.blur();
+          await closeSecurityDetail(editSave);
+          await openSecurityDetail('fallback-limits');
+          assert.equal(await threshold.inputValue(), '1234');
+          await closeSecurityDetail();
+          const watch = await openSecurityDetail('watch');
+          await watch.getByText(/它们会随入站一起保存/).waitFor();
+          await closeSecurityDetail();
+          assert.equal(await realityTarget.inputValue(), 'preview.example.invalid:443');
+          await section.getByRole('button', { name: '查找目标', exact: true }).click();
           const reviewPage = page.locator('.vela-inbound-page-host .vela-inbound-dialog');
           const result = reviewPage.locator('.vela-inbound-result-card');
           await result.getByText('preview.example.invalid:443', { exact: true }).waitFor();
@@ -1166,7 +1222,8 @@ try {
           await result.waitFor();
           await result.getByRole('button', { name: '使用', exact: true }).click();
           await reviewPage.waitFor({ state: 'hidden' });
-          await section.locator('.vela-inbound-result-card').getByText('preview.example.invalid:443', { exact: true }).waitFor();
+          assert.equal(await realityTarget.inputValue(), 'preview.example.invalid:443');
+          await section.getByText('Synthetic certificate (Synthetic issuer)', { exact: true }).waitFor();
           await backToCreate();
           await openSection('protocol');
           const fallbacks = await openProtocolGroup('fallbacks');
@@ -1192,7 +1249,7 @@ try {
           await closeProtocolGroup();
           await backToCreate();
           await openSection('security');
-          await securityOption(/^无$/).click();
+          await securityMode('none').click();
         }
         await backToCreate();
       }
@@ -1395,25 +1452,61 @@ try {
     assert.equal(await wsPath.inputValue(), '/vela-preview');
     await backToCreate();
     const security = await openSection('security');
-    await security.locator('.ant-radio-button-wrapper').filter({ hasText: /^TLS$/ }).click();
+    await securityMode('tls').click();
     const sni = security.getByRole('textbox', { name: 'SNI', exact: true });
     await sni.fill('vela.example.invalid');
     await sni.blur();
+    const securityGeometry = await security.evaluate((surface) => {
+      const modes = surface.querySelector('.vela-security-modes');
+      const links = [...surface.querySelectorAll('[data-security-link]')];
+      const modeButtons = [...modes.querySelectorAll('button')];
+      return {
+        modes: modeButtons.map((button) => button.getBoundingClientRect().height),
+        gap: links[1].getBoundingClientRect().top - links[0].getBoundingClientRect().bottom,
+        entries: links.map((link) => link.getBoundingClientRect().height),
+      };
+    });
+    assert.ok(securityGeometry.modes.every((height) => height >= 44));
+    assert.equal(securityGeometry.gap, 12);
+    assert.deepEqual(securityGeometry.entries, [68, 68, 68, 68]);
     await page.screenshot({ path: output + '/' + theme + '-security.png', animations: 'disabled' });
-    if (await security.getByLabel('公钥', { exact: true }).count() === 0) {
-      await security.getByRole('button', { name: '添加', exact: true }).click();
-    }
-    const certificateMode = (label) => security.locator('.ant-radio-button-wrapper').filter({ hasText: label }).first();
-    const certificate = security.getByLabel('公钥', { exact: true }).first();
+    const certificates = await openSecurityDetail('certificates');
+    const certificateMode = (label) => certificates.getByRole('button', { name: label, exact: true }).first();
+    const certificate = certificates.getByLabel('公钥', { exact: true }).first();
     await certificate.fill('/etc/vela-fixture/cert.pem');
     await certificate.blur();
     await certificateMode('文件内容').click();
     assert.equal(await certificate.evaluate((field) => field.tagName), 'TEXTAREA');
     await certificate.fill('synthetic certificate text');
-    await certificate.blur();
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await editBack.click();
+    assert.equal(await certificates.isVisible(), true);
+    assert.equal(await certificate.evaluate((field) => field === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     await certificateMode('文件路径').click();
     assert.equal(await certificate.inputValue(), '/etc/vela-fixture/cert.pem');
-    await security.locator('.ant-radio-button-wrapper').filter({ hasText: /^无$/ }).click();
+    await certificateMode('文件内容').click();
+    assert.equal(await certificate.inputValue(), 'synthetic certificate text');
+    await certificateMode('文件路径').click();
+    const keyFile = certificates.getByLabel('私钥', { exact: true }).first();
+    await keyFile.fill('/etc/vela-fixture/key.pem');
+    await keyFile.blur();
+    await certificates.getByRole('button', { name: '添加', exact: true }).click();
+    assert.equal(await certificates.getByLabel('公钥', { exact: true }).count(), 2);
+    await certificates.getByRole('button', { name: '移除', exact: true }).last().click();
+    assert.equal(await certificate.inputValue(), '/etc/vela-fixture/cert.pem');
+    assert.equal(await keyFile.inputValue(), '/etc/vela-fixture/key.pem');
+    await page.screenshot({ path: output + '/' + theme + '-security-certificates.png', animations: 'disabled' });
+    await closeSecurityDetail(editSave);
+    assert.equal(await sni.inputValue(), 'vela.example.invalid');
+    await openSecurityDetail('handshake');
+    await closeSecurityDetail();
+    await openSecurityDetail('peer');
+    await closeSecurityDetail();
+    await openSecurityDetail('ech');
+    await closeSecurityDetail();
     await backToCreate();
     const sniffing = await openSection('sniffing');
     await sniffing.getByRole('switch').first().click();
@@ -1464,6 +1557,10 @@ try {
     assert.equal(Number(createBody.get('expiryTime')), expiryMillis);
     const streamSettings = JSON.parse(createBody.get('streamSettings'));
     assert.equal(streamSettings.network, 'ws');
+    assert.equal(streamSettings.security, 'tls');
+    assert.equal(streamSettings.tlsSettings.serverName, 'vela.example.invalid');
+    assert.equal(streamSettings.tlsSettings.certificates[0].certificateFile, '/etc/vela-fixture/cert.pem');
+    assert.equal(streamSettings.tlsSettings.certificates[0].keyFile, '/etc/vela-fixture/key.pem');
     assert.equal(streamSettings.wsSettings.host, 'ws.example.invalid');
     assert.equal(streamSettings.wsSettings.path, '/vela-preview');
     assert.deepEqual(streamSettings.wsSettings.headers, { 'X-Vela-Example': 'synthetic-value' });

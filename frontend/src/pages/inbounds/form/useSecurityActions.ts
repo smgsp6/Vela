@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useRef, type Dispatch, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { UseFormReturn } from 'react-hook-form';
 import type { MessageInstance } from 'antd/es/message/interface';
@@ -43,6 +43,7 @@ export function useSecurityActions({
   const { t } = useTranslation();
   const setValue = methods.setValue as unknown as (name: string, value: unknown) => void;
   const getValues = methods.getValues as unknown as (name?: string) => unknown;
+  const securitySelection = useRef(0);
 
   const genRealityKeypair = async () => {
     setSaving(true);
@@ -338,6 +339,7 @@ export function useSecurityActions({
   };
 
   const onSecurityChange = async (next: string) => {
+    const selection = ++securitySelection.current;
     setScanResult(null);
     const current = (getValues('streamSettings') as Record<string, unknown>) ?? {};
     const cleaned: Record<string, unknown> = { ...current, security: next };
@@ -362,7 +364,10 @@ export function useSecurityActions({
       randomizeSpiderX();
       try {
         const msg = await HttpUtil.get('/panel/api/server/getNewX25519Cert');
-        if (msg?.success) {
+        if (msg?.success && securitySelection.current === selection &&
+            getValues('streamSettings.security') === 'reality' &&
+            !getValues('streamSettings.realitySettings.privateKey') &&
+            !getValues('streamSettings.realitySettings.settings.publicKey')) {
           const obj = msg.obj as { privateKey: string; publicKey: string };
           setValue('streamSettings.realitySettings.privateKey', obj.privateKey);
           setValue('streamSettings.realitySettings.settings.publicKey', obj.publicKey);

@@ -138,7 +138,9 @@ export default function InboundsPage() {
   const creating = formPage && newMatch !== null;
   const editId = formPage && editMatch ? Number(editMatch.params.inboundId) : null;
   const editSection = formPage ? formMatch?.params.section ?? '' : '';
-  const editDetail = ['basic', 'protocol', 'stream'].includes(editSection) ? new URLSearchParams(search).get('field') ?? '' : '';
+  const editDetail = ['basic', 'protocol', 'stream', 'security'].includes(editSection)
+    ? new URLSearchParams(search).get('field') ?? ''
+    : '';
   const editBase = creating ? '/inbounds/new' : `/inbounds/${editId}/edit`;
   const editHistory = navigationState as EditNavigation | null;
   const listViewport = useRef<HTMLElement>(null);

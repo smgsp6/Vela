@@ -812,6 +812,21 @@
         },
         "verifyPeerCertByName": "按名称验证对端证书",
         "autoFill": "自动填充",
+        "mobileSecurity": {
+          "targetHint": "目标须包含端口，例如 example.com:443。",
+          "handshake": "握手设置",
+          "handshakeHint": "TLS 版本、加密套件和 ALPN",
+          "peer": "对端验证",
+          "peerHint": "证书指纹与服务器名称",
+          "certificateHint": "证书文件和证书内容",
+          "echHint": "加密 ClientHello、密钥和连接",
+          "keys": "密钥与 Short ID",
+          "keysHint": "密钥对、Short ID 和签名",
+          "realityOptions": "连接选项",
+          "realityOptionsHint": "协议版本、客户端版本和日志",
+          "limitsHint": "下载与上传速率限制",
+          "watchHint": "自动替换和备用目标"
+        },
         "mobileStream": {
           "network": "传输方式",
           "connection": "连接参数",

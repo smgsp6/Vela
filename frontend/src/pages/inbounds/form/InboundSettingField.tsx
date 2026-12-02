@@ -14,7 +14,7 @@ export type SettingFieldProps = {
   rules?: UseControllerProps<InboundFormValues, FieldName>['rules'];
   disabled?: boolean;
 } & (
-  | { kind: 'text'; placeholder?: string; technical?: boolean; secret?: boolean; suggestions?: string[]; multiline?: boolean; onTextChange?: (value: string) => void; transformText?: (value: string) => unknown }
+  | { kind: 'text'; placeholder?: string; technical?: boolean; secret?: boolean; suggestions?: string[]; multiline?: boolean; onTextChange?: (value: string) => void; transformText?: (value: string) => unknown; formatText?: (value: unknown) => string }
   | { kind: 'number'; min?: number; max?: number; step?: number; scale?: number; placeholder?: string; initial?: number; constrainOnBlur?: boolean }
   | { kind: 'select'; options: readonly { value: string; label: string; disabled?: boolean }[]; onSelect?: (value: string) => void; clearOnEmpty?: boolean }
   | { kind: 'toggle'; defaultOn?: boolean; onToggle?: (value: boolean) => void }
@@ -22,14 +22,15 @@ export type SettingFieldProps = {
 );
 
 function SettingTextInput({
-  field, common, label, placeholder, technical, secret, suggestions, multiline, onTextChange, transformText,
+  field, common, label, placeholder, technical, secret, suggestions, multiline, onTextChange, transformText, formatText,
 }: Extract<SettingFieldProps, { kind: 'text' }> & {
   field: ControllerRenderProps<InboundFormValues, FieldName>;
   common: ComponentProps<'input'> & { id: string };
 }) {
   const { t } = useTranslation();
   const [revealed, setRevealed] = useState(false);
-  const value = typeof field.value === 'number' || typeof field.value === 'string' ? String(field.value) : '';
+  const value = formatText?.(field.value) ??
+    (typeof field.value === 'number' || typeof field.value === 'string' ? String(field.value) : '');
   const change = (value: string) => {
     field.onChange(transformText ? transformText(value) : value);
     onTextChange?.(value);

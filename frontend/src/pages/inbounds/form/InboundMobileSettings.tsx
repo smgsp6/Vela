@@ -27,6 +27,7 @@ interface SectionDrag {
 }
 
 const formControl = 'button, a, input, select, textarea, [role="button"], [contenteditable="true"]';
+const detailLink = '[data-basic-link], [data-protocol-link], [data-stream-link], [data-security-link]';
 
 export default function InboundMobileSettings({
   title,
@@ -48,7 +49,7 @@ export default function InboundMobileSettings({
   const directoryOffsets = useRef(new Map<string, number>());
   const activeIndex = sections.findIndex(({ key }) => key === activeKey);
   const opened = sections[activeIndex];
-  const inFlow = ['basic', 'protocol', 'stream'].includes(activeKey) || (creating && !opened);
+  const inFlow = ['basic', 'protocol', 'stream', 'security'].includes(activeKey) || (creating && !opened);
   const detailKey = detail?.key;
   const errorSection = sections.find(({ key }) => key === error?.section && key !== activeKey);
 
@@ -104,7 +105,7 @@ export default function InboundMobileSettings({
       if (event.touches.length !== 1 || savingNow.current ||
           document.documentElement.hasAttribute('data-vela-keyboard') ||
           !(target instanceof Element)) return;
-      if (target.closest(formControl) && !target.closest('[data-basic-link], [data-protocol-link], [data-stream-link]')) return;
+      if (target.closest(formControl) && !target.closest(detailLink)) return;
       const surface = target.closest<HTMLElement>('.vela-inbound-app-fields');
       const touch = event.touches[0];
       if (!surface || touch.clientX < 24 || touch.clientX > window.innerWidth - 24) return;
@@ -204,7 +205,7 @@ export default function InboundMobileSettings({
         className="vela-inbound-settings-scroll"
         ref={scrollRef}
         onClickCapture={(event) => {
-          if (event.target instanceof Element && event.target.closest('[data-basic-link], [data-protocol-link], [data-stream-link], [data-section-link]')) {
+          if (event.target instanceof Element && event.target.closest(`${detailLink}, [data-section-link]`)) {
             directoryOffsets.current.set(activeKey, event.currentTarget.scrollTop);
           }
         }}

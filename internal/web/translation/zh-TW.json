@@ -793,6 +793,21 @@
           "custom": "自訂"
         },
         "autoFill": "自動填入",
+        "mobileSecurity": {
+          "targetHint": "目標須包含連接埠，例如 example.com:443。",
+          "handshake": "交握設定",
+          "handshakeHint": "TLS 版本、加密套件和 ALPN",
+          "peer": "對端驗證",
+          "peerHint": "憑證指紋與伺服器名稱",
+          "certificateHint": "憑證檔案和憑證內容",
+          "echHint": "加密 ClientHello、金鑰和連線",
+          "keys": "金鑰與 Short ID",
+          "keysHint": "金鑰對、Short ID 和簽章",
+          "realityOptions": "連線選項",
+          "realityOptionsHint": "協定版本、客戶端版本和日誌",
+          "limitsHint": "下載與上傳速率限制",
+          "watchHint": "自動替換和備用目標"
+        },
         "mobileStream": {
           "network": "傳輸方式",
           "connection": "連線參數",

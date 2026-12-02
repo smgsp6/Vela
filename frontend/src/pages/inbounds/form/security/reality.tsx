@@ -1,5 +1,5 @@
 import { NativeSelect } from '@/components/form/NativeSelect';
-import { useContext, useState, useId } from 'react';
+import { useState, useId } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
@@ -14,8 +14,7 @@ import {
   Space,
   Switch,
 } from 'antd';
-import Select, { MobileChoiceContext } from '@/components/form/FormSelect';
-import InboundSubsectionLinks from '@/pages/inbounds/InboundSubsectionLinks';
+import Select from '@/components/form/FormSelect';
 import { RadarChartOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 
@@ -29,12 +28,15 @@ import {
 } from '@/lib/xray/stream-wire-normalize';
 import type { RealityScanResult, RealityWatchEntry } from '@/generated/types';
 import type { MessageInstance } from 'antd/es/message/interface';
+import { StreamFieldCard, streamNumber, streamSelect, streamText } from '../transport/MobileStreamFields';
+import MobileSecurityPanels, { type SecurityNavigation } from './MobileSecurityPanels';
 import RealityWatchSection from './RealityWatchSection';
 import RealityTargetScannerModal, {
   MLDSA65_MIN_CERT_CHAIN_BYTES,
 } from './RealityTargetScannerModal';
 
 interface RealityFormProps {
+  navigation?: SecurityNavigation;
   saving: boolean;
   scanning: boolean;
   scanResult: RealityScanResult | null;
@@ -55,6 +57,7 @@ interface RealityFormProps {
 }
 
 export default function RealityForm({
+  navigation,
   saving,
   scanning,
   scanResult,
@@ -74,7 +77,6 @@ export default function RealityForm({
   onWatchSwitched,
 }: RealityFormProps) {
   const { t } = useTranslation();
-  const mobile = useContext(MobileChoiceContext);
   const uid = useId();
   const { getFieldState, trigger } = useFormContext();
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -108,7 +110,7 @@ export default function RealityForm({
       void trigger(maxClientVerPath);
     }
   };
-  const limits = mobile
+  const limits = navigation
     ? (['limitFallbackDownload', 'limitFallbackUpload'] as const)
     : (['limitFallbackUpload', 'limitFallbackDownload'] as const);
   const limitItems = [
@@ -149,7 +151,9 @@ export default function RealityForm({
       ),
     },
   ];
-  return (
+  const validateTarget = (value: unknown) =>
+    validateRealityTarget(typeof value === 'string' ? value : '') || true;
+  const diagnostics = (
     <>
       <FormField
         name={['streamSettings', 'realitySettings', 'show']}
@@ -164,6 +168,10 @@ export default function RealityForm({
       >
         <InputNumber min={0} />
       </FormField>
+    </>
+  );
+  const fingerprintField = (
+    <>
       <FormField
         name={['streamSettings', 'realitySettings', 'settings', 'fingerprint']}
         label="uTLS"
@@ -172,6 +180,10 @@ export default function RealityForm({
           options={Object.values(UTLS_FINGERPRINT).map((fp) => ({ value: fp, label: fp }))}
         />
       </FormField>
+    </>
+  );
+  const targetField = (
+    <>
       <Form.Item
         htmlFor={`${uid}-target`}
         label={t('pages.inbounds.form.target')}
@@ -182,10 +194,7 @@ export default function RealityForm({
             name={['streamSettings', 'realitySettings', 'target']}
             noStyle
             rules={{
-              validate: (value) => {
-                const errKey = validateRealityTarget(typeof value === 'string' ? value : '');
-                return errKey ? errKey : true;
-              },
+              validate: validateTarget,
             }}
           >
             <Input
@@ -210,6 +219,10 @@ export default function RealityForm({
           {t('pages.inbounds.form.realityTargetHint')}
         </span>
       </Form.Item>
+    </>
+  );
+  const scanStatus = (
+    <>
       {scanResult && (
         <Form.Item className="vela-inbound-inline-actions" label=" " colon={false}>
           <Alert
@@ -266,6 +279,10 @@ export default function RealityForm({
           />
         </Form.Item>
       )}
+    </>
+  );
+  const serverNames = (
+    <>
       <FormField label="SNI" name={['streamSettings', 'realitySettings', 'serverNames']}>
         <Select
           mode="tags"
@@ -274,6 +291,10 @@ export default function RealityForm({
           style={{ width: '100%' }}
         />
       </FormField>
+    </>
+  );
+  const clientVersions = (
+    <>
       <FormField
         name={['streamSettings', 'realitySettings', 'maxTimediff']}
         label={t('pages.inbounds.form.maxTimeDiff')}
@@ -309,6 +330,10 @@ export default function RealityForm({
       >
         <Input placeholder="x.y.z" />
       </FormField>
+    </>
+  );
+  const shortIds = (
+    <>
       <Form.Item htmlFor={`${uid}-shortIds`} label={t('pages.inbounds.form.shortIds')}>
         <Space.Compact block style={{ display: 'flex' }}>
           <FormField name={['streamSettings', 'realitySettings', 'shortIds']} noStyle>
@@ -327,6 +352,10 @@ export default function RealityForm({
           />
         </Space.Compact>
       </Form.Item>
+    </>
+  );
+  const spider = (
+    <>
       <Form.Item
         htmlFor={`${uid}-spiderX`}
         label={t('pages.inbounds.form.spiderX')}
@@ -350,6 +379,10 @@ export default function RealityForm({
           {t('pages.inbounds.form.spiderXHint')}
         </span>
       </Form.Item>
+    </>
+  );
+  const keyPair = (
+    <>
       <FormField
         name={['streamSettings', 'realitySettings', 'settings', 'publicKey']}
         label={t('pages.inbounds.publicKey')}
@@ -372,6 +405,10 @@ export default function RealityForm({
           </Button>
         </Space>
       </Form.Item>
+    </>
+  );
+  const signature = (
+    <>
       <FormField
         name={['streamSettings', 'realitySettings', 'mldsa65Seed']}
         label={t('pages.inbounds.form.mldsa65Seed')}
@@ -394,6 +431,10 @@ export default function RealityForm({
           </Button>
         </Space>
       </Form.Item>
+    </>
+  );
+  const keyLog = (
+    <>
       <FormField
         name={['streamSettings', 'realitySettings', 'masterKeyLog']}
         label={t('pages.inbounds.form.masterKeyLog')}
@@ -401,11 +442,10 @@ export default function RealityForm({
       >
         <Input placeholder="/path/to/sslkeylog.txt" />
       </FormField>
-      {mobile ? (
-        <InboundSubsectionLinks sections={limitItems} formFields />
-      ) : (
-        <Collapse style={{ marginBottom: 14 }} items={limitItems} />
-      )}
+    </>
+  );
+  const watch = (
+    <>
       <RealityWatchSection
         inboundId={inboundId}
         onNode={onNode}
@@ -414,6 +454,10 @@ export default function RealityForm({
         onDraftChange={onWatchDraftChange}
         onSwitched={onWatchSwitched}
       />
+    </>
+  );
+  const scanner = (
+    <>
       <RealityTargetScannerModal
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
@@ -421,6 +465,92 @@ export default function RealityForm({
         onPick={(r) => applyRealityScanResult(r, true)}
         mldsa65Enabled={mldsa65Enabled}
       />
+    </>
+  );
+
+  if (navigation) {
+    const prefix = 'streamSettings.realitySettings';
+    return (
+      <>
+        <MobileSecurityPanels mode="reality" navigation={navigation} saving={saving}
+          primary={
+            <div className="vela-protocol-list">
+              <div className="vela-inline-settings">
+                <StreamFieldCard>
+                  {streamText(`${prefix}.target`, t('pages.inbounds.form.target'), {
+                    placeholder: 'example.com:443',
+                    rules: { validate: validateTarget },
+                    note: t('pages.inbounds.form.mobileSecurity.targetHint'),
+                  })}
+                  {serverNames}
+                  {streamSelect(`${prefix}.settings.fingerprint`, 'uTLS',
+                    Object.values(UTLS_FINGERPRINT).map((value) => ({ value, label: value })))}
+                  <div className="vela-protocol-actions">
+                    <button type="button" className="vela-protocol-action" disabled={scanning || saving}
+                      onClick={() => scanRealityTarget()}>{t('pages.inbounds.form.scan')}</button>
+                    <button type="button" className="vela-protocol-action" disabled={scanning || saving}
+                      onClick={() => setScannerOpen(true)}>{t('pages.inbounds.form.findTargets')}</button>
+                  </div>
+                </StreamFieldCard>
+              </div>
+              {scanResult && <div className="vela-basic-fields">{scanStatus}</div>}
+            </div>
+          }
+          panels={{
+            keys: navigation.active === 'keys' && <div className="vela-protocol-list">
+              <div className="vela-basic-fields">
+                {shortIds}
+                {streamText(`${prefix}.settings.publicKey`, t('pages.inbounds.publicKey'))}
+                {streamText(`${prefix}.privateKey`, t('pages.inbounds.privatekey'), { secret: true })}
+                <div className="vela-protocol-actions">
+                  <button type="button" className="vela-protocol-action" disabled={saving}
+                    onClick={genRealityKeypair}>{t('pages.inbounds.form.getNewCert')}</button>
+                  <button type="button" className="vela-protocol-action" disabled={saving}
+                    onClick={clearRealityKeypair}>{t('clear')}</button>
+                </div>
+              </div>
+              <div className="vela-basic-fields">
+                {streamText(`${prefix}.mldsa65Seed`, t('pages.inbounds.form.mldsa65Seed'), { secret: true })}
+                {streamText(`${prefix}.settings.mldsa65Verify`, t('pages.inbounds.form.mldsa65Verify'))}
+                <div className="vela-protocol-actions">
+                  <button type="button" className="vela-protocol-action" disabled={saving}
+                    onClick={genMldsa65}>{t('pages.inbounds.form.getNewSeed')}</button>
+                  <button type="button" className="vela-protocol-action" disabled={saving}
+                    onClick={clearMldsa65}>{t('clear')}</button>
+                </div>
+              </div>
+            </div>,
+            'reality-options': <div className="vela-basic-fields">{diagnostics}{clientVersions}{spider}{keyLog}</div>,
+            'fallback-limits': <div className="vela-protocol-list">
+              {limits.map((dir) => (
+                <section key={dir} aria-label={t(`pages.inbounds.form.${dir}`)}>
+                  <h2 className="vela-stream-subtitle">{t(`pages.inbounds.form.${dir}`)}</h2>
+                  <StreamFieldCard>
+                    {(['afterBytes', 'bytesPerSec', 'burstBytesPerSec'] as const).map((field) => (
+                      <div className="vela-protocol-field" key={field}>
+                        {streamNumber(`${prefix}.${dir}.${field}`, t(`pages.inbounds.form.${field}`), {
+                          min: 0, note: t(`pages.inbounds.form.${field}Tip`),
+                        })}
+                      </div>
+                    ))}
+                  </StreamFieldCard>
+                </section>
+              ))}
+            </div>,
+            watch: <div className="vela-basic-fields">{watch}</div>,
+          }}
+        />
+        {scanner}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {diagnostics}{fingerprintField}{targetField}{scanStatus}{serverNames}{clientVersions}
+      {shortIds}{spider}{keyPair}{signature}{keyLog}
+      <Collapse style={{ marginBottom: 14 }} items={limitItems} />
+      {watch}{scanner}
     </>
   );
 }
