@@ -273,3 +273,5 @@ Linux amd64 的 `dev+velapp28` 已在原通道 `vela-app-preview-2026-11-30` 发
 ## 首页与系统历史的连接数配色
 
 首页「连接数」和「系统历史 → 连接数」共用 TCP 与 UDP 的色值。TCP 使用玫红 `#F5527D`，UDP 使用当前主题的辅助文字灰。深浅浏览器检查从首页操作菜单进入实际历史页，以合成采样比较两处图例颜色，保存历史图表截图。此改动在测试分支，可回退到 `308337c`。正式发布仍为 App 28，iPhone Telegram 真机待验。
+
+候选 `a15449b69c088b398038058a4458eec0662c440f` 已通过本地类型检查、构建和 390 × 844 CSS px 的深浅 Chromium 回归。[GitHub 测试记录和截图](https://github.com/smgsp6/Vela/actions/runs/46886643051)
