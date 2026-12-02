@@ -22,6 +22,7 @@ import {
   MenuOutlined,
   ExportOutlined,
   ImportOutlined,
+  LeftOutlined,
   ReloadOutlined,
   DeleteOutlined,
   SearchOutlined,
@@ -326,10 +327,13 @@ export default function InboundList({
       {selecting && (
         <div role="group" aria-label={t('pages.inbounds.mobile.batchActions', { defaultValue: 'Batch actions' })}
           className="vela-inbound-batch-bar vela-mobile-bottom-bar">
-          <button type="button" onClick={() => {
+          <button type="button" className="vela-inbound-batch-back" onClick={() => {
             setSelectedRowKeys([]);
             onSelectionModeChange(false);
-          }}>{t('done')}</button>
+          }}>
+            <LeftOutlined aria-hidden />
+            {t('appearance.back', { defaultValue: 'Back' })}
+          </button>
           <span role="status">{t('pages.inbounds.selectedCount', { count: visibleSelectionCount })}</span>
           <button type="button" data-danger disabled={visibleSelectionCount === 0} onClick={handleBulkDelete}>
             {t('delete')}

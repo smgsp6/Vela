@@ -832,8 +832,9 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   touch-action: manipulation;
 }
 
-.vela-inbound-batch-bar button:first-child {
+.vela-inbound-batch-back {
   justify-self: start;
+  gap: 6px;
 }
 
 .vela-inbound-batch-bar button:last-child {

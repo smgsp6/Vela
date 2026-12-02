@@ -409,7 +409,7 @@ try {
     await page.getByRole('button', { name: '关闭搜索' }).click();
     assert.equal(await search.count(), 0);
     assert.deepEqual(await listAnchors(), anchors);
-    await batchBar.getByRole('button', { name: '完成', exact: true }).click();
+    await batchBar.getByRole('button', { name: '返回', exact: true }).click();
     assert.equal(await rows.first().getByRole('switch').count(), 0);
     await rows.first().locator('.vela-inbound-phone-name').click();
     const firstSwitch = page.locator('.vela-inbound-row-enable').getByRole('switch');
@@ -2680,6 +2680,22 @@ try {
     await page.waitForURL('**/panel/inbounds');
     await rows.first().getByRole('checkbox').click();
     assert.equal(await listAction.isVisible(), true);
+    const listBody = page.locator('.inbounds-page .content-area');
+    const batchBack = batchBar.getByRole('button', { name: '返回', exact: true });
+    await batchBack.waitFor();
+    assert.ok((await batchBack.boundingBox()).height >= 44);
+    await page.screenshot({ path: output + '/' + theme + '-inbound-batch-back.png', animations: 'disabled' });
+    await swipe(listBody, 185, 3);
+    await batchBar.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).pathname, '/panel/inbounds');
+    assert.equal(await rows.count(), 1);
+    assert.equal(await rows.first().getByRole('checkbox').count(), 0);
+    await openOperations();
+    await operations.getByRole('button', { name: '批量管理', exact: true }).click();
+    await page.waitForURL('**/panel/inbounds');
+    const restoredCheckbox = rows.first().getByRole('checkbox');
+    assert.equal(await restoredCheckbox.isChecked(), false);
+    await restoredCheckbox.click();
     await bulkDelete.click();
     await Promise.all([
       page.waitForResponse((response) => response.url().endsWith('/inbounds/bulkDel')),

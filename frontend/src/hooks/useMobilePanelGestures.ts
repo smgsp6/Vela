@@ -66,8 +66,10 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
         if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return;
       }
       const page = content.closest('.vela-inbound-settings, .vela-mobile-panel-page');
-      const button = page?.querySelector<HTMLButtonElement>(inboundBack);
-      if (page && (!button || button.disabled)) return;
+      const button = (page ?? content).querySelector<HTMLButtonElement>(
+        page ? inboundBack : '.vela-inbound-batch-back',
+      );
+      if ((page && !button) || button?.disabled) return;
       const touch = event.touches[0];
       gesture = {
         target: content,
