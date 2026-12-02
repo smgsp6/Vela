@@ -327,3 +327,11 @@ Linux amd64 版本 `dev+velapp30` 已发布到原通道 `vela-app-preview-2026-1
 候选源码为 `ea9d5c1c26ce62adaef92394c3f30709e535f95c`。本地 Chromium 使用合成数据验证深浅布局、搜索、模拟键盘与窄屏。正式通道仍为 App 30，iPhone Telegram 真机待验。整轮改动的测试分支回退点为 `86c4af82a63ba34e9e0e493422076b9760d4013e`。[GitHub 测试记录](https://github.com/smgsp6/Vela/actions/runs/46916974382)
 
 截图上排为默认状态，下排为搜索展开，左浅右深。[iPhone 14 视口预览](previews/vela-iphone14-inbound-two-cards.png)
+
+### 等宽试排
+
+测试分支增加 1∶1 候选，保留上面的 2∶1 截图和源码以便比较。390 CSS px 视口中两张卡都宽 177 px、高 52 px，分界位于页面正中，卡距 12 px。左卡标题与放大镜成组居中，右卡「操作」居中。深浅 Chromium 在 390 和 320 CSS px 验证了搜索展开、操作卡位置和列表位置，无横向溢出。
+
+等宽候选 `a2b109e3f4bab59777913d65e0f84218c5f8314b`。正式通道为 App 30，等宽试排待主人确认及 iPhone Telegram 真机验收。[GitHub 测试记录](https://github.com/smgsp6/Vela/actions/runs/46917766995)
+
+截图左列为 1∶1，右列为 2∶1。上浅下深。[两版对比](previews/vela-iphone14-inbound-layout-comparison.png)
