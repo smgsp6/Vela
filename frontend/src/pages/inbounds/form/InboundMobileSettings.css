@@ -317,7 +317,7 @@
 
 .vela-inbound-flow-directory > button,
 .vela-basic-directory > button,
-.vela-basic-detail-card {
+.vela-basic-fields {
   border: 1px solid var(--vi-border);
   border-radius: 18px;
   background: var(--vi-surface);
@@ -393,21 +393,39 @@
   background: transparent;
 }
 
-.vela-basic-detail-card:not([hidden]) {
-  display: grid;
-  gap: var(--vela-flow-gap);
-  border: 0;
-  background: transparent;
-}
-
 .vela-basic-field {
   display: grid;
   gap: 4px 12px;
   min-inline-size: 0;
   padding: 9px 14px;
-  border: 1px solid var(--vi-border);
-  border-radius: 18px;
-  background: var(--vi-surface);
+}
+
+.vela-basic-field + .vela-basic-field {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-basic-field:is([data-kind="number"], [data-kind="select"], [data-kind="toggle"]) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  min-block-size: var(--vela-list-row);
+  padding-block: 3px;
+}
+
+.vela-basic-field:is([data-kind="number"], [data-kind="select"]) :is(input, select) {
+  padding-inline-start: 0;
+  background: transparent;
+  text-align: end;
+  text-align-last: end;
+}
+
+.vela-basic-field input[type="number"] {
+  appearance: textfield;
+}
+
+.vela-basic-field input[type="number"]::-webkit-inner-spin-button,
+.vela-basic-field input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
 }
 
 .vela-basic-field > label {
@@ -427,7 +445,8 @@
 }
 
 .vela-basic-detail-note {
-  padding-inline: 14px;
+  border-block-start: 1px solid var(--vi-border);
+  padding: 9px 14px;
 }
 
 .vela-basic-field p[role="alert"] {
@@ -505,13 +524,11 @@
 
 .vela-basic-field[data-kind="toggle"] {
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  min-block-size: var(--vela-list-row);
-  padding-block: 3px;
 }
 
 .vela-basic-field button[role="switch"] > span {
   display: block;
+  box-sizing: border-box;
   inline-size: 40px;
   block-size: 24px;
   padding: 4px;

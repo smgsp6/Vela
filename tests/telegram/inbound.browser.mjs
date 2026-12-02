@@ -16,7 +16,7 @@ const records = ['日常使用', '备用线路', '临时测试'].map((remark, in
   expiryTime: 0,
   listen: '',
   settings: JSON.stringify({
-    clients: index === 0 ? [{ email: '样例当前用户', enable: true, id: 'cafecafe-0000-4000-8000-cafecafecafe' }] : [],
+    clients: index === 0 ? [{ email: '样例当前用户', enable: true, id: 'cafecafe-0000-4000-8000-cafecafecafe', subId: 'synthetic-first' }] : [],
     decryption: 'none',
     encryption: 'none',
   }),
@@ -77,6 +77,7 @@ try {
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
     });
     const posts = [];
+    const subscriptionsEnabled = theme === 'dark';
     let switchSucceeds = false;
     let importSucceeds = false;
     let updateSucceeds = false;
@@ -127,7 +128,9 @@ try {
           success = attachSucceeds;
           if (!success) msg = '附加失败，请稍后重试。';
         }
-        const obj = key === 'nodes/list' && exposeCloneTargets
+        const obj = key === 'setting/defaultSettings' && subscriptionsEnabled
+          ? { subEnable: true, subURI: 'https://subscription.example.invalid/' }
+          : key === 'nodes/list' && exposeCloneTargets
           ? [
               { id: 7, name: '演示节点', status: 'online', enable: true },
               { id: 8, name: '离线样例', status: 'offline', enable: true },
@@ -710,9 +713,22 @@ try {
 
     await openOperations();
     await operations.getByRole('button', { name: '导出链接', exact: true }).click();
+    if (subscriptionsEnabled) {
+      await openTask('export-options');
+      await operations.getByRole('button', { name: '导出订阅链接', exact: true }).click();
+      await openTask('export');
+      assert.equal(await taskSurface.locator('textarea').inputValue(), 'https://subscription.example.invalid/synthetic-first');
+      await taskBack.click();
+      await openTask('export-options');
+      await operations.getByRole('button', { name: '导出链接', exact: true }).click();
+    }
     await openTask('export');
     assert.deepEqual((await taskSurface.locator('textarea').inputValue()).split('\n'), fixtures['inbounds/allLinks']);
     await taskBack.click();
+    if (subscriptionsEnabled) {
+      await openTask('export-options');
+      await taskBack.click();
+    }
     await openTask('operations');
     await closeTask();
 
@@ -826,6 +842,11 @@ try {
     assert.equal(new Set(protocolSizes.map((size) => size[3])).size, 1);
     assert.equal(await protocolChoice.locator('[aria-pressed="true"] svg').count(), 1);
     await page.screenshot({ path: output + '/' + theme + '-protocol-choice.png', animations: 'disabled' });
+    await basicScroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const lastProtocol = await options.last().boundingBox();
+    const protocolFooter = await editor.locator('footer').boundingBox();
+    assert.ok(lastProtocol.y + lastProtocol.height + 11 <= protocolFooter.y, 'protocol list clears bottom actions');
+    await basicScroll.evaluate((el) => { el.scrollTop = 0; });
     await protocolSearch.fill('VLESS');
     assert.deepEqual(await options.allTextContents(), ['vless']);
     await page.evaluate(() => window.setPreviewViewport(435, 16));
@@ -1198,6 +1219,16 @@ try {
     await resetDay.fill('23');
     await resetDay.blur();
     await preserve.click();
+    assert.equal(await basicDetail('traffic').locator('.vela-basic-fields').count(), 1);
+    assert.equal(await total.getAttribute('aria-describedby') !== null, true);
+    await basicDetail('traffic').getByText('填写 0 表示不限流量', { exact: true }).waitFor();
+    const trafficPositions = await basicDetail('traffic').locator('.vela-basic-field').evaluateAll((rows) => rows.map((row) => {
+      const label = row.querySelector('label').getBoundingClientRect();
+      const target = row.querySelector('input, select, button').getBoundingClientRect();
+      return [Math.abs(label.top + label.height / 2 - target.top - target.height / 2), target.height, label.right <= target.left];
+    }));
+    assert.ok(trafficPositions.every(([delta, height, ordered]) => delta <= 1 && height >= 44 && ordered),
+      JSON.stringify(trafficPositions));
     await page.screenshot({ path: output + '/' + theme + '-basic-traffic-detail.png', animations: 'disabled' });
     await finishBasic();
     await basicScroll.evaluate((el) => { el.scrollTop = el.scrollHeight; });

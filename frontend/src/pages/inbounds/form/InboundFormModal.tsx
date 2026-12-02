@@ -1130,7 +1130,7 @@ export default function InboundFormModal({
           <InboundBasicField name="port" kind="number" label={t('pages.inbounds.port')}
             min={isUdsListen ? 0 : 1} max={65535}
             rules={{ validate: rhfZodValidate(InboundFormBaseSchema.shape.port) }} />
-          <p className="vela-basic-detail-note">{t('pages.inbounds.form.listenHelp')}</p>
+          <p className="vela-basic-detail-note">{t('pages.inbounds.form.basicListenSocketHint')}</p>
         </>
       ) },
     { key: 'share', label: t('pages.inbounds.form.shareAddrStrategy'),
@@ -1169,14 +1169,15 @@ export default function InboundFormModal({
       value: [
         wTotal > 0 ? `${Math.round(wTotal / SizeFormatter.ONE_GB * 100) / 100} GB` :
           t('pages.inbounds.form.basicUnlimited'),
-        t(`pages.inbounds.periodicTrafficReset.${trafficReset}`),
+        trafficReset === 'never' ? t('pages.inbounds.form.basicResetDisabled') :
+          t(`pages.inbounds.periodicTrafficReset.${trafficReset}`),
       ].join(' · '),
       icon: <DashboardOutlined />,
       validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined,
       content: (
         <>
           <InboundBasicField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB}
-            label={`${t('pages.inbounds.totalFlow')} (GB)`} note={t('pages.inbounds.meansNoLimit')} />
+            label={`${t('pages.inbounds.totalFlow')} (GB)`} note={t('pages.inbounds.form.basicZeroMeansUnlimited')} />
           <InboundBasicField name="trafficReset" kind="select" label={t('pages.inbounds.periodicTrafficResetTitle')}
             options={trafficResetOptions} />
           {trafficReset === 'monthly' && (
@@ -1232,7 +1233,7 @@ export default function InboundFormModal({
       )}
       {basicSettings.map(({ key, content }) => (
         <div className="vela-basic-detail-card" key={key} data-basic-detail={key} hidden={key !== activeBasicSetting?.key}>
-          {content}
+          {key === 'protocol' || key === 'node' ? content : <div className="vela-basic-fields">{content}</div>}
         </div>
       ))}
     </>
