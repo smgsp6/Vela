@@ -51,3 +51,18 @@ App 26 二进制已构建。临时 SQLite 实例的回环启动和 Telegram 登�
 
 - [入站操作、基础配置目录和协议选择](previews/vela-iphone14-inbound-navigation.png)
 - [监听地址与端口、流量设置和模拟键盘](previews/vela-iphone14-basic-settings.png)
+
+## 协议参数手机端
+
+从入站的「协议参数」进入当前协议的设置目录。账号、密钥、地址、连接、证书、路由和高级设置按协议和已有条件显示。密钥和密码不进入目录摘要。详情使用独立手机控件，完成返回该协议的目录，草稿随整个入站统一提交。回落目标单独选择，WireGuard 密钥、VLESS 加密与 TUIC 证书沿用原有操作和权限。
+
+顶部品牌栏、底部操作栏和键盘处理沿用基础配置已核对的半透明、模糊与渐变参数。卡片高度 68 CSS px，间距 12 CSS px，标题和副文分别为 17 px 和 15 px，编辑控件至少 44 CSS px。
+
+本轮只在测试分支，正式发布仍为 App 26。测试分支的上一轮回退点为 `86f2368a7d36877887b02a84c61067a20f8c7395`，真机和后续传输板块待验。
+
+候选源码为 `9b0e0947e32011ba46abb714df4a14ebe2ad45de`。GitHub Actions 的锁定依赖审查、TypeScript、前端构建和 390 × 844 CSS px 深浅浏览器回归通过。合成数据覆盖 14 种协议的板块显示，逐一打开可用的参数分组，并检查回落目标、密码遮挡与键盘返回、TUIC 超时草稿、端口映射和 HTTP 提交数据。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46814404221)
+
+实图从左上到右下依次为协议参数目录、VLESS 加密、HTTP 账户和 TUIC 高级设置。
+
+- [浅色实图](previews/vela-iphone14-protocol-settings-light.png)
+- [深色实图](previews/vela-iphone14-protocol-settings-dark.png)
