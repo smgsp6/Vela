@@ -293,3 +293,11 @@ TLS 的握手设置、对端验证和 ECH，以及 REALITY 的连接选项、检
 测试用合成数据覆盖 390 × 844 CSS px 深浅主题、掩码按钮尺寸、错误提示、列表添加与移除、ECH 覆盖确认与取消、哈希换行、配置草稿及逐层返回。用测试分支复核，可回退到 `e2a3f7e3c331a44c63e352e3df4c0ebd8f84c2da`。本轮候选未发正式版，VPS 版本和 iPhone Telegram 真机仍待验。
 
 候选 `69a87cc10bdf911ee3ca0e6e48660f0da29b8191` 的依赖审查、类型检查、前端构建、Telegram 事件测试和深浅入站回归均已通过。本地 Chromium 也复核了 320 CSS px 窄屏的传输和 TLS 改动。[GitHub 测试记录与截图](https://github.com/smgsp6/Vela/actions/runs/46892405424)
+
+## App 29 发布与验证
+
+Linux amd64 版本 `dev+velapp29` 已发布到原通道 `vela-app-preview-2026-11-30`。前端和语言文件来自通过深浅浏览器回归的源码 `69a87cc10bdf911ee3ca0e6e48660f0da29b8191`，后端沿用 App 28。发布包含入站深层传输与安全页面、移动端确认和返回、到期时间显示，以及已经验过的面板配色调整。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46892405424)
+
+发布提交为 `0a67380561899f161a415a0fc276612f6d42489f`。从该提交重新下载升级包和校验文件，逐字节核对，包 SHA-256 为 `ff142967a5d2677c51779cb7b6d0e49e4f3ed9165812351aa336332d9f528c19`。内置程序 SHA-256 为 `1799cfbf61feeb1b663c7fc24daada51931b8fbe09d271e92d35a1878dbe1f76`，版本输出为 `dev+velapp29`。[发布提交](https://github.com/smgsp6/Vela/commit/0a67380561899f161a415a0fc276612f6d42489f)
+
+锁定依赖审查、前端构建、Go 模块摘要和会话及控制器测试通过。分别用 App 25、26、27、28 的合成 SQLite 演练了损坏包拒绝、程序与数据库备份、启动失败回退、成功升级和重复执行。实际 App 29 二进制通过回环 HTTPS、Telegram 登录、入站读取和 SQLite 完整性检查。可回退到经重新下载校验的 App 28。VPS 升级及 iPhone Telegram 真机待验。[App 28 回退点](https://github.com/smgsp6/Vela/commit/a384a2853f60e4ff98abe91e5518949803e25be9)
