@@ -212,12 +212,14 @@ GitHub 已通过锁定依赖审查、类型检查、构建、Telegram 桥接测�
 - [入站半透浅色截图](previews/vela-iphone14-inbound-glass-light.png)
 - [入站半透深色截图](previews/vela-iphone14-inbound-glass-dark.png)
 
-## 入站 App 27 升级候选
+## 入站 App 27 发布与验证
 
-Linux amd64 候选 `dev+velapp27` 从已验证的 App 26 后端和最新入站源码 `304d441483a74bb83b4da603f46b9994f90ecd5c` 构建。沿用 App 26 的升级脚本，更新版本和内置二进制校验值。候选包保存在隔离工作区。[深浅浏览器回归](https://github.com/smgsp6/Vela/actions/runs/46840337221)
+Linux amd64 版本 `dev+velapp27` 从已验证的 App 26 后端和最新入站源码 `304d441483a74bb83b4da603f46b9994f90ecd5c` 构建。沿用 App 26 的升级脚本，更新版本和内置二进制校验值。[深浅浏览器回归](https://github.com/smgsp6/Vela/actions/runs/46840337221)
 
 - 候选包 SHA-256 为 `2b6034cb4a4a69b27c92ad422690193b11c4ef572d4dd67bc01988ea28155b8e`。内置二进制 SHA-256 为 `680c491926679080ae12f58ed7da63b9c3b895b9ac11bad994875a90b97d6f04`。
 - 在非 root 的临时环境分别从 App 25、App 26 演练。模拟 systemd 启停，核对损坏包在停机前被拒绝，启动失败后自动恢复原程序和 SQLite，成功升级后保留原程序与数据库快照，再跑一次直接返回已是当前版本。
 - 用真实候选二进制在仅回环的 HTTPS 实例启动两次，分别读取由 App 25 和 App 26 创建的合成 SQLite。两次都能读取原入站，数据库完整性检查通过。Telegram 测试签名、管理员白名单、CSRF、重复使用同一启动凭证的拒绝，以及登录后的入站接口均通过。Go 模块摘要与会话、登录相关测试通过。
 
-正式发布仍为 App 26 的 `a361a593cb88d37acff2c5b1a444851f9a8ae73d`。候选尚未正式发布，VPS 最后确认 App 25，iPhone Telegram 真机和系统键盘待验。升级时的自动回退使用当次备份的程序与数据库。固定回退包仍可按对应版本核对。[App 25 回退点](https://github.com/smgsp6/Vela/commit/4779a7a3b21928d852a8a440b3b16ff6e4a92324) · [App 26 发布与回退点](https://github.com/smgsp6/Vela/commit/a361a593cb88d37acff2c5b1a444851f9a8ae73d)
+App 27 已在原通道 `vela-app-preview-2026-11-30` 发布，固定提交为 `aaa1593837a8be758f68d7f52a719ef093697c30`。从该提交重新下载升级包和校验文件，核对 SHA-256、包内程序和 `dev+velapp27` 版本均一致。[发布提交](https://github.com/smgsp6/Vela/commit/aaa1593837a8be758f68d7f52a719ef093697c30)
+
+VPS 最新已确认版本为 App 25。App 27 的 VPS 升级、iPhone Telegram 真机和系统键盘待验。升级时的自动回退使用当次备份的程序与数据库。App 26 的固定回退包已重新下载并核对 SHA-256。[App 25 回退点](https://github.com/smgsp6/Vela/commit/4779a7a3b21928d852a8a440b3b16ff6e4a92324) · [App 26 回退点](https://github.com/smgsp6/Vela/commit/a361a593cb88d37acff2c5b1a444851f9a8ae73d)
