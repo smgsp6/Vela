@@ -33,6 +33,7 @@
 }
 
 .vela-inbound-settings {
+  --vela-settings-header-height: 56px;
   display: flex;
   flex-direction: column;
   min-block-size: 0;
@@ -101,7 +102,7 @@
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   column-gap: 2px;
-  block-size: 56px;
+  block-size: var(--vela-settings-header-height);
   padding-inline: 8px 12px;
 }
 
@@ -284,6 +285,65 @@
   justify-content: flex-end;
   padding-inline: 12px;
   padding-block-end: var(--vela-overlay-safe-bottom, 0px);
+}
+
+.vela-inbound-settings[data-vela-page-edges] > :is(header, footer) {
+  position: relative;
+  z-index: 1;
+  background: var(--vi-page);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) {
+    .vela-panel-surface:has(.vela-inbound-settings[data-vela-page-edges])::after {
+      display: none;
+    }
+
+    .vela-inbound-settings[data-vela-page-edges] > :is(header, footer) {
+      background: transparent;
+    }
+
+    .vela-inbound-settings[data-vela-page-edges] > :is(header, footer)::before,
+    .vela-inbound-settings[data-vela-page-edges] > header::after {
+      position: absolute;
+      inset: 0;
+      content: '';
+      pointer-events: none;
+    }
+
+    .vela-inbound-settings[data-vela-page-edges] > header::before {
+      -webkit-backdrop-filter: var(--vela-bar-top-filter);
+      backdrop-filter: var(--vela-bar-top-filter);
+      -webkit-mask-image: linear-gradient(black 80%, transparent);
+      mask-image: linear-gradient(black 80%, transparent);
+    }
+
+    .vela-inbound-settings[data-vela-page-edges] > header::after {
+      background: color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-bar-edge-opacity), transparent);
+      -webkit-mask-image: linear-gradient(var(--vela-bar-edge-mask));
+      mask-image: linear-gradient(var(--vela-bar-edge-mask));
+    }
+
+    .vela-inbound-settings[data-vela-page-edges] > footer::before {
+      background: color-mix(in srgb, var(--vi-surface) var(--vela-bar-bottom-opacity), transparent);
+      -webkit-backdrop-filter: var(--vela-bar-bottom-filter);
+      backdrop-filter: var(--vela-bar-bottom-filter);
+      -webkit-mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
+      mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
+    }
+
+    .vela-inbound-settings[data-vela-page-edges] > :is(header, footer) > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    html:not([data-vela-keyboard]) .vela-inbound-settings[data-vela-page-edges] > .vela-inbound-settings-scroll {
+      --vela-settings-footer-height: calc(44px + var(--vela-overlay-safe-bottom, 0px));
+      margin-block: calc(-1 * var(--vela-settings-header-height)) calc(-1 * var(--vela-settings-footer-height));
+      padding-block: calc(var(--vela-settings-header-height) + 4px) calc(var(--vela-settings-footer-height) + 12px);
+      scroll-padding-block: calc(var(--vela-settings-header-height) + 12px) calc(var(--vela-settings-footer-height) + 12px);
+    }
+  }
 }
 
 html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-settings-actions {

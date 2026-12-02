@@ -191,6 +191,20 @@ try {
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
     assert.equal(boxes.slider.height, 80);
     assert.equal(await rows.count(), 3);
+    const panelEdges = await page.evaluate(() => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
+      const nav = getComputedStyle(document.querySelector('.vela-mobile-nav'));
+      return {
+        topBlur: getComputedStyle(brand, '::before').backdropFilter,
+        topTint: getComputedStyle(brand, '::after').backgroundColor,
+        topGradient: getComputedStyle(brand, '::after').maskImage,
+        bottomBlur: nav.backdropFilter,
+        bottomTint: nav.backgroundColor,
+        bottomGradient: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').maskImage,
+      };
+    });
+    assert.equal(panelEdges.topBlur, 'blur(10px)');
+    assert.equal(panelEdges.bottomBlur, 'blur(14px) saturate(1.15)');
     console.log(theme, JSON.stringify(boxes));
     await page.screenshot({ path: output + '/' + theme + '-list.png', animations: 'disabled' });
 
@@ -278,6 +292,56 @@ try {
 
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/1/edit/basic');
+    const edgeScroll = editor.locator('.vela-inbound-settings-scroll');
+    const readEdges = () => editor.evaluate((settings) => {
+      const header = settings.querySelector('header');
+      const footer = settings.querySelector('footer');
+      const top = header.getBoundingClientRect();
+      const bottom = footer.getBoundingClientRect();
+      const body = settings.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
+      const fields = settings.querySelector('[data-section="basic"]').getBoundingClientRect();
+      return {
+        styles: {
+          topBlur: getComputedStyle(header, '::before').backdropFilter,
+          topTint: getComputedStyle(header, '::after').backgroundColor,
+          topGradient: getComputedStyle(header, '::after').maskImage,
+          bottomBlur: getComputedStyle(footer, '::before').backdropFilter,
+          bottomTint: getComputedStyle(footer, '::before').backgroundColor,
+          bottomGradient: getComputedStyle(footer, '::before').maskImage,
+        },
+        bars: [top.top, top.bottom, bottom.top, bottom.bottom],
+        scrollBehindBars: body.top <= top.top && body.bottom >= bottom.bottom,
+        fieldsAboveTop: fields.top < top.bottom,
+        fieldsBelowBottom: fields.bottom > bottom.top,
+      };
+    });
+    const startEdges = await readEdges();
+    assert.deepEqual(startEdges.styles, panelEdges);
+    assert.equal(startEdges.scrollBehindBars, true);
+    assert.equal(startEdges.fieldsAboveTop, false);
+    await edgeScroll.evaluate((scroll) => { scroll.scrollTop = 88; });
+    const scrolledEdges = await readEdges();
+    assert.deepEqual(scrolledEdges.bars, startEdges.bars);
+    assert.equal(scrolledEdges.fieldsAboveTop, true);
+    assert.equal(scrolledEdges.fieldsBelowBottom, true);
+    await page.screenshot({ path: output + '/' + theme + '-basic-edges.png', animations: 'disabled' });
+    await edgeScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
+    const appearanceSession = await context.newCDPSession(page);
+    const setTransparency = (value) => appearanceSession.send('Emulation.setEmulatedMedia', {
+      features: [
+        { name: 'prefers-reduced-motion', value: 'reduce' },
+        { name: 'prefers-reduced-transparency', value },
+      ],
+    });
+    await setTransparency('reduce');
+    assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches), true);
+    const solidEdges = await readEdges();
+    assert.equal(solidEdges.styles.topBlur, 'none');
+    assert.equal(solidEdges.styles.bottomBlur, 'none');
+    assert.equal(solidEdges.scrollBehindBars, false);
+    assert.deepEqual(solidEdges.bars, startEdges.bars);
+    await setTransparency('no-preference');
+    await appearanceSession.detach();
     const remark = editor.getByRole('textbox', { name: '备注' });
     await remark.fill('中文草稿');
     await remark.blur();
@@ -361,7 +425,8 @@ try {
       const body = layer.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
       const field = input.getBoundingClientRect();
       const action = layer.querySelector('.vela-inbound-settings-save').getBoundingClientRect();
-      return field.top >= body.top && field.bottom <= body.bottom &&
+      const header = layer.querySelector('.vela-inbound-settings-header').getBoundingClientRect();
+      return body.top >= header.bottom && field.top >= body.top && field.bottom <= body.bottom &&
         body.bottom <= action.top && action.bottom <= 451;
     });
     await page.screenshot({ path: output + '/' + theme + '-keyboard.png', animations: 'disabled' });

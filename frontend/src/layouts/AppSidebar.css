@@ -126,13 +126,9 @@
 
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .vela-mobile-nav {
-      background: color-mix(in srgb, var(--vi-surface) 51%, transparent);
-      -webkit-backdrop-filter: blur(14px) saturate(115%);
-      backdrop-filter: blur(14px) saturate(115%);
-    }
-
-    [data-vi-theme='light'] .vela-mobile-nav {
-      background: color-mix(in srgb, var(--vi-surface) 61%, transparent);
+      background: color-mix(in srgb, var(--vi-surface) var(--vela-bar-bottom-opacity), transparent);
+      -webkit-backdrop-filter: var(--vela-bar-bottom-filter);
+      backdrop-filter: var(--vela-bar-bottom-filter);
     }
 
     html:not([data-vela-keyboard]) .vela-panel-surface:not(:has(.api-docs-page))::after {

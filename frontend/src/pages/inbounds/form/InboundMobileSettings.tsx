@@ -144,6 +144,7 @@ export default function InboundMobileSettings({
   return (
     <main
       className="vela-inbound-settings"
+      data-vela-page-edges={activeKey === 'basic' || undefined}
       aria-labelledby="vela-inbound-settings-title"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) back();

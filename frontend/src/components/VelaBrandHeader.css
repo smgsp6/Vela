@@ -54,8 +54,8 @@
   }
 
   .vela-brand-header[data-panel]::before {
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: var(--vela-bar-top-filter);
+    backdrop-filter: var(--vela-bar-top-filter);
     -webkit-mask-image: linear-gradient(black 80%, transparent);
     mask-image: linear-gradient(black 80%, transparent);
   }

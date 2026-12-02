@@ -15,6 +15,9 @@
   --vela-switch-off-knob: #d7cec3;
   --vela-bar-edge-color: color-mix(in srgb, var(--vi-page) 65%, black);
   --vela-bar-edge-opacity: 72%;
+  --vela-bar-top-filter: blur(10px);
+  --vela-bar-bottom-filter: blur(14px) saturate(115%);
+  --vela-bar-bottom-opacity: 51%;
   /* Samples from Telegram iOS EdgeEffectView.generateEdgeGradient. */
   --vela-bar-edge-mask: black, rgb(0 0 0 / 94%) 20%, rgb(0 0 0 / 69%) 40%,
     rgb(0 0 0 / 48%) 50%, rgb(0 0 0 / 29%) 60%, rgb(0 0 0 / 5%) 80%, transparent;
@@ -26,6 +29,7 @@
   --vela-switch-off-knob: #73665f;
   --vela-bar-edge-color: var(--vi-page);
   --vela-bar-edge-opacity: 80%;
+  --vela-bar-bottom-opacity: 61%;
 }
 
 @media (max-width: 768px) {
