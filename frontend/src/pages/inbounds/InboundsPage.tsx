@@ -52,6 +52,7 @@ import MobileSlideAdd from '@/components/MobileSlideAdd';
 import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
 import { InboundList } from './list';
+import { buildRowActionsMenu } from './list/RowActions';
 import type { DBInboundRecord, GeneralAction, RowAction } from './list/types';
 import InboundStatsModal from './list/InboundStatsModal';
 import { LazyMount } from '@/components/utility';
@@ -84,7 +85,7 @@ interface ClientMatchTarget {
   password?: string;
 }
 
-type InboundTask = 'operations' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
+type InboundTask = 'operations' | 'record-actions' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
 
 interface EditNavigation {
   fromList?: boolean;
@@ -135,6 +136,8 @@ export default function InboundsPage() {
   const taskPage = isMobile && taskMatch !== null;
   const subpageOpen = formPage || taskPage;
   const taskName = taskMatch?.params.task;
+  const showingRowActions = taskPage && taskName === 'record-actions';
+  const rowActionsId = showingRowActions ? Number(new URLSearchParams(search).get('id')) : null;
   const creating = formPage && newMatch !== null;
   const editId = formPage && editMatch ? Number(editMatch.params.inboundId) : null;
   const editSection = formPage ? formMatch?.params.section ?? '' : '';
@@ -183,6 +186,7 @@ export default function InboundsPage() {
     applyTrafficEvent,
     applyClientStatsEvent,
   } = useInbounds();
+  const rowActionsRecord = rowActionsId ? dbInbounds.find(({ id }) => id === rowActionsId) : undefined;
 
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
@@ -329,11 +333,17 @@ export default function InboundsPage() {
     });
   }
 
-  const openTaskPage = useCallback((task: InboundTask) => {
+  const openTaskPage = useCallback((task: InboundTask, inboundId?: number) => {
     if (!isMobile) return;
     if (!taskPage) listOffset.current = listViewport.current?.scrollTop ?? null;
-    void navigate(`/inbounds/actions/${task}`, { state: { fromList: true } });
-  }, [isMobile, navigate, taskPage]);
+    void navigate({
+      pathname: `/inbounds/actions/${task}`,
+      search: inboundId === undefined ? '' : new URLSearchParams({ id: String(inboundId) }).toString(),
+    }, {
+      replace: showingRowActions,
+      state: { fromList: showingRowActions ? Boolean(editHistory?.fromList) : true } satisfies EditNavigation,
+    });
+  }, [editHistory?.fromList, isMobile, navigate, showingRowActions, taskPage]);
 
   const closeTaskPage = useCallback(() => {
     if (!taskPage || subpageEntry.current !== entryKey) return;
@@ -383,7 +393,7 @@ export default function InboundsPage() {
     ((value: string) => Promise<boolean | void> | boolean | void) | null
   >(null);
 
-  // Task payloads stay in memory. URLs and browser history carry only the task name.
+  // Task payloads stay in memory. The row actions URL only identifies the list record.
   useEffect(() => {
     if (!isMobile || taskPage) return;
     setStatsRecord(null);
@@ -700,13 +710,16 @@ export default function InboundsPage() {
     setFormDbInbound(dbInbound);
     if (isMobile) {
       setEditNotice('');
-      listOffset.current = listViewport.current?.scrollTop ?? null;
-      void navigate(`/inbounds/${dbInbound.id}/edit`, { state: { fromList: true } });
+      if (!showingRowActions) listOffset.current = listViewport.current?.scrollTop ?? null;
+      void navigate(`/inbounds/${dbInbound.id}/edit`, {
+        replace: showingRowActions,
+        state: { fromList: showingRowActions ? Boolean(editHistory?.fromList) : true } satisfies EditNavigation,
+      });
     } else {
       setFormMode('edit');
       setFormOpen(true);
     }
-  }, [isMobile, navigate]);
+  }, [editHistory?.fromList, isMobile, navigate, showingRowActions]);
 
   const confirmDelete = useCallback(
     (dbInbound: DBInbound) => {
@@ -718,11 +731,14 @@ export default function InboundsPage() {
         cancelText: t('cancel'),
         onOk: async () => {
           const msg = await HttpUtil.post(`/panel/api/inbounds/del/${dbInbound.id}`);
-          if (msg?.success) await refresh();
+          if (msg?.success) {
+            await refresh();
+            if (showingRowActions) closeTaskPage();
+          }
         },
       });
     },
-    [confirmInbound, refresh, t],
+    [closeTaskPage, confirmInbound, refresh, showingRowActions, t],
   );
 
   const confirmBulkDelete = useCallback(
@@ -962,6 +978,7 @@ export default function InboundsPage() {
   const choosingOperation = taskName === 'operations' || taskName === 'export-options';
   const hasRoutedTask =
     choosingOperation ||
+    showingRowActions ||
     (taskName === 'info' && infoOpen) ||
     (taskName === 'stats' && statsRecord !== null) ||
     (taskName === 'attach' && attachOpen) ||
@@ -988,6 +1005,17 @@ export default function InboundsPage() {
       { key: 'reset', label: t('pages.inbounds.resetAllTraffic'), icon: <ReloadOutlined />,
         select: () => onGeneralAction('resetInbounds') },
     ];
+  const rowActions = rowActionsRecord && buildRowActionsMenu({
+    record: rowActionsRecord,
+    subEnable: subSettings.enable,
+    t,
+    isMobile: true,
+    hasClients: (clientCount[rowActionsRecord.id]?.clients || 0) > 0,
+  });
+  const dangerDivider = rowActions?.findIndex((item) => item?.type === 'divider') ?? -1;
+  const rowActionGroups = rowActions && (dangerDivider === -1
+    ? [rowActions]
+    : [rowActions.slice(0, dangerDivider), rowActions.slice(dangerDivider + 1)]);
 
   const taskContent = (
     <>
@@ -1004,6 +1032,33 @@ export default function InboundsPage() {
               </button>
             ))}
           </div>
+        </MobilePanelSurface>
+      )}
+      {showingRowActions && (
+        <MobilePanelSurface mode="screen" className="vela-inbound-operations vela-inbound-row-actions"
+          title={rowActionsRecord?.remark || (rowActionsRecord ? `#${rowActionsRecord.id}` : t('more'))}
+          onClose={closeTaskPage} telegramBack={false}>
+          {!fetched ? <PanelLoading /> : rowActionsRecord ? (
+            <div className="vela-inbound-row-action-groups">
+              {rowActionGroups?.map((group, index) => (
+                <div className="vela-inbound-operation-links" key={index}>
+                  {group.map((item) => {
+                    if (!item || item.type === 'divider' || item.type === 'group' || 'children' in item) return null;
+                    const key = String(item.key) as RowAction;
+                    const confirms = item.danger || key === 'resetTraffic';
+                    return (
+                      <button type="button" key={key} data-danger={item.danger || undefined}
+                        onClick={() => void onRowAction({ key, dbInbound: rowActionsRecord })}>
+                        <span className="vela-inbound-operation-icon" aria-hidden>{item.icon}</span>
+                        <span>{item.label}</span>
+                        {!confirms && <RightOutlined aria-hidden />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          ) : <p className="card-empty">{t('noData')}</p>}
         </MobilePanelSurface>
       )}
       {taskName === 'stats' && statsRecord && (
@@ -1229,6 +1284,7 @@ export default function InboundsPage() {
                       onAddInbound={onAddInbound}
                       onGeneralAction={onGeneralAction}
                       onOpenActions={() => openTaskPage('operations')}
+                      onOpenRowActions={(id) => openTaskPage('record-actions', id)}
                       onRowAction={({ key, dbInbound }) =>
                         onRowAction({ key, dbInbound: dbInbound as unknown as DBInbound })
                       }

@@ -101,6 +101,7 @@ try {
         const isDetach = key === 'clients/bulkDetach';
         const isGroup = key === 'clients/groups/bulkAdd';
         const isConfirmedAction = [
+          'inbounds/bulkDel',
           'inbounds/del/1',
           'inbounds/1/resetTraffic',
           'inbounds/1/delAllClients',
@@ -130,7 +131,8 @@ try {
           success = attachSucceeds;
           if (!success) msg = '附加失败，请稍后重试。';
         }
-        const obj = key === 'setting/defaultSettings' && subscriptionsEnabled
+        const obj = key === 'inbounds/bulkDel' ? { deleted: 1, skipped: [] }
+          : key === 'setting/defaultSettings' && subscriptionsEnabled
           ? { subEnable: true, subURI: 'https://subscription.example.invalid/' }
           : key === 'nodes/list' && exposeCloneTargets
           ? [
@@ -240,6 +242,11 @@ try {
     await search.fill('备用');
     assert.equal(await rows.count(), 1);
     assert.match(await rows.first().innerText(), /备用线路/);
+    await search.fill('没有匹配的入站');
+    assert.equal(await rows.count(), 0);
+    const recordList = page.locator('.vela-inbound-phone-records');
+    assert.equal(await recordList.locator('.card-empty').textContent(), '无数据。');
+    assert.equal(await recordList.locator('.vela-inbound-phone-select').isDisabled(), true);
     await search.fill('');
     assert.equal(await rows.count(), 3);
 
@@ -261,6 +268,28 @@ try {
       return matches;
     });
     assert.ok(selectionColorsMatch);
+    const bulkDelete = recordList.getByRole('button', { name: '删除', exact: true });
+    await search.fill('备用');
+    assert.equal(await recordList.getByRole('heading').textContent(), '已选 0 项');
+    assert.equal(await bulkDelete.count(), 0);
+    await rows.first().locator('.vela-inbound-phone-name').click();
+    assert.equal(await recordList.getByRole('heading').textContent(), '已选 1 项');
+    await bulkDelete.click();
+    const bulkConfirmation = page.getByRole('dialog', { name: '删除 1 个入站？' });
+    assert.equal(posts.filter(({ key }) => key === 'inbounds/bulkDel').length, 0);
+    await bulkConfirmation.getByRole('button', { name: '取消', exact: true }).click();
+    await bulkConfirmation.waitFor({ state: 'hidden' });
+    assert.equal(posts.filter(({ key }) => key === 'inbounds/bulkDel').length, 0);
+    assert.equal(await rows.first().getByRole('checkbox').isChecked(), true);
+    await bulkDelete.click();
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/inbounds/bulkDel')),
+      bulkConfirmation.getByRole('button', { name: '删除', exact: true }).click(),
+    ]);
+    await bulkConfirmation.waitFor({ state: 'hidden' });
+    assert.deepEqual(posts.filter(({ key }) => key === 'inbounds/bulkDel').map(({ body }) => JSON.parse(body)), [{ ids: [2] }]);
+    assert.equal(await recordList.getByRole('heading').textContent(), '已选 0 项');
+    await search.fill('');
     await page.locator('.vela-inbound-phone-select').click();
     const firstSwitch = rows.first().getByRole('switch');
     const isEnabled = () => firstSwitch.getAttribute('aria-checked');
@@ -604,7 +633,7 @@ try {
       await dialog.waitFor({ state: 'hidden' });
     };
 
-    const operations = page.locator('.vela-inbound-operations');
+    const operations = page.locator('.vela-inbound-operations:not(.vela-inbound-row-actions)');
     const openOperations = async () => {
       if (await operations.isVisible()) return;
       await page.getByRole('button', { name: '入站操作', exact: true }).click();
@@ -648,17 +677,47 @@ try {
     const retriedImport = new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/import').body);
     assert.equal(retriedImport.get('data'), correctedImport);
 
-    const sheet = page.locator('.vela-action-sheet');
+    const rowActions = page.locator('.vela-inbound-row-actions');
     const rowMore = (row = 0) => rows.nth(row).getByRole('button', { name: '更多', exact: true });
-    const selectAction = async (name, row = 0) => {
+    const openRowActions = async (row = 0) => {
+      if (await rowActions.isVisible()) await closeTask();
       await rowMore(row).click();
-      await sheet.getByRole('button', { name, exact: true }).click();
+      await page.waitForURL(`**/panel/inbounds/actions/record-actions?id=${row + 1}`);
+      await rowActions.waitFor();
+      assert.equal(await rowActions.getAttribute('data-mode'), 'page');
+      assert.equal(await page.locator('.vela-action-sheet, .ant-dropdown').count(), 0);
+      assert.equal(await page.locator('.inbounds-page').isVisible(), false);
     };
+    const selectAction = async (name, row = 0) => {
+      await openRowActions(row);
+      await rowActions.getByRole('button', { name, exact: true }).click();
+    };
+    await openRowActions();
+    assert.equal(await rowActions.getByRole('heading').textContent(), '日常使用');
+    const rowActionSizes = await rowActions.evaluate((surface) => {
+      const groups = Array.from(surface.querySelectorAll('.vela-inbound-operation-links'));
+      const [normal, danger] = groups.map((group) => group.getBoundingClientRect());
+      const buttons = groups.flatMap((group) => Array.from(group.querySelectorAll('button')));
+      return {
+        sides: [normal.left, 390 - normal.right, danger.left, 390 - danger.right],
+        gap: danger.top - normal.bottom,
+        rows: [...new Set(buttons.map((button) => button.getBoundingClientRect().height))],
+        sizes: [...new Set(buttons.map((button) => getComputedStyle(button).fontSize))],
+      };
+    });
+    assert.deepEqual(rowActionSizes, { sides: [12, 12, 12, 12], gap: 12, rows: [52], sizes: ['17px'] });
+    await page.screenshot({ path: output + '/' + theme + '-row-actions.png', animations: 'disabled' });
+    await closeTask();
+    await selectAction('编辑');
+    await page.waitForURL('**/panel/inbounds/1/edit');
+    await editBack.click();
+    await page.waitForURL('**/panel/inbounds');
     await selectAction('克隆');
     const clone = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '克隆', exact: true }) });
     await clone.waitFor();
     await clone.getByRole('button', { name: '取消', exact: true }).click();
     await clone.waitFor({ state: 'hidden' });
+    assert.equal(await rowActions.isVisible(), true);
 
     const dismissOrConfirm = async ({ action, label, path, general = false }) => {
       const openConfirmation = async () => {
@@ -687,10 +746,12 @@ try {
       assert.equal(posts.filter((post) => post.key === path).length, 1);
     };
     await dismissOrConfirm({ action: '重置流量', label: '重置', path: 'inbounds/1/resetTraffic' });
+    await closeTask();
     await dismissOrConfirm({ action: '重置所有入站流量', label: '重置', path: 'inbounds/resetAllTraffics', general: true });
     await closeTask();
     await dismissOrConfirm({ action: '删除所有用户', label: '删除', path: 'inbounds/1/delAllClients' });
     await dismissOrConfirm({ action: '删除', label: '删除', path: 'inbounds/del/1' });
+    await page.waitForURL('**/panel/inbounds');
 
     await rows.first().getByRole('button', { name: '入站信息', exact: true }).click();
     await openTask('stats');

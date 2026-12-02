@@ -243,3 +243,30 @@
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }
+
+.vela-inbound-row-action-groups {
+  display: grid;
+  gap: var(--vela-list-spacing);
+}
+
+.vela-inbound-row-action-groups .vela-inbound-operation-links {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
+.vela-inbound-row-action-groups button {
+  border: 0;
+  border-radius: 0;
+  padding-inline: 16px;
+}
+
+.vela-inbound-row-action-groups button + button {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-inbound-row-action-groups button[data-danger] {
+  color: var(--vi-danger);
+}

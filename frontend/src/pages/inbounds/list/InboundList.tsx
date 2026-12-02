@@ -15,7 +15,6 @@ import {
   type MenuProps,
 } from 'antd';
 import Select from '@/components/form/FormSelect';
-import MobileActionSheet from '@/components/MobileActionSheet';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
 import {
   PlusOutlined,
@@ -32,10 +31,9 @@ import {
 
 import { HttpUtil } from '@/utils';
 
-import { buildRowActionsMenu } from './RowActions';
 import { useInboundColumns } from './useInboundColumns';
 import { buildHostRemarksByInboundId, formatHostRemarksLabel } from './helpers';
-import type { DBInboundRecord, GeneralAction, InboundListProps, RowAction } from './types';
+import type { DBInboundRecord, GeneralAction, InboundListProps } from './types';
 import './InboundList.css';
 
 function HostRemarksSuffix({ remarks }: { remarks: string[] }) {
@@ -64,6 +62,7 @@ export default function InboundList({
   onAddInbound,
   onGeneralAction,
   onOpenActions,
+  onOpenRowActions,
   onRowAction,
   onBulkDelete,
   onStats,
@@ -71,7 +70,6 @@ export default function InboundList({
   const { t } = useTranslation();
   const pendingIds = useRef(new Set<number>());
   const [enablePending, setEnablePending] = useState(() => new Map<number, boolean>());
-  const [actionTarget, setActionTarget] = useState<DBInboundRecord | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
   // Node filter (#4997): 'all' shows everything, 0 is the local-panel
@@ -171,14 +169,17 @@ export default function InboundList({
     [visibleInbounds],
   );
 
-  const visibleSelectionCount = visibleInbounds.filter((record) => selectedRowKeys.includes(record.id)).length;
+  const visibleSelectedKeys = visibleInbounds
+    .filter((record) => selectedRowKeys.includes(record.id))
+    .map((record) => record.id);
+  const visibleSelectionCount = visibleSelectedKeys.length;
   const allSelected = visibleInbounds.length > 0 && visibleSelectionCount === visibleInbounds.length;
   const someSelected = visibleSelectionCount > 0 && !allSelected;
 
-  const handleBulkDelete = useCallback(async () => {
-    const ok = await onBulkDelete(selectedRowKeys);
+  async function handleBulkDelete() {
+    const ok = await onBulkDelete(isMobile ? visibleSelectedKeys : selectedRowKeys);
     if (ok) setSelectedRowKeys([]);
-  }, [onBulkDelete, selectedRowKeys]);
+  }
 
   const columns = useInboundColumns({
     hasAnyRemark,
@@ -262,11 +263,11 @@ export default function InboundList({
         <header className="vela-inbound-phone-section">
           <h2>
             {selecting
-              ? t('pages.inbounds.selectedCount', { count: selectedRowKeys.length })
+              ? t('pages.inbounds.selectedCount', { count: visibleSelectionCount })
               : t('appearance.allInbounds')}
           </h2>
           <div className="vela-inbound-phone-section-actions">
-            {selecting && selectedRowKeys.length > 0 && (
+            {selecting && visibleSelectionCount > 0 && (
               <button
                 type="button"
                 className="vela-inbound-phone-icon"
@@ -356,7 +357,7 @@ export default function InboundList({
                       type="button"
                       className="vela-inbound-phone-icon"
                       aria-label={t('more')}
-                      onClick={() => setActionTarget(record)}
+                      onClick={() => onOpenRowActions(record.id)}
                     >
                       <MoreOutlined aria-hidden />
                     </button>
@@ -430,25 +431,5 @@ export default function InboundList({
     </Card>
   );
 
-  return (
-    <>
-      {isMobile ? mobileDirectory : desktopDirectory}
-
-      {isMobile && actionTarget && (
-        <MobileActionSheet
-          title={actionTarget.remark || t('more')}
-          items={buildRowActionsMenu({
-            record: actionTarget,
-            subEnable,
-            t,
-            isMobile: true,
-            hasClients: (clientCount[actionTarget.id]?.clients || 0) > 0,
-          })}
-          onClose={() => setActionTarget(null)}
-          onSelect={(key) => onRowAction({ key: key as RowAction, dbInbound: actionTarget })}
-        />
-      )}
-
-    </>
-  );
+  return isMobile ? mobileDirectory : desktopDirectory;
 }
