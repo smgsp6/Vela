@@ -17,6 +17,7 @@ interface PromptModalProps {
   loading?: boolean;
   json?: boolean;
   mobileRootClassName?: string;
+  mobileDescription?: string;
   onConfirm: (value: string) => void;
 }
 
@@ -30,6 +31,7 @@ export default function PromptModal({
   loading = false,
   json = false,
   mobileRootClassName,
+  mobileDescription,
   onConfirm,
 }: PromptModalProps) {
   const { t } = useTranslation();
@@ -72,6 +74,7 @@ export default function PromptModal({
   const field = json ? (
     <JsonEditor
       nativeOnMobile={useMobileDialog}
+      label={useMobileDialog ? title : undefined}
       value={value}
       onChange={setValue}
       minHeight="240px"
@@ -111,12 +114,13 @@ export default function PromptModal({
         footer={
           <>
             {!page && <Button onClick={onClose}>{t('cancel')}</Button>}
-            <Button type="primary" loading={loading} onClick={() => onConfirm(value)}>
+            <Button type="primary" loading={loading} disabled={page && !value.trim()} onClick={() => onConfirm(value)}>
               {okText ?? t('confirm')}
             </Button>
           </>
         }
       >
+        {mobileDescription && <p className="vela-inbound-task-description">{mobileDescription}</p>}
         {field}
       </MobilePanelSurface>
     );

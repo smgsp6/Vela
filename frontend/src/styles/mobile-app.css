@@ -539,7 +539,7 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
 
   html
     body:has(.vela-panel-surface):not(:has(.api-docs-page))
-    :is(.ant-btn-primary, .ant-btn-color-primary.ant-btn-variant-solid):not(.ant-btn-dangerous) {
+    :is(.ant-btn-primary, .ant-btn-color-primary.ant-btn-variant-solid):not(.ant-btn-dangerous, .vela-inbound-subpage .vela-mobile-bottom-bar > button) {
     --vi-action: var(--vela-main-button);
     --vi-action-ink: var(--vela-main-ink);
     --vi-action-hover: color-mix(in srgb, var(--vela-main-button) 94%, var(--vela-main-ink));

@@ -22,26 +22,20 @@ interface RowActionsMenuProps {
   subEnable: boolean;
   hasClients: boolean;
   onClick: (key: RowAction) => void;
-  isMobile?: boolean;
 }
 
-export function buildRowActionsMenu({
+function buildRowActionsMenu({
   record,
   subEnable,
   t,
-  isMobile,
   hasClients,
 }: {
   record: DBInboundRecord;
   subEnable: boolean;
   t: (k: string) => string;
-  isMobile?: boolean;
   hasClients?: boolean;
 }): MenuProps['items'] {
   const items: MenuProps['items'] = [];
-  if (isMobile) {
-    items.push({ key: 'edit', icon: <EditOutlined aria-hidden />, label: t('edit') });
-  }
   if (isInboundMultiUser(record)) {
     items.push({
       key: 'export',
@@ -56,7 +50,7 @@ export function buildRowActionsMenu({
       });
     }
   }
-  if (isMobile || !isInboundMultiUser(record)) {
+  if (!isInboundMultiUser(record)) {
     items.push({
       key: 'showInfo',
       icon: <InfoCircleOutlined aria-hidden />,

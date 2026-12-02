@@ -70,7 +70,7 @@ export default function TextModal({
     <>
       {fileName && (
         <Button icon={<DownloadOutlined aria-hidden />} onClick={download}>
-          {fileName}
+          {useMobileDialog ? t('download') : fileName}
         </Button>
       )}
       <Button type="primary" icon={<CopyOutlined aria-hidden />} onClick={copy}>

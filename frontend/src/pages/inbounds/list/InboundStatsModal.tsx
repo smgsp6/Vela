@@ -1,6 +1,7 @@
 import InboundEditorDialog from '@/pages/inbounds/InboundEditorDialog';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Button } from 'antd';
 
 import { SizeFormatter, IntlUtil, ColorUtils } from '@/utils';
 import { InfinityIcon } from '@/components/ui';
@@ -28,6 +29,7 @@ interface InboundStatsModalProps {
   trafficDiff: number;
   expireDiff: number;
   onClose: () => void;
+  onReset?: () => void;
 }
 
 function StatValue({ children, tone }: { children: ReactNode; tone?: string }) {
@@ -45,6 +47,7 @@ export default function InboundStatsModal({
   trafficDiff,
   expireDiff,
   onClose,
+  onReset,
 }: InboundStatsModalProps) {
   const { t } = useTranslation();
   // The expiry tag colours against the current time; a state-backed clock keeps
@@ -59,7 +62,7 @@ export default function InboundStatsModal({
   return (
     <InboundEditorDialog
       open={open}
-      footer={null}
+      footer={onReset ? <Button onClick={onReset}>{t('pages.inbounds.resetTraffic')}</Button> : null}
       width={360}
       centered
       title={record ? `#${record.id} ${record.remark || ''}`.trim() : ''}

@@ -94,5 +94,5 @@ export interface InboundListProps {
   onChangeNodeFilter: (value: InboundNodeFilter) => void;
   onRowAction: (action: { key: RowAction; dbInbound: DBInboundRecord }) => void;
   onBulkDelete: (ids: number[]) => Promise<boolean>;
-  onStats: (record: DBInboundRecord) => void;
+  onSwitchEnable: (record: DBInboundRecord, next: boolean) => Promise<void>;
 }

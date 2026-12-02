@@ -99,6 +99,7 @@
 
 @media (max-width: 768px) {
   .vela-panel-surface {
+    --vela-nav-surface: var(--vi-surface);
     --vela-nav-height: 64px;
     --vela-nav-bottom: calc(
       4px + max(env(safe-area-inset-bottom), var(--vela-telegram-bottom, 0px))
@@ -106,7 +107,7 @@
     --vela-nav-clearance: calc(var(--vela-nav-height) + var(--vela-nav-bottom));
   }
 
-  .vela-mobile-nav {
+  .vela-mobile-bottom-bar {
     --vela-nav-gutter: 20px;
     position: fixed;
     inset-inline: var(--vela-nav-gutter);
@@ -115,18 +116,21 @@
     margin-inline: auto;
     bottom: var(--vela-nav-bottom);
     z-index: 900;
+    border: 1px solid var(--vi-border);
+    border-radius: 999px;
+    background: var(--vela-nav-surface);
+    background: color-mix(in srgb, var(--vela-nav-surface) var(--vela-bar-bottom-opacity), transparent);
+  }
+
+  .vela-mobile-nav {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 5px;
     padding: 3px 4px;
-    border: 1px solid var(--vi-border);
-    border-radius: 999px;
-    background: var(--vi-surface);
   }
 
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    .vela-mobile-nav {
-      background: color-mix(in srgb, var(--vi-surface) var(--vela-bar-bottom-opacity), transparent);
+    .vela-mobile-bottom-bar {
       -webkit-backdrop-filter: var(--vela-bar-bottom-filter);
       backdrop-filter: var(--vela-bar-bottom-filter);
     }
@@ -144,8 +148,8 @@
     }
 
     @media (prefers-reduced-transparency: reduce) {
-      .vela-mobile-nav {
-        background: var(--vi-surface);
+      .vela-mobile-bottom-bar {
+        background: var(--vela-nav-surface);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
       }
@@ -189,7 +193,7 @@
     font-weight: 800;
   }
 
-  [data-vi-theme='light'] .vela-mobile-nav {
+  [data-vi-theme='light'] .vela-mobile-bottom-bar {
     box-shadow: 0 6px 20px #5b452108;
   }
 
@@ -229,13 +233,13 @@
 }
 
 @media (max-width: 350px) {
-  .vela-mobile-nav {
+  .vela-mobile-bottom-bar {
     --vela-nav-gutter: 12px;
   }
 }
 
 @media (min-width: 600px) and (max-width: 768px) {
-  .vela-mobile-nav {
+  .vela-mobile-bottom-bar {
     --vela-nav-gutter: 26px;
   }
 }

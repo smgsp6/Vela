@@ -224,8 +224,11 @@ try {
         up: rect(card.querySelector('[data-direction="upload"]')),
         card: rect(card),
         search: rect(document.querySelector('.vela-inbound-phone-searchbar')),
+        tools: rect(document.querySelector('.vela-inbound-phone-tools')),
         records: rect(document.querySelector('.vela-inbound-phone-records')),
         listHeader: rect(document.querySelector('.vela-inbound-phone-section')),
+        searchButton: rect(document.querySelector('.vela-inbound-phone-search-toggle')),
+        selectButton: rect(document.querySelector('.vela-inbound-phone-select')),
         rows: Array.from(document.querySelectorAll('[data-inbound-id]'), rect),
         slider: rect(document.querySelector('.vela-slide-add[data-variant="inbound"]')),
       };
@@ -233,25 +236,35 @@ try {
     assert.equal(boxes.down.y, boxes.up.y);
     assert.ok(boxes.down.x < boxes.up.x);
     assert.ok(boxes.down.x + boxes.down.width <= boxes.up.x);
-    assert.equal(boxes.search.y - boxes.card.bottom, 12);
-    assert.equal(boxes.records.y - boxes.search.bottom, 12);
-    assert.ok(boxes.listHeader.height <= 45);
+    assert.equal(boxes.tools.y - boxes.card.bottom, 12);
+    assert.equal(boxes.records.y - boxes.tools.bottom, 12);
+    assert.equal(boxes.listHeader.height, 44);
+    assert.equal(boxes.searchButton.height, 44);
+    assert.equal(boxes.selectButton.height, 44);
+    assert.equal(boxes.selectButton.x - boxes.searchButton.x - boxes.searchButton.width, 4);
+    assert.equal(boxes.search.height, 0);
     assert.equal(boxes.listHeader.bottom, boxes.rows[0].y);
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
+    assert.deepEqual(boxes.rows.slice(1).map(({ y }, index) => y - boxes.rows[index].bottom), [12, 12]);
+    assert.equal(await rows.first().getByRole('button').count(), 1);
     assert.equal(boxes.slider.height, 80);
     assert.equal(await rows.count(), 3);
     console.log(theme, JSON.stringify(boxes));
     await page.screenshot({ path: output + '/' + theme + '-list.png', animations: 'disabled' });
 
-    const search = page.locator('.vela-phone-search input');
+    const search = page.locator('.vela-inbound-phone-searchbar input');
+    const searchToggle = page.getByRole('button', { name: '搜索入站', exact: true });
+    assert.equal(await search.count(), 0);
+    await searchToggle.click();
+    assert.equal(await search.evaluate((input) => input === document.activeElement), true);
     await search.fill('备用');
     assert.equal(await rows.count(), 1);
     assert.match(await rows.first().innerText(), /备用线路/);
     await search.fill('没有匹配的入站');
     assert.equal(await rows.count(), 0);
     const recordList = page.locator('.vela-inbound-phone-records');
-    assert.equal(await recordList.locator('.card-empty').textContent(), '无数据。');
-    assert.equal(await recordList.locator('.vela-inbound-phone-select').isDisabled(), true);
+    assert.equal(await recordList.locator('.card-empty').textContent(), '没有匹配的入站');
+    assert.equal(await recordList.locator('.vela-inbound-phone-select').count(), 0);
     await search.fill('');
     assert.equal(await rows.count(), 3);
 
@@ -273,12 +286,13 @@ try {
       return matches;
     });
     assert.ok(selectionColorsMatch);
-    const bulkDelete = recordList.getByRole('button', { name: '删除', exact: true });
+    const batchBar = page.locator('.vela-inbound-batch-bar');
+    const bulkDelete = batchBar.getByRole('button', { name: '删除', exact: true });
     await search.fill('备用');
-    assert.equal(await recordList.getByRole('heading').textContent(), '已选 0 项');
-    assert.equal(await bulkDelete.count(), 0);
+    assert.equal(await batchBar.getByRole('status').textContent(), '已选 0 项');
+    assert.equal(await bulkDelete.isDisabled(), true);
     await rows.first().locator('.vela-inbound-phone-name').click();
-    assert.equal(await recordList.getByRole('heading').textContent(), '已选 1 项');
+    assert.equal(await batchBar.getByRole('status').textContent(), '已选 1 项');
     await bulkDelete.click();
     const bulkConfirmation = page.getByRole('dialog', { name: '删除 1 个入站？' });
     assert.equal(posts.filter(({ key }) => key === 'inbounds/bulkDel').length, 0);
@@ -293,21 +307,30 @@ try {
     ]);
     await bulkConfirmation.waitFor({ state: 'hidden' });
     assert.deepEqual(posts.filter(({ key }) => key === 'inbounds/bulkDel').map(({ body }) => JSON.parse(body)), [{ ids: [2] }]);
-    assert.equal(await recordList.getByRole('heading').textContent(), '已选 0 项');
-    await search.fill('');
-    await page.locator('.vela-inbound-phone-select').click();
-    const firstSwitch = rows.first().getByRole('switch');
+    assert.equal(await batchBar.getByRole('status').textContent(), '已选 0 项');
+    await page.getByRole('button', { name: '关闭搜索' }).click();
+    assert.equal(await search.count(), 0);
+    await batchBar.getByRole('button', { name: '完成', exact: true }).click();
+    assert.equal(await rows.first().getByRole('switch').count(), 0);
+    await rows.first().locator('.vela-inbound-phone-name').click();
+    const firstSwitch = page.locator('.vela-inbound-row-enable').getByRole('switch');
+    await firstSwitch.waitFor();
+    assert.deepEqual(await firstSwitch.evaluate((button) => [button.offsetWidth, button.offsetHeight]), [44, 44]);
     const isEnabled = () => firstSwitch.getAttribute('aria-checked');
     assert.equal(await isEnabled(), 'true');
     const switchRequest = (response) => response.url().endsWith('/inbounds/setEnable/1');
     await Promise.all([page.waitForResponse(switchRequest), firstSwitch.click()]);
-    await page.waitForFunction(() => document.querySelector('[data-inbound-id="1"] [role="switch"]').getAttribute('aria-checked') === 'true');
+    await page.waitForFunction(() => document.querySelector('.vela-inbound-row-enable [role="switch"]:enabled')?.getAttribute('aria-checked') === 'true');
     switchSucceeds = true;
     await Promise.all([page.waitForResponse(switchRequest), firstSwitch.click()]);
-    await page.waitForFunction(() => document.querySelector('[data-inbound-id="1"] [role="switch"]').getAttribute('aria-checked') === 'false');
+    await page.waitForFunction(() => document.querySelector('.vela-inbound-row-enable [role="switch"]:enabled')?.getAttribute('aria-checked') === 'false');
     assert.equal(posts.filter((post) => post.key === 'inbounds/setEnable/1').length, 2);
+    await page.locator('.vela-inbound-row-actions .vela-mobile-panel-back').click();
+    await page.waitForURL('**/panel/inbounds');
+    await rows.first().getByText('关闭', { exact: true }).waitFor();
 
     await rows.first().locator('.vela-inbound-phone-name').click();
+    await page.getByRole('button', { name: '修改入站', exact: true }).click();
     const editor = page.locator('.vela-inbound-settings');
     await editor.waitFor();
     const sections = editor.locator('nav button');
@@ -353,7 +376,6 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-editor.png', animations: 'disabled' });
 
     const baseHeading = await sections.first().textContent();
-    const nextHeading = await sections.nth(1).textContent();
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/1/edit/basic');
     const basicDirectory = editor.locator('.vela-basic-directory:visible');
@@ -397,9 +419,10 @@ try {
           topBlur: getComputedStyle(brand, '::before').backdropFilter,
           bottomBlur: getComputedStyle(footer).backdropFilter,
           bottomFill: getComputedStyle(footer).backgroundColor,
-          bottomMask: getComputedStyle(footer, '::before').maskImage,
-          edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+          bottomMask: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').maskImage,
+          edgeFill: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').backgroundColor,
         },
+        edgeVisible: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').display !== 'none',
         footerTop: footer.getBoundingClientRect().top,
         bodyBottom: body.getBoundingClientRect().bottom,
         gaps: cards.slice(1).map((card, index) => card.top - cards[index].bottom),
@@ -408,7 +431,7 @@ try {
     const basicStart = await basicLayout();
     assert.deepEqual(
       { scrollTop: basicStart.scrollTop, brandBottom: basicStart.brandBottom, contentTop: basicStart.contentTop, topMask: basicStart.topMask },
-      homeStart,
+      { ...homeStart, scrollTop: homeStart.brandBottom },
     );
     assert.equal(basicStart.oldHeaderCount, 0);
     assert.deepEqual(basicStart.glass, homeGlass);
@@ -424,8 +447,8 @@ try {
     });
     const opaque = await basicLayout();
     assert.equal(opaque.glass.bottomBlur, 'none');
-    assert.equal(opaque.glass.bottomMask, 'none');
-    assert.equal(opaque.footerTop, opaque.bodyBottom);
+    assert.equal(opaque.edgeVisible, false);
+    assert.ok(opaque.footerTop + 44 <= opaque.bodyBottom);
     await reducedGlass.send('Emulation.setEmulatedMedia', { features: motionAndColor });
     await reducedGlass.detach();
     assert.ok(basicStart.gaps.length >= 6);
@@ -468,18 +491,10 @@ try {
     assert.ok((await remark.boundingBox()).height >= 44);
     assert.equal(await remark.inputValue(), '中文草稿');
     const touchInput = await context.newCDPSession(page);
-    const swipeSection = async (dx, dy) => {
-      const form = await editor.locator('.vela-inbound-app-fields:visible').boundingBox();
-      // Start inside the card edge and clear of every input and option.
-      const card = await editor.locator('.vela-basic-directory > :not([hidden]), .vela-protocol-directory > :not([hidden])')
-        .filter({ visible: true }).first().boundingBox();
-      const start = { x: 31, y: Math.round(card ? card.y + card.height + 6 : form.y + 2) };
-      if (dx < 0) start.x = 345;
-      const trace = await page.evaluate(({ x, y }) => {
-        const target = document.elementFromPoint(x, y);
-        return target ? [target.tagName, target.className, getComputedStyle(target).touchAction] : [];
-      }, start);
-      assert.ok(trace.length, 'swipe starts on the visible settings page');
+    const swipe = async (surface, dx, dy) => {
+      const box = await surface.boundingBox();
+      assert.ok(box);
+      const start = { x: dx < 0 ? 345 : 16, y: Math.round(box.y + 195) };
       await touchInput.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
       for (const part of [0.2, 0.5, 1]) {
         await touchInput.send('Input.dispatchTouchEvent', {
@@ -488,20 +503,18 @@ try {
         });
       }
       await touchInput.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-      console.log('settings swipe', { dx, dy, trace, pathname: new URL(page.url()).pathname });
     };
-    await swipeSection(-36, 0);
+    await swipe(basicScroll, 36, 0);
+    await page.waitForFunction(() => !document.querySelector('.vela-inbound-settings-scroll').style.translate);
     assert.equal(await editor.locator('h1').textContent(), baseHeading);
-    await swipeSection(-110, 3);
-    await editor.getByRole('heading', { name: nextHeading, exact: true }).waitFor();
-    await page.waitForURL('**/panel/inbounds/1/edit/protocol');
-    await swipeSection(110, 3);
-    await editor.getByRole('heading', { name: baseHeading, exact: true }).waitFor();
     assert.equal(await remark.inputValue(), '中文草稿');
-    await swipeSection(-20, 110);
+    await swipe(basicScroll, -110, 3);
+    await swipe(basicScroll, -20, 110);
     assert.equal(await editor.locator('h1').textContent(), baseHeading);
-    await touchInput.detach();
-    await editBack.click();
+    // Chromium can keep processing the native vertical swipe after touchend.
+    await page.waitForTimeout(250);
+    await swipe(basicScroll, 185, 3);
+    await page.waitForURL('**/panel/inbounds/1/edit');
     for (const section of await sections.all()) {
       await section.click();
       assert.equal(await editor.locator('.vela-inbound-app-fields:visible').count(), 1);
@@ -616,6 +629,8 @@ try {
     updateSucceeds = true;
     await Promise.all([page.waitForResponse(editRequest), editSave.click()]);
     await editor.waitFor({ state: 'hidden' });
+    await page.waitForURL('**/panel/inbounds/actions/record-actions?id=1');
+    await page.locator('.vela-inbound-row-actions .vela-mobile-panel-back').click();
     await page.waitForURL('**/panel/inbounds');
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);
@@ -628,7 +643,7 @@ try {
       const scroll = surface.querySelector('.vela-mobile-panel-scroll');
       const footer = surface.querySelector('.vela-mobile-panel-footer');
       const bar = footer && getComputedStyle(footer);
-      const bottomFade = footer ? getComputedStyle(footer, '::before') : edge;
+      const bottomFade = edge;
       return {
         topBlur: getComputedStyle(brand, '::before').backdropFilter,
         topDisplay: getComputedStyle(brand, '::before').display,
@@ -637,7 +652,7 @@ try {
         bottomFill: bar?.backgroundColor ?? null,
         bottomMask: bottomFade.maskImage,
         edgeFill: bottomFade.backgroundColor,
-        globalEdge: edge.display,
+        globalEdge: edge.display !== 'none' && !['none', 'normal'].includes(edge.content),
         underFooter: footer && (scroll.getBoundingClientRect().bottom - footer.getBoundingClientRect().top),
       };
     });
@@ -647,13 +662,13 @@ try {
       assert.equal(topMask, homeStart.topMask);
       if (underFooter !== null) {
         assert.deepEqual(glass, homeGlass);
-        assert.equal(globalEdge, 'none');
+        assert.equal(globalEdge, true);
         assert.ok(underFooter >= 44);
       } else {
         assert.equal(glass.topBlur, homeGlass.topBlur);
         assert.equal(glass.bottomMask, homeGlass.bottomMask);
         assert.equal(glass.edgeFill, homeGlass.edgeFill);
-        assert.notEqual(globalEdge, 'none');
+        assert.equal(globalEdge, true);
       }
     };
     const openTask = async (name) => {
@@ -664,7 +679,11 @@ try {
       await assertTaskGlass();
     };
     const closeTask = async () => {
-      await taskBack.click();
+      for (let depth = 0; depth < 4 && new URL(page.url()).pathname !== '/panel/inbounds'; depth++) {
+        const current = page.url();
+        await taskBack.click();
+        await page.waitForURL((url) => url.href !== current);
+      }
       await page.waitForURL('**/panel/inbounds');
     };
     const dismissFailure = async (text) => {
@@ -682,7 +701,7 @@ try {
     };
     await openOperations();
     await page.screenshot({ path: output + '/' + theme + '-inbound-operations.png', animations: 'disabled' });
-    await operations.getByRole('button', { name: '导入入站规则', exact: true }).click();
+    await operations.getByRole('button', { name: /导入入站规则/ }).click();
     await openTask('import');
     const taskReducedGlass = await context.newCDPSession(page);
     await taskReducedGlass.send('Emulation.setEmulatedMedia', {
@@ -691,19 +710,30 @@ try {
     const opaqueTask = await taskGlass();
     assert.equal(opaqueTask.topDisplay, 'none');
     assert.equal(opaqueTask.bottomBlur, 'none');
-    assert.equal(opaqueTask.bottomMask, 'none');
-    assert.equal(opaqueTask.underFooter, 0);
+    assert.equal(opaqueTask.globalEdge, false);
+    assert.ok(opaqueTask.underFooter >= 44);
     await taskReducedGlass.send('Emulation.setEmulatedMedia', { features: motionAndColor });
     await taskReducedGlass.detach();
     const json = taskSurface.locator('textarea');
     await json.fill('{"remark":"中文草稿"}');
+    await taskSurface.getByRole('button', { name: '导入', exact: true }).and(page.locator(':enabled')).waitFor();
+    const footerLabels = await taskSurface.locator('footer > button').evaluateAll(async (buttons) => {
+      await Promise.allSettled(buttons.flatMap((button) => button.getAnimations().map((animation) => animation.finished)));
+      return buttons.map((button) => {
+        const { fontFamily, fontSize, fontWeight, lineHeight, color } = getComputedStyle(button);
+        return [fontFamily, fontSize, fontWeight, lineHeight, color, button.offsetHeight];
+      });
+    });
+    assert.equal(footerLabels.length, 2);
+    assert.deepEqual(footerLabels[0], footerLabels[1]);
+    assert.deepEqual(footerLabels[0].slice(1, 4), ['15px', '600', '18.75px']);
+    assert.ok(footerLabels[0][5] >= 44);
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
     const keyboardTask = await taskGlass();
     assert.equal(keyboardTask.bottomBlur, 'none');
-    assert.equal(keyboardTask.bottomMask, 'none');
-    assert.equal(keyboardTask.underFooter, 0);
-    await taskBack.click();
+    assert.equal(keyboardTask.globalEdge, false);
+    assert.ok(keyboardTask.underFooter <= 0);
     await taskBack.click();
     assert.equal(await json.inputValue(), '{"remark":"中文草稿"}');
     assert.equal(await json.evaluate((input) => input === document.activeElement), false);
@@ -734,10 +764,10 @@ try {
     assert.equal(retriedImport.get('data'), correctedImport);
 
     const rowActions = page.locator('.vela-inbound-row-actions');
-    const rowMore = (row = 0) => rows.nth(row).getByRole('button', { name: '更多', exact: true });
+    const rowCard = (row = 0) => rows.nth(row).locator('.vela-inbound-phone-name');
     const openRowActions = async (row = 0) => {
-      if (await rowActions.isVisible()) await closeTask();
-      await rowMore(row).click();
+      if (await taskSurface.isVisible()) await closeTask();
+      await rowCard(row).click();
       await page.waitForURL(`**/panel/inbounds/actions/record-actions?id=${row + 1}`);
       await rowActions.waitFor();
       assert.equal(await rowActions.getAttribute('data-mode'), 'page');
@@ -747,14 +777,23 @@ try {
     };
     const selectAction = async (name, row = 0) => {
       await openRowActions(row);
-      await rowActions.getByRole('button', { name, exact: true }).click();
+      const share = ['导出入站规则', '连接链接', '订阅链接'].includes(name);
+      const users = ['附加用户到…', '附加现有用户…', '分离用户', '将用户添加到分组…', '删除所有用户'].includes(name);
+      if (share || users || ['克隆', '删除此入站'].includes(name)) {
+        await rowActions.getByRole('button', {
+          name: share ? '分享与导出' : users ? '入站用户' : '维护', exact: true,
+        }).click();
+      } else if (name === '重置流量') {
+        await rowActions.getByRole('button', { name: '流量', exact: true }).click();
+      }
+      await taskSurface.getByRole('button', { name, exact: true }).click();
     };
     await openRowActions();
-    assert.equal(await rowActions.getByRole('heading').textContent(), '日常使用');
+    assert.equal(await rowActions.getByRole('heading', { level: 1 }).textContent(), '日常使用');
     const rowActionSizes = await rowActions.evaluate((surface) => {
       const groups = Array.from(surface.querySelectorAll('.vela-inbound-operation-links'));
       const [normal, danger] = groups.map((group) => group.getBoundingClientRect());
-      const buttons = groups.flatMap((group) => Array.from(group.querySelectorAll('button')));
+      const buttons = groups.flatMap((group) => Array.from(group.querySelectorAll(':scope > button')));
       return {
         sides: [normal.left, 390 - normal.right, danger.left, 390 - danger.right],
         gap: danger.top - normal.bottom,
@@ -762,28 +801,31 @@ try {
         sizes: [...new Set(buttons.map((button) => getComputedStyle(button).fontSize))],
       };
     });
-    assert.deepEqual(rowActionSizes, { sides: [12, 12, 12, 12], gap: 12, rows: [52], sizes: ['17px'] });
+    assert.deepEqual(rowActionSizes.sides, [12, 12, 12, 12]);
+    assert.ok(rowActionSizes.gap >= 12);
+    assert.deepEqual(rowActionSizes.rows, [52]);
+    assert.deepEqual(rowActionSizes.sizes, ['17px']);
     await page.screenshot({ path: output + '/' + theme + '-row-actions.png', animations: 'disabled' });
     const lastActionClearance = await rowActions.evaluate((surface) => {
       const scroll = surface.querySelector('.vela-mobile-panel-scroll');
       scroll.scrollTop = scroll.scrollHeight;
-      const last = surface.querySelector('.vela-inbound-operation-links:last-child button:last-child');
+      const last = surface.querySelector('.vela-inbound-operation-group:last-child button:last-child');
       const edge = getComputedStyle(document.querySelector('.vela-panel-surface'), '::after');
       return window.innerHeight - Number.parseFloat(edge.height) - last.getBoundingClientRect().bottom;
     });
     assert.ok(lastActionClearance >= 12, `last row clears the bottom fade by ${lastActionClearance}px`);
     await page.screenshot({ path: output + '/' + theme + '-row-actions-bottom.png', animations: 'disabled' });
     await closeTask();
-    await selectAction('编辑');
+    await selectAction('修改入站');
     await page.waitForURL('**/panel/inbounds/1/edit');
     await editBack.click();
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/record-actions?id=1');
     await selectAction('克隆');
     const clone = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: '克隆', exact: true }) });
     await clone.waitFor();
     await clone.getByRole('button', { name: '取消', exact: true }).click();
     await clone.waitFor({ state: 'hidden' });
-    assert.equal(await rowActions.isVisible(), true);
+    assert.equal(await taskSurface.getByRole('heading', { name: '维护' }).isVisible(), true);
 
     const dismissOrConfirm = async ({ action, label, path, general = false }) => {
       const openConfirmation = async () => {
@@ -816,10 +858,10 @@ try {
     await dismissOrConfirm({ action: '重置所有入站流量', label: '重置', path: 'inbounds/resetAllTraffics', general: true });
     await closeTask();
     await dismissOrConfirm({ action: '删除所有用户', label: '删除', path: 'inbounds/1/delAllClients' });
-    await dismissOrConfirm({ action: '删除', label: '删除', path: 'inbounds/del/1' });
+    await dismissOrConfirm({ action: '删除此入站', label: '删除', path: 'inbounds/del/1' });
     await page.waitForURL('**/panel/inbounds');
 
-    await rows.first().getByRole('button', { name: '入站信息', exact: true }).click();
+    await selectAction('流量');
     await openTask('stats');
     await taskSurface.getByText('4100', { exact: true }).waitFor();
     const stats = await taskSurface.locator('.vela-inbound-stats').evaluate((card) => {
@@ -831,7 +873,7 @@ try {
       const heading = card.closest('.vela-mobile-panel-pane').querySelector('.vela-mobile-panel-heading');
       const header = heading.getBoundingClientRect();
       const title = heading.querySelector('h1').getBoundingClientRect();
-      const back = heading.querySelector('.vela-mobile-panel-back').getBoundingClientRect();
+      const back = card.closest('.vela-mobile-panel-pane').querySelector('footer .vela-mobile-panel-back').getBoundingClientRect();
       return {
         downBeforeUp: down.top === up.top && down.right <= up.left,
         rowHeight: row.height,
@@ -848,7 +890,7 @@ try {
       labelSize: '17px',
       headingHeight: 44,
       backHeight: 44,
-      titleAfterBrand: 11.375,
+      titleAfterBrand: 8.25,
       cardAfterHeading: 4,
     });
     console.log(theme, 'Vela stats spacing', JSON.stringify(stats));
@@ -884,23 +926,17 @@ try {
     await closeTask();
 
     await openOperations();
-    await operations.getByRole('button', { name: '导出链接', exact: true }).click();
     if (subscriptionsEnabled) {
-      await openTask('export-options');
-      await operations.getByRole('button', { name: '导出订阅链接', exact: true }).click();
+      await operations.getByRole('button', { name: '订阅链接', exact: true }).click();
       await openTask('export');
       assert.equal(await taskSurface.locator('textarea').inputValue(), 'https://subscription.example.invalid/synthetic-first');
       await taskBack.click();
-      await openTask('export-options');
-      await operations.getByRole('button', { name: '导出链接', exact: true }).click();
+      await openTask('operations');
     }
+    await operations.getByRole('button', { name: '连接链接', exact: true }).click();
     await openTask('export');
     assert.deepEqual((await taskSurface.locator('textarea').inputValue()).split('\n'), fixtures['inbounds/allLinks']);
     await taskBack.click();
-    if (subscriptionsEnabled) {
-      await openTask('export-options');
-      await taskBack.click();
-    }
     await openTask('operations');
     await closeTask();
 
@@ -916,7 +952,7 @@ try {
     await picker.getByRole('button', { name: '完成', exact: true }).click();
     attachSucceeds = true;
     await Promise.all([page.waitForResponse(attachRequest), attachAction.click()]);
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/record-users?id=1');
     assert.deepEqual(JSON.parse(posts.find((post) => post.key === 'clients/bulkAttach').body), {
       emails: ['样例当前用户'], inboundIds: [2],
     });
@@ -929,7 +965,7 @@ try {
       page.waitForResponse((response) => response.url().endsWith('/clients/bulkDetach')),
       taskSurface.getByRole('button', { name: '分离用户', exact: true }).click(),
     ]);
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/record-users?id=1');
     assert.deepEqual(JSON.parse(posts.find((post) => post.key === 'clients/bulkDetach').body), {
       emails: ['样例当前用户'], inboundIds: [1],
     });
@@ -941,7 +977,7 @@ try {
       page.waitForResponse((response) => response.url().endsWith('/clients/groups/bulkAdd')),
       taskSurface.getByRole('button', { name: '添加', exact: true }).click(),
     ]);
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/record-users?id=1');
     assert.deepEqual(JSON.parse(posts.find((post) => post.key === 'clients/groups/bulkAdd').body), {
       emails: ['样例当前用户'], group: '合成分组',
     });
@@ -972,7 +1008,9 @@ try {
     assert.deepEqual(attachBody, { emails: ['演示用户'], inboundIds: [1] });
     attachSucceeds = true;
     await Promise.all([page.waitForResponse(attachRequest), attachAction.click()]);
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/record-users?id=1');
+
+    await closeTask();
 
     const slider = page.locator('.vela-slide-add[data-variant="inbound"]');
     await slider.focus();
@@ -1162,8 +1200,8 @@ try {
                 topBlur: getComputedStyle(brand, '::before').backdropFilter,
                 bottomBlur: getComputedStyle(footer).backdropFilter,
                 bottomFill: getComputedStyle(footer).backgroundColor,
-                bottomMask: getComputedStyle(footer, '::before').maskImage,
-                edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+                bottomMask: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').maskImage,
+                edgeFill: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').backgroundColor,
               };
             });
             assert.deepEqual(protocolGlass, homeGlass);
@@ -1414,8 +1452,8 @@ try {
         topBlur: getComputedStyle(brand, '::before').backdropFilter,
         bottomBlur: getComputedStyle(footer).backdropFilter,
         bottomFill: getComputedStyle(footer).backgroundColor,
-        bottomMask: getComputedStyle(footer, '::before').maskImage,
-        edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+        bottomMask: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').maskImage,
+        edgeFill: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').backgroundColor,
       };
     });
     assert.deepEqual(streamGlass, homeGlass);
@@ -1665,7 +1703,7 @@ try {
         context.drawImage(bitmap, 0, 0);
         bitmap.close();
         const { data, width } = context.getImageData(0, 0, canvas.width, canvas.height);
-        return [...group.querySelectorAll('button')].map((button) => {
+        return [...group.querySelectorAll(':scope > button')].map((button) => {
           const box = button.getBoundingClientRect();
           const left = Math.round(box.left);
           const right = Math.round(box.right);
@@ -1779,8 +1817,8 @@ try {
         topBlur: getComputedStyle(brand, '::before').backdropFilter,
         bottomBlur: getComputedStyle(footer).backdropFilter,
         bottomFill: getComputedStyle(footer).backgroundColor,
-        bottomMask: getComputedStyle(footer, '::before').maskImage,
-        edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+        bottomMask: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').maskImage,
+        edgeFill: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').backgroundColor,
       };
     });
     assert.deepEqual(sniffingGlass, homeGlass);
@@ -1852,8 +1890,8 @@ try {
         topBlur: getComputedStyle(brand, '::before').backdropFilter,
         bottomBlur: getComputedStyle(footer).backdropFilter,
         bottomFill: getComputedStyle(footer).backgroundColor,
-        bottomMask: getComputedStyle(footer, '::before').maskImage,
-        edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+        bottomMask: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').maskImage,
+        edgeFill: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').backgroundColor,
       };
     });
     assert.deepEqual(advancedGlass, homeGlass);
@@ -1976,7 +2014,7 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-clone.png', animations: 'disabled' });
     nodeCloneSucceeds = true;
     await Promise.all([page.waitForResponse(createRequest), cloneAction.click()]);
-    await page.waitForURL('**/panel/inbounds');
+    await page.waitForURL('**/panel/inbounds/actions/record-maintenance?id=1');
     assert.deepEqual(postedClones().map((id) => id === '' ? null : id), [null, '7', '7']);
 
     await page.goto(origin + '/panel/inbounds/new/basic', { waitUntil: 'domcontentloaded' });
@@ -2217,6 +2255,7 @@ try {
     await page.goto(origin + '/panel/inbounds', { waitUntil: 'domcontentloaded' });
     const nodeFilter = page.locator('.vela-inbound-node-filter button');
     await nodeFilter.getByText('全部', { exact: true }).waitFor();
+    await searchToggle.click();
     await search.fill('备用');
     await nodeFilter.click();
     await openTask('node-filter');

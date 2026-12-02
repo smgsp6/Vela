@@ -115,6 +115,7 @@ export default function MobilePanelSurface({
         <div
           className={[page ? 'vela-mobile-panel-page' : 'vela-mobile-panel-layer', className].filter(Boolean).join(' ')}
           data-mode={page ? 'page' : mode}
+          data-bottom-back={(page && isClosable) || undefined}
           style={{ zIndex }}
         >
           <section
@@ -146,7 +147,7 @@ export default function MobilePanelSurface({
             }}
           >
             <header className="vela-mobile-panel-heading">
-              {onClose && (
+              {onClose && !page && (
                 <button
                   type="button"
                   className="vela-mobile-panel-back"
@@ -173,7 +174,24 @@ export default function MobilePanelSurface({
             <div ref={scroll} className="vela-mobile-panel-scroll">
               {children}
             </div>
-            {footer && <footer className="vela-mobile-panel-footer">{footer}</footer>}
+            {(footer || (page && isClosable)) && (
+              <footer className={page ? 'vela-mobile-panel-footer vela-mobile-bottom-bar' : 'vela-mobile-panel-footer'}>
+                {page && isClosable && (
+                  <button
+                    type="button"
+                    className="vela-mobile-panel-back"
+                    onMouseDown={(event) => {
+                      if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
+                    }}
+                    onClick={close}
+                  >
+                    <LeftOutlined aria-hidden />
+                    {t('appearance.back', { defaultValue: 'Back' })}
+                  </button>
+                )}
+                {footer}
+              </footer>
+            )}
           </section>
         </div>
       </MobilePanelScope>

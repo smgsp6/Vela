@@ -195,7 +195,8 @@ export default function InboundSettingField(props: SettingFieldProps) {
             }}
           />
           {selected && (
-            <button type="button" aria-label={t('clear')} onClick={() => field.onChange(0)}>
+            <button type="button" aria-label={t('clear')} aria-controls={id} disabled={props.disabled}
+              onClick={() => field.onChange(0)}>
               <CloseOutlined aria-hidden />
             </button>
           )}

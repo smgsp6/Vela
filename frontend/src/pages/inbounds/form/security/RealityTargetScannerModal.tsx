@@ -239,9 +239,9 @@ export default function RealityTargetScannerModal({
         <Button key="rescan" onClick={() => runScan(query.trim() || undefined)} loading={loading}>
           {t('pages.inbounds.form.scanRescan')}
         </Button>,
-        <Button key="close" type="primary" onClick={onClose}>
-          {t('close')}
-        </Button>,
+        ...(!mobile ? [
+          <Button key="close" type="primary" onClick={onClose}>{t('close')}</Button>,
+        ] : []),
       ]}
       title={t('pages.inbounds.form.scanModalTitle')}
       width={1080}

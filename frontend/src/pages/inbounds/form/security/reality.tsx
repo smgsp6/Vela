@@ -332,27 +332,28 @@ export default function RealityForm({
       </FormField>
     </>
   );
-  const shortIds = (
-    <>
-      <Form.Item htmlFor={`${uid}-shortIds`} label={t('pages.inbounds.form.shortIds')}>
-        <Space.Compact block style={{ display: 'flex' }}>
-          <FormField name={['streamSettings', 'realitySettings', 'shortIds']} noStyle>
-            <Select
-              id={`${uid}-shortIds`}
-              mode="tags"
-              tagRender={selectTagRender}
-              tokenSeparators={[',']}
-              style={{ flex: 1 }}
-            />
-          </FormField>
-          <Button
-            aria-label={t('regenerate')}
-            icon={<ReloadOutlined aria-hidden />}
-            onClick={randomizeShortIds}
-          />
-        </Space.Compact>
-      </Form.Item>
-    </>
+  const shortIdsInput = (
+    <FormField name={['streamSettings', 'realitySettings', 'shortIds']} noStyle>
+      <Select id={`${uid}-shortIds`} mode="tags" tagRender={selectTagRender}
+        tokenSeparators={[',']} style={navigation ? undefined : { flex: 1 }} />
+    </FormField>
+  );
+  const shortIds = navigation ? (
+    <div className="vela-basic-field vela-reality-short-ids">
+      <div className="vela-reality-short-ids-heading">
+        <label htmlFor={`${uid}-shortIds`}>{t('pages.inbounds.form.shortIds')}</label>
+        <button type="button" className="vela-protocol-action" disabled={saving}
+          onClick={randomizeShortIds}>{t('regenerate')}</button>
+      </div>
+      {shortIdsInput}
+    </div>
+  ) : (
+    <Form.Item htmlFor={`${uid}-shortIds`} label={t('pages.inbounds.form.shortIds')}>
+      <Space.Compact block style={{ display: 'flex' }}>
+        {shortIdsInput}
+        <Button aria-label={t('regenerate')} icon={<ReloadOutlined aria-hidden />} onClick={randomizeShortIds} />
+      </Space.Compact>
+    </Form.Item>
   );
   const spider = (
     <>

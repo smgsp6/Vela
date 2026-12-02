@@ -21,7 +21,9 @@ import TrafficAmount from '@/components/utility/TrafficAmount';
 import { setMessageInstance } from '@/utils/messageBus';
 import {
   PieChartOutlined, BarsOutlined, DownloadOutlined, LinkOutlined,
-  ReloadOutlined, RightOutlined, UploadOutlined,
+  ReloadOutlined, UploadOutlined, EditOutlined, InfoCircleOutlined, UserOutlined,
+  SettingOutlined, BlockOutlined, DeleteOutlined, CopyOutlined, UsergroupAddOutlined,
+  UsergroupDeleteOutlined, TagsOutlined, ExportOutlined,
 } from '@ant-design/icons';
 
 import { HttpUtil, SizeFormatter, RandomUtil } from '@/utils';
@@ -52,7 +54,8 @@ import MobileSlideAdd from '@/components/MobileSlideAdd';
 import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
 import { InboundList } from './list';
-import { buildRowActionsMenu } from './list/RowActions';
+import { isInboundMultiUser } from './list/helpers';
+import { MobileInboundOperationGroup, MobileInboundOperationRow } from './list/MobileInboundOperationRows';
 import type { DBInboundRecord, GeneralAction, InboundNodeFilter, RowAction } from './list/types';
 import InboundStatsModal from './list/InboundStatsModal';
 import InboundSettingChoices from './form/InboundSettingChoices';
@@ -88,12 +91,13 @@ interface ClientMatchTarget {
   password?: string;
 }
 
-type InboundTask = 'operations' | 'record-actions' | 'node-filter' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
+type InboundTask = 'operations' | 'record-actions' | 'record-share' | 'record-users' | 'record-maintenance' | 'node-filter' | 'export-options' | 'info' | 'stats' | 'attach' | 'attach-existing' | 'detach' | 'group' | 'clone' | 'export' | 'import';
 
 interface EditNavigation {
   fromList?: boolean;
   fromSettings?: boolean;
   fromDetail?: boolean;
+  fromRecord?: 'list' | 'direct';
 }
 
 function InboundSubpage({ task, children }: { task?: string; children: ReactNode }) {
@@ -140,7 +144,8 @@ export default function InboundsPage() {
   const subpageOpen = formPage || taskPage;
   const taskName = taskMatch?.params.task;
   const showingRowActions = taskPage && taskName === 'record-actions';
-  const rowActionsId = showingRowActions ? Number(new URLSearchParams(search).get('id')) : null;
+  const recordTask = taskPage && taskName?.startsWith('record-');
+  const rowActionsId = recordTask ? Number(new URLSearchParams(search).get('id')) : null;
   const creating = formPage && newMatch !== null;
   const editId = formPage && editMatch ? Number(editMatch.params.inboundId) : null;
   const editSection = formPage ? formMatch?.params.section ?? '' : '';
@@ -190,6 +195,29 @@ export default function InboundsPage() {
     applyClientStatsEvent,
   } = useInbounds();
   const rowActionsRecord = rowActionsId ? dbInbounds.find(({ id }) => id === rowActionsId) : undefined;
+  const pendingEnableIds = useRef(new Set<number>());
+  const [enablePending, setEnablePending] = useState(() => new Map<number, boolean>());
+  const onSwitchEnable = useCallback(async (record: DBInboundRecord, next: boolean) => {
+    const { id } = record;
+    if (pendingEnableIds.current.has(id)) return;
+    pendingEnableIds.current.add(id);
+    setEnablePending((pending) => new Map(pending).set(id, next));
+    try {
+      const formData = new FormData();
+      formData.append('enable', String(next));
+      const reply = await HttpUtil.post(`/panel/api/inbounds/setEnable/${id}`, formData);
+      if (reply?.success) record.enable = next;
+    } catch {
+      // Keep the last confirmed state if the request failed.
+    } finally {
+      pendingEnableIds.current.delete(id);
+      setEnablePending((pending) => {
+        const remaining = new Map(pending);
+        remaining.delete(id);
+        return remaining;
+      });
+    }
+  }, []);
 
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
@@ -351,8 +379,10 @@ export default function InboundsPage() {
       pathname: `/inbounds/actions/${task}`,
       search: inboundId === undefined ? '' : new URLSearchParams({ id: String(inboundId) }).toString(),
     }, {
-      replace: showingRowActions,
-      state: { fromList: showingRowActions ? Boolean(editHistory?.fromList) : true } satisfies EditNavigation,
+      state: {
+        fromList: true,
+        fromRecord: showingRowActions ? (editHistory?.fromList ? 'list' : 'direct') : undefined,
+      } satisfies EditNavigation,
     });
   }, [editHistory?.fromList, isMobile, navigate, showingRowActions, taskPage]);
 
@@ -723,14 +753,13 @@ export default function InboundsPage() {
       setEditNotice('');
       if (!showingRowActions) listOffset.current = listViewport.current?.scrollTop ?? null;
       void navigate(`/inbounds/${dbInbound.id}/edit`, {
-        replace: showingRowActions,
-        state: { fromList: showingRowActions ? Boolean(editHistory?.fromList) : true } satisfies EditNavigation,
+        state: { fromList: true } satisfies EditNavigation,
       });
     } else {
       setFormMode('edit');
       setFormOpen(true);
     }
-  }, [editHistory?.fromList, isMobile, navigate, showingRowActions]);
+  }, [isMobile, navigate, showingRowActions]);
 
   const confirmDelete = useCallback(
     (dbInbound: DBInbound) => {
@@ -744,12 +773,17 @@ export default function InboundsPage() {
           const msg = await HttpUtil.post(`/panel/api/inbounds/del/${dbInbound.id}`);
           if (msg?.success) {
             await refresh();
-            if (showingRowActions) closeTaskPage();
+            if (taskPage) {
+              if (taskName === 'record-maintenance' && editHistory?.fromRecord) {
+                if (editHistory.fromRecord === 'list') void navigate(-2);
+                else void navigate('/inbounds', { replace: true });
+              } else closeTaskPage();
+            }
           }
         },
       });
     },
-    [closeTaskPage, confirmInbound, refresh, showingRowActions, t],
+    [closeTaskPage, confirmInbound, editHistory?.fromRecord, navigate, refresh, t, taskName, taskPage],
   );
 
   const confirmBulkDelete = useCallback(
@@ -797,7 +831,7 @@ export default function InboundsPage() {
   );
 
   const confirmResetTraffic = useCallback(
-    (dbInbound: DBInbound) => {
+    (dbInbound: DBInboundRecord) => {
       confirmInbound({
         title: t('pages.inbounds.resetConfirmTitle', { remark: dbInbound.remark }),
         content: t('pages.inbounds.resetConfirmContent'),
@@ -875,6 +909,7 @@ export default function InboundsPage() {
         case 'resetInbounds':
           confirmInbound({
             title: t('pages.inbounds.resetAllTrafficTitle'),
+            content: t('pages.inbounds.resetAllTrafficContent'),
             okText: t('reset'),
             cancelText: t('cancel'),
             onOk: async () => {
@@ -989,7 +1024,7 @@ export default function InboundsPage() {
   const choosingOperation = taskName === 'operations' || taskName === 'export-options';
   const hasRoutedTask =
     choosingOperation ||
-    showingRowActions ||
+    recordTask ||
     taskName === 'node-filter' ||
     (taskName === 'info' && infoOpen) ||
     (taskName === 'stats' && statsRecord !== null) ||
@@ -1001,74 +1036,142 @@ export default function InboundsPage() {
     (taskName === 'export' && textOpen) ||
     (taskName === 'import' && promptOpen);
   const taskIsOpen = (name: InboundTask, open: boolean) => open && (!isMobile || name === taskName);
-  const operationLinks = taskName === 'export-options'
-    ? [
-      { key: 'links', label: t('pages.inbounds.export'), icon: <LinkOutlined />, select: () => onGeneralAction('export') },
-      ...(subSettings.enable
-        ? [{ key: 'subscriptions', label: t('pages.inbounds.exportSubsTitle'), icon: <DownloadOutlined />,
-          select: () => onGeneralAction('subs') }]
-        : []),
-    ]
-    : [
-      { key: 'import', label: t('pages.inbounds.importInbound'), icon: <UploadOutlined />,
-        select: () => onGeneralAction('import') },
-      { key: 'export', label: t('pages.inbounds.export'), icon: <DownloadOutlined />,
-        select: () => subSettings.enable ? openTaskPage('export-options') : onGeneralAction('export') },
-      { key: 'reset', label: t('pages.inbounds.resetAllTraffic'), icon: <ReloadOutlined />,
-        select: () => onGeneralAction('resetInbounds') },
-    ];
-  const rowActions = rowActionsRecord && buildRowActionsMenu({
-    record: rowActionsRecord,
-    subEnable: subSettings.enable,
-    t,
-    isMobile: true,
-    hasClients: (clientCount[rowActionsRecord.id]?.clients || 0) > 0,
-  });
-  const dangerDivider = rowActions?.findIndex((item) => item?.type === 'divider') ?? -1;
-  const rowActionGroups = rowActions && (dangerDivider === -1
-    ? [rowActions]
-    : [rowActions.slice(0, dangerDivider), rowActions.slice(dangerDivider + 1)]);
+  const mobileText = (key: string, defaultValue: string) => t(`pages.inbounds.mobile.${key}`, { defaultValue });
+  const recordName = rowActionsRecord?.remark || `#${rowActionsId}`;
+  const isMultiUser = Boolean(rowActionsRecord && isInboundMultiUser(rowActionsRecord));
+  const hasClients = Boolean(rowActionsRecord && clientCount[rowActionsRecord.id]?.clients);
+  const runRecordAction = (key: RowAction) => {
+    if (rowActionsRecord) void onRowAction({ key, dbInbound: rowActionsRecord });
+  };
+  const recordTitle = {
+    'record-actions': recordName,
+    'record-share': mobileText('share', 'Share and export'),
+    'record-users': mobileText('users', 'Inbound users'),
+    'record-maintenance': mobileText('maintenance', 'Maintenance'),
+  }[taskName as 'record-actions' | 'record-share' | 'record-users' | 'record-maintenance'];
 
   const taskContent = (
     <>
       {choosingOperation && (
         <MobilePanelSurface mode="screen" className="vela-inbound-operations"
-          title={t(taskName === 'export-options' ? 'pages.inbounds.export' : 'pages.inbounds.inboundActions')}
-          onClose={closeTaskPage} telegramBack={false}>
-          <div className="vela-inbound-operation-links">
-            {operationLinks.map(({ key, label, icon, select }) => (
-              <button type="button" key={key} onClick={select}>
-                <span className="vela-inbound-operation-icon" aria-hidden>{icon}</span>
-                <span>{label}</span>
-                <RightOutlined aria-hidden />
-              </button>
-            ))}
+          title={t('pages.inbounds.inboundActions')} onClose={closeTaskPage} telegramBack={false} scrollKey={entryKey}>
+          <div className="vela-inbound-operation-directory">
+            {taskName !== 'export-options' && (
+              <MobileInboundOperationGroup title={mobileText('rules', 'Inbound rules')}>
+                <MobileInboundOperationRow label={t('pages.inbounds.importInbound')}
+                  detail={mobileText('importDetail', 'Paste a JSON rule to create an inbound')}
+                  icon={<UploadOutlined />} onClick={() => onGeneralAction('import')} />
+              </MobileInboundOperationGroup>
+            )}
+            <MobileInboundOperationGroup title={mobileText('exportAll', 'Export from all inbounds')}>
+              <MobileInboundOperationRow label={mobileText('connectionLinks', 'Connection links')}
+                icon={<LinkOutlined />} onClick={() => onGeneralAction('export')} />
+              {subSettings.enable && (
+                <MobileInboundOperationRow label={mobileText('subscriptionLinks', 'Subscription links')}
+                  icon={<DownloadOutlined />} onClick={() => onGeneralAction('subs')} />
+              )}
+            </MobileInboundOperationGroup>
+            {taskName !== 'export-options' && (
+              <MobileInboundOperationGroup title={mobileText('trafficManagement', 'Traffic management')}>
+                <MobileInboundOperationRow label={t('pages.inbounds.resetAllTraffic')}
+                  icon={<ReloadOutlined />} onClick={() => onGeneralAction('resetInbounds')} opensPage={false} />
+              </MobileInboundOperationGroup>
+            )}
           </div>
         </MobilePanelSurface>
       )}
-      {showingRowActions && (
-        <MobilePanelSurface mode="screen" className="vela-inbound-operations vela-inbound-row-actions"
-          title={rowActionsRecord?.remark || (rowActionsRecord ? `#${rowActionsRecord.id}` : t('more'))}
-          onClose={closeTaskPage} telegramBack={false}>
+      {recordTask && (
+        <MobilePanelSurface mode="screen" className={`vela-inbound-operations${showingRowActions ? ' vela-inbound-row-actions' : ''}`}
+          title={fetched && rowActionsRecord ? recordTitle : t('pages.inbounds.inboundInfo')}
+          onClose={closeTaskPage} telegramBack={false} scrollKey={entryKey}>
           {!fetched ? <PanelLoading /> : rowActionsRecord ? (
-            <div className="vela-inbound-row-action-groups">
-              {rowActionGroups?.map((group, index) => (
-                <div className="vela-inbound-operation-links" key={index}>
-                  {group.map((item) => {
-                    if (!item || item.type === 'divider' || item.type === 'group' || 'children' in item) return null;
-                    const key = String(item.key) as RowAction;
-                    const confirms = item.danger || key === 'resetTraffic';
-                    return (
-                      <button type="button" key={key} data-danger={item.danger || undefined}
-                        onClick={() => void onRowAction({ key, dbInbound: rowActionsRecord })}>
-                        <span className="vela-inbound-operation-icon" aria-hidden>{item.icon}</span>
-                        <span>{item.label}</span>
-                        {!confirms && <RightOutlined aria-hidden />}
+            <div className="vela-inbound-operation-directory">
+              <p className="vela-inbound-record-scope">
+                {!showingRowActions && <strong>{recordName}</strong>}
+                <span>#{rowActionsRecord.id} · {rowActionsRecord.protocol.toUpperCase()} · {rowActionsRecord.port}</span>
+              </p>
+              {showingRowActions && (
+                <>
+                  <MobileInboundOperationGroup>
+                    <div className="vela-inbound-row-enable">
+                      <label htmlFor="vela-inbound-enabled">{t('pages.inbounds.enable')}</label>
+                      <button id="vela-inbound-enabled" type="button" role="switch"
+                        aria-checked={enablePending.get(rowActionsRecord.id) ?? rowActionsRecord.enable}
+                        disabled={enablePending.has(rowActionsRecord.id)}
+                        onClick={() => void onSwitchEnable(rowActionsRecord, !rowActionsRecord.enable)}>
+                        <span aria-hidden />
                       </button>
-                    );
-                  })}
-                </div>
-              ))}
+                    </div>
+                    <MobileInboundOperationRow label={t('pages.inbounds.modifyInbound')} icon={<EditOutlined />}
+                      onClick={() => runRecordAction('edit')} />
+                    <MobileInboundOperationRow label={t('pages.inbounds.traffic')} icon={<PieChartOutlined />}
+                      onClick={() => openStats(rowActionsRecord)} />
+                    <MobileInboundOperationRow label={t('pages.inbounds.inboundInfo')} icon={<InfoCircleOutlined />}
+                      onClick={() => runRecordAction('showInfo')} />
+                  </MobileInboundOperationGroup>
+                  <MobileInboundOperationGroup title={mobileText('manageRecord', 'Manage this inbound')}>
+                    <MobileInboundOperationRow label={mobileText('share', 'Share and export')} icon={<ExportOutlined />}
+                      onClick={isMultiUser ? () => openTaskPage('record-share', rowActionsRecord.id)
+                        : () => runRecordAction('clipboard')} />
+                    {isMultiUser && (
+                      <MobileInboundOperationRow label={mobileText('users', 'Inbound users')} icon={<UserOutlined />}
+                        onClick={() => openTaskPage('record-users', rowActionsRecord.id)} />
+                    )}
+                    <MobileInboundOperationRow label={mobileText('maintenance', 'Maintenance')} icon={<SettingOutlined />}
+                      onClick={() => openTaskPage('record-maintenance', rowActionsRecord.id)} />
+                  </MobileInboundOperationGroup>
+                </>
+              )}
+              {taskName === 'record-share' && (
+                <MobileInboundOperationGroup>
+                  <MobileInboundOperationRow label={mobileText('connectionLinks', 'Connection links')}
+                    icon={<LinkOutlined />} onClick={() => runRecordAction('export')} />
+                  {subSettings.enable && (
+                    <MobileInboundOperationRow label={mobileText('subscriptionLinks', 'Subscription links')}
+                      icon={<DownloadOutlined />} onClick={() => runRecordAction('subs')} />
+                  )}
+                  <MobileInboundOperationRow label={t('pages.inbounds.exportInbound')}
+                    icon={<CopyOutlined />} onClick={() => runRecordAction('clipboard')} />
+                </MobileInboundOperationGroup>
+              )}
+              {taskName === 'record-users' && (
+                <>
+                  <MobileInboundOperationGroup>
+                    {isMultiUser && (
+                      <MobileInboundOperationRow label={t('pages.inbounds.attachExistingClients')}
+                        icon={<UsergroupAddOutlined />} onClick={() => runRecordAction('attachExisting')} />
+                    )}
+                    {isMultiUser && hasClients && (
+                      <>
+                        <MobileInboundOperationRow label={t('pages.inbounds.attachClients')}
+                          icon={<ExportOutlined />} onClick={() => runRecordAction('attachClients')} />
+                        <MobileInboundOperationRow label={t('pages.inbounds.detachClients')}
+                          icon={<UsergroupDeleteOutlined />} onClick={() => runRecordAction('detachClients')} />
+                        <MobileInboundOperationRow label={t('pages.inbounds.addClientsToGroup')}
+                          icon={<TagsOutlined />} onClick={() => runRecordAction('addToGroup')} />
+                      </>
+                    )}
+                  </MobileInboundOperationGroup>
+                  {isMultiUser && hasClients && (
+                    <MobileInboundOperationGroup>
+                      <MobileInboundOperationRow label={t('pages.inbounds.delAllClients')} icon={<UsergroupDeleteOutlined />}
+                        onClick={() => runRecordAction('delAllClients')} danger opensPage={false} />
+                    </MobileInboundOperationGroup>
+                  )}
+                </>
+              )}
+              {taskName === 'record-maintenance' && (
+                <>
+                  <MobileInboundOperationGroup>
+                    <MobileInboundOperationRow label={t('pages.inbounds.clone')} icon={<BlockOutlined />}
+                      onClick={() => runRecordAction('clone')} />
+                  </MobileInboundOperationGroup>
+                  <MobileInboundOperationGroup>
+                    <MobileInboundOperationRow label={mobileText('deleteRecord', 'Delete this inbound')} icon={<DeleteOutlined />}
+                      onClick={() => runRecordAction('delete')} danger opensPage={false} />
+                  </MobileInboundOperationGroup>
+                </>
+              )}
             </div>
           ) : <p className="card-empty">{t('noData')}</p>}
         </MobilePanelSurface>
@@ -1103,6 +1206,7 @@ export default function InboundsPage() {
           trafficDiff={trafficDiff}
           expireDiff={expireDiff}
           onClose={closeTaskPage}
+          onReset={() => confirmResetTraffic(statsRecord)}
         />
       )}
       <LazyMount when={taskIsOpen('info', infoOpen)} fallback={taskPage ? <PanelLoading /> : undefined}>
@@ -1181,6 +1285,7 @@ export default function InboundsPage() {
         <PromptModal
           open={taskIsOpen('import', promptOpen)}
           mobileRootClassName="vela-inbound-dialog"
+          mobileDescription={mobileText('importDetail', 'Paste a JSON rule to create an inbound')}
           onClose={taskPage ? closeTaskPage : () => setPromptOpen(false)}
           title={promptTitle}
           okText={promptOkText}
@@ -1324,7 +1429,7 @@ export default function InboundsPage() {
                         onRowAction({ key, dbInbound: dbInbound as unknown as DBInbound })
                       }
                       onBulkDelete={confirmBulkDelete}
-                      onStats={openStats}
+                      onSwitchEnable={onSwitchEnable}
                     />
                   </Col>
                 </Row>

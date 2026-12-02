@@ -141,12 +141,9 @@
   overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
   scroll-padding-block: 12px;
   padding: 4px 12px 12px;
-}
-
-.vela-inbound-settings .vela-inbound-app-fields {
-  touch-action: pan-y pinch-zoom;
 }
 
 .vela-inbound-advanced-editor {
@@ -256,43 +253,18 @@
   display: flex;
   flex: none;
   justify-content: flex-end;
-  padding-inline: 12px;
-  padding-block-end: var(--vela-overlay-safe-bottom, 0px);
+  align-items: center;
+  padding: 3px 12px;
 }
 
 .vela-inbound-settings[data-vela-inbound-flow] {
   --vela-flow-gap: var(--vela-list-spacing);
-  --vela-inbound-action-height: calc(44px + var(--vela-overlay-safe-bottom, 0px));
 }
 
 .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll {
   padding: 8px 12px var(--vela-flow-gap);
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-}
-
-@media (min-width: 375px) and (max-width: 768px) and (orientation: portrait) {
-  html[data-vela-telegram-title]:not([data-vela-keyboard])
-    .vela-inbound-subpage:has(> .vela-inbound-settings[data-vela-inbound-flow]) {
-    padding-block-start: 0;
-  }
-
-  html[data-vela-telegram-title]:not([data-vela-keyboard])
-    .vela-inbound-subpage:has(> .vela-inbound-settings[data-vela-inbound-flow]) > .vela-inbound-page-host {
-    padding-block-start: var(--vela-panel-safe-top);
-  }
-
-  html[data-vela-telegram-title]:not([data-vela-keyboard])
-    .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll {
-    scroll-padding-block-start: calc(var(--vela-panel-safe-top) + 12px);
-  }
-
-  html[data-vela-telegram-title]:not([data-vela-keyboard])
-    .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll::before {
-    display: block;
-    block-size: var(--vela-panel-safe-top);
-    content: '';
-  }
 }
 
 .vela-inbound-flow-heading {
@@ -600,13 +572,38 @@
 }
 
 .vela-basic-date {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 4px;
+  box-sizing: border-box;
+  border: 1px solid var(--vi-border);
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
 }
 
-.vela-basic-date > input {
-  min-inline-size: 0;
+.vela-basic-field .vela-basic-date > input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  block-size: 48px;
+  padding: 0 12px;
+  border-radius: inherit;
+  background: transparent;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  text-align: start;
+}
+
+.vela-basic-date input::-webkit-date-and-time-value {
+  margin: 0;
+  min-block-size: 1.25em;
+  line-height: inherit;
+  text-align: start;
+}
+
+.vela-basic-date:focus-within {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
 }
 
 .vela-basic-date > button,
@@ -622,6 +619,21 @@
   color: var(--vi-text);
   background: transparent;
   touch-action: manipulation;
+}
+
+.vela-basic-date > button {
+  min-block-size: 48px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.vela-reality-short-ids-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
 }
 
 .vela-basic-field[data-kind="toggle"] {
@@ -669,25 +681,11 @@ html:not([data-vela-keyboard]) .vela-inbound-settings-save[data-keyboard-only] {
   justify-content: space-between;
 }
 
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  @media not all and (prefers-reduced-transparency: reduce) {
-    html:not([data-vela-keyboard]) .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll {
-      margin-block-end: calc(-1 * var(--vela-inbound-action-height));
-      padding-block-end: calc(var(--vela-inbound-action-height) + var(--vela-flow-gap));
-      scroll-padding-block-end: calc(var(--vela-inbound-action-height) + var(--vela-flow-gap));
-    }
-  }
-}
-
 .vela-inbound-settings[data-vela-inbound-flow] .vela-inbound-settings-back {
   justify-content: flex-start;
   gap: 6px;
   padding-inline: 4px;
   font-size: 15px;
-}
-
-html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-settings-actions {
-  padding-block-end: 0;
 }
 
 .vela-inbound-settings-save {

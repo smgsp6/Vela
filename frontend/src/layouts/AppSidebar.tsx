@@ -54,7 +54,7 @@ export function MobilePanelNav() {
   const { pathname, state } = useLocation();
 
   return (
-    <nav className="vela-mobile-nav" aria-label={t('menu.openMenu')}>
+    <nav className="vela-mobile-nav vela-mobile-bottom-bar" aria-label={t('menu.openMenu')}>
       {PANEL_ROUTES.filter(({ path }) => MOBILE_NAV_PATHS.includes(path)).map(
         ({ path, titleKey }) => (
           <button

@@ -1,5 +1,5 @@
 import { ConfigProvider } from 'antd';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
 import { useWebSocketBridge } from '@/api/websocketBridge';
@@ -29,21 +29,19 @@ export default function PanelLayout() {
   const inboundNew = useMatch(INBOUND_NEW_ROUTE);
   const inboundTask = useMatch(INBOUND_TASK_ROUTE);
   const inboundSubpage = Boolean(inboundEdit || inboundNew || inboundTask);
-  const pullLabel = useMobilePanelGestures(pathname, navigate);
+  const backToMore = useCallback(() => {
+    if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
+    if ((state as PanelBackState | null)?.panelBackTo === '/more') void navigate(-1);
+    else void navigate('/more', { replace: true });
+  }, [navigate, state]);
+  const pullLabel = useMobilePanelGestures(pathname, navigate, backToMore);
 
   useEffect(() => markTelegramReady(), []);
 
   useEffect(() => {
     if (!isMobile || inboundSubpage || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
-    return registerTelegramBackAction(() => {
-      if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
-      if ((state as PanelBackState | null)?.panelBackTo === '/more') {
-        void navigate(-1);
-      } else {
-        void navigate('/more', { replace: true });
-      }
-    });
-  }, [inboundSubpage, isMobile, navigate, pathname, state]);
+    return registerTelegramBackAction(backToMore);
+  }, [backToMore, inboundSubpage, isMobile, pathname]);
 
   useEffect(() => {
     if (!window.matchMedia('(max-width: 768px)').matches) return;
