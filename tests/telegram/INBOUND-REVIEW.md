@@ -81,3 +81,14 @@ App 26 二进制已构建。临时 SQLite 实例的回环启动和 Telegram 登�
 
 - [浅色实图](previews/vela-iphone14-transport-settings-light.png)
 - [深色实图](previews/vela-iphone14-transport-settings-dark.png)
+
+### 传输第二版
+
+WebSocket 和 HTTPUpgrade 的主机、路径放在传输页同一张卡，选好方式即可填写。心跳与 PROXY 协议从「连接选项」进入，标头、Sockopt、分离下载和 XMUX 仍按各自用途进入详情。返回和提交沿用入站的草稿流程。
+
+两行设置各占 52 CSS px，标签 17 px，输入区高 44 CSS px。卡片之间保留 12 CSS px。此轮以 `d0a5bf1c6e463b7bf62b1b43d68ef0e5e2b752a2` 为回退点。正式版仍为 App 26，VPS 版本及 iPhone Telegram 真机待验。
+
+候选源码为 `b7c7175d567d57967f56b1cbcec358bb7418eb3d`，已在 GitHub 测试分支通过锁定依赖审查、类型检查、构建和 390 × 844 CSS px 深浅浏览器回归。用合成数据验证了地址直接编辑、重选当前传输和进入详情后保留草稿、切换传输时清理旧字段、先收键盘再返回，以及从传输页直接提交与失败重试。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46818730232)
+
+- [WebSocket 浅色实图](previews/vela-iphone14-transport-inline-light.png)
+- [WebSocket 深色实图](previews/vela-iphone14-transport-inline-dark.png)
