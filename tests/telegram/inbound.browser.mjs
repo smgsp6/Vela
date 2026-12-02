@@ -284,7 +284,7 @@ try {
     const fieldMetrics = await editor.locator('.vela-inbound-app-fields:visible').evaluate((form) => (
       Array.from(form.querySelectorAll('.ant-form-item')).slice(0, 4).map((row) => {
         const label = row.querySelector('.ant-form-item-label > label');
-        const field = row.querySelector('.ant-input, .vela-form-choice, .native-select');
+        const field = row.querySelector('.ant-input, .ant-input-number, .vela-form-choice, .native-select');
         const labelStyle = getComputedStyle(label);
         const labelRect = label.getBoundingClientRect();
         const fieldRect = field.getBoundingClientRect();
@@ -1027,7 +1027,13 @@ try {
     await deploy.getByText('本地面板', { exact: true }).waitFor();
     await deploy.click();
     await picker.getByRole('button', { name: '演示节点', exact: true }).click();
+    await listen.fill('@vela-fixture');
+    await port.fill('0');
+    await port.blur();
+    assert.equal(await port.inputValue(), '0');
+    assert.equal(await port.getAttribute('aria-valuemin'), '0');
     await listen.fill('192.0.2.10');
+    assert.equal(await port.getAttribute('aria-valuemin'), '1');
     await port.fill('45678');
     await port.blur();
     await strategy.selectOption({ label: '自定义' });
@@ -1064,6 +1070,11 @@ try {
     assert.equal(await expiry.inputValue(), '');
     await expiry.fill(expiryInput);
     await expiry.blur();
+    await backToCreate();
+    await openSection('basic');
+    assert.equal(await shareAddress.inputValue(), 'edge.example.invalid');
+    assert.equal(await resetDay.inputValue(), '23');
+    assert.equal(await expiry.inputValue(), expiryInput);
 
     const switchMetrics = [];
     for (const name of ['启用', '从订阅中排除', '禁用 XTLS flow', '保留用户用量']) {

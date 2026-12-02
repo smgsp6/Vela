@@ -767,6 +767,16 @@ export default function InboundFormModal({
 
   const okText = mode === 'edit' ? t('pages.clients.submitEdit') : t('create');
 
+  const portField = (
+    <FormField
+      name="port"
+      label={t('pages.inbounds.port')}
+      rules={{ validate: rhfZodValidate(InboundFormBaseSchema.shape.port) }}
+    >
+      <InputNumber min={isUdsListen ? 0 : 1} max={65535} />
+    </FormField>
+  );
+
   const basicTab = (
     <>
       {mode === 'add' && (
@@ -821,6 +831,8 @@ export default function InboundFormModal({
       >
         <Input placeholder={t('pages.inbounds.monitorDesc')} />
       </FormField>
+
+      {useSettingsDirectory && portField}
 
       {protocol !== Protocols.MTPROTO && (
         <>
@@ -884,13 +896,7 @@ export default function InboundFormModal({
         </FormField>
       )}
 
-      <FormField
-        name="port"
-        label={t('pages.inbounds.port')}
-        rules={{ validate: rhfZodValidate(InboundFormBaseSchema.shape.port) }}
-      >
-        <InputNumber min={isUdsListen ? 0 : 1} max={65535} />
-      </FormField>
+      {!useSettingsDirectory && portField}
 
       <Form.Item
         htmlFor={`${uid}-totalFlow`}
