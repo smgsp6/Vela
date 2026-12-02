@@ -92,3 +92,18 @@ WebSocket 和 HTTPUpgrade 的主机、路径放在传输页同一张卡，选好
 
 - [WebSocket 浅色实图](previews/vela-iphone14-transport-inline-light.png)
 - [WebSocket 深色实图](previews/vela-iphone14-transport-inline-dark.png)
+
+## 入站常用字段同页编辑
+
+- 基础配置同页编辑启用、备注、监听地址和端口、分享地址策略、流量及重置、到期时间。协议与部署节点进入选择页，订阅分组有独立入口。提交校验失败时可在基础页看到对应字段。
+- 协议参数将 HTTP、Mixed、Shadowsocks、Tunnel、TUN、WireGuard 和 MTProto 的常用连接或接口字段放在板块首页。账号、密钥、证书、回落目标与长列表继续用详情页。
+- 传输同页编辑 RAW、mKCP、gRPC 和固定传输 Hysteria、MASQUE 的常用参数。XHTTP 的主机、路径和模式放在一张卡，上传参数、分离下载、会话和 XMUX 仍各有入口。WebSocket 与 HTTPUpgrade 沿用第二版。
+
+回退点为 `55e279e8f50abb5f6bdea16bf292fd10c7d02a4b`。正式发布仍为 App 26，VPS 版本与 iPhone Telegram 真机待验。预览仅使用合成数据。
+
+候选源码为 `d5953e92c0c5b5c4d02eb41d1d3b6d0e6c4595a4`。GitHub 测试分支通过锁定依赖审查、类型检查、构建、Telegram 事件测试和 390 × 844 CSS px 深浅浏览器回归。浏览器验证了卡间距 12 CSS px、相应的 17 px 标签与 44 CSS px 控件、自定义分享地址单行、基础字段校验、键盘返回、草稿保留、保存失败与重试，以及基础配置、HTTP 和 WebSocket 的实际请求字段。旧的基础配置详情链接也可打开并返回同页设置。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46822115442)
+
+截图从左上到右下依次为新建入站基础配置、Mixed 协议参数、XHTTP 传输、基础配置滚动后的流量卡。
+
+- [浅色截图](previews/vela-iphone14-inbound-inline-light.png)
+- [深色截图](previews/vela-iphone14-inbound-inline-dark.png)
