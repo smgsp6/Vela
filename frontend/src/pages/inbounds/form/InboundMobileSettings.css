@@ -401,6 +401,17 @@
   border-block-start: 1px solid var(--vi-border);
 }
 
+.vela-stream-address .vela-basic-field {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  align-items: center;
+  min-block-size: var(--vela-list-row);
+  padding-block: 3px;
+}
+
+.vela-stream-address .vela-basic-field > label {
+  overflow-wrap: anywhere;
+}
+
 .vela-basic-field:is([data-kind="number"], [data-kind="select"], [data-kind="toggle"]) {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;

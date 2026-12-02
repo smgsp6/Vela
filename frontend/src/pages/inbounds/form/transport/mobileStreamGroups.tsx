@@ -13,6 +13,7 @@ export interface StreamGroup {
   description: string;
   icon: ReactNode;
   content?: ReactNode;
+  inlineFields?: ReactNode;
 }
 
 export function mobileStreamGroups(t: TFunction, {
@@ -58,12 +59,17 @@ export function mobileStreamGroups(t: TFunction, {
     case 'ws':
     case 'httpupgrade':
       return [
-        connection(heading(network === 'ws' ? 'wsHint' : 'httpUpgradeHint'), <StreamFieldCard>
-          {streamText(`${prefix(network)}.host`, t('host'))}
-          {streamText(`${prefix(network)}.path`, t('path'))}
-          {network === 'ws' && streamNumber('streamSettings.wsSettings.heartbeatPeriod', label('heartbeatPeriod'), { min: 0 })}
-          {streamToggle(`${prefix(network)}.acceptProxyProtocol`, label('proxyProtocol'))}
-        </StreamFieldCard>),
+        {
+          ...connection(heading(network === 'ws' ? 'wsHint' : 'httpUpgradeHint'), <StreamFieldCard>
+            {network === 'ws' && streamNumber('streamSettings.wsSettings.heartbeatPeriod', label('heartbeatPeriod'), { min: 0 })}
+            {streamToggle(`${prefix(network)}.acceptProxyProtocol`, label('proxyProtocol'))}
+          </StreamFieldCard>),
+          title: heading('connectionOptions'),
+          inlineFields: <StreamFieldCard>
+            {streamText(`${prefix(network)}.host`, t('host'))}
+            {streamText(`${prefix(network)}.path`, t('path'))}
+          </StreamFieldCard>,
+        },
         group('headers', label('headers'), heading('headersHint'), <FileTextOutlined />,
           <StreamHeaders name={`${prefix(network)}.headers`} />),
       ];

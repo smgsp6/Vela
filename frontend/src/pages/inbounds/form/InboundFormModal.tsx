@@ -10,7 +10,7 @@ import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useEffect, useRef, useState, useId } from 'react';
+import { Fragment, useEffect, useRef, useState, useId } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import {
   ApiOutlined,
@@ -1556,16 +1556,19 @@ export default function InboundFormModal({
     <>
       {!activeStreamGroup && (
         <div className="vela-protocol-directory">
-          {streamGroups.map(({ key, title, description, icon }) => (
-            <button key={key} type="button" data-stream-link={key} disabled={saving}
-              onClick={() => onDetailChange?.(key)}>
-              <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
-              <span className="vela-basic-setting-label">
-                <span>{title}</span>
-                <span className="vela-basic-setting-value">{description}</span>
-              </span>
-              <RightOutlined aria-hidden />
-            </button>
+          {streamGroups.map(({ key, title, description, icon, inlineFields }) => (
+            <Fragment key={key}>
+              {inlineFields && <div className="vela-stream-address" data-stream-address>{inlineFields}</div>}
+              <button type="button" data-stream-link={key} disabled={saving}
+                onClick={() => onDetailChange?.(key)}>
+                <span className="vela-basic-setting-icon" aria-hidden>{icon}</span>
+                <span className="vela-basic-setting-label">
+                  <span>{title}</span>
+                  <span className="vela-basic-setting-value">{description}</span>
+                </span>
+                <RightOutlined aria-hidden />
+              </button>
+            </Fragment>
           ))}
         </div>
       )}

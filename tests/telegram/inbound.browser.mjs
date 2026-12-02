@@ -911,6 +911,7 @@ try {
       assert.equal(new URL(page.url()).searchParams.has('field'), false);
     };
     const streamSection = editor.locator('[data-section="stream"]:visible');
+    const streamAddress = streamSection.locator('[data-stream-address]');
     const streamLinks = streamSection.locator('[data-stream-link]');
     const streamLink = (key) => streamSection.locator(`[data-stream-link="${key}"]`);
     const openStreamGroup = async (key) => {
@@ -1210,9 +1211,9 @@ try {
     await closeStreamGroup();
     for (const label of networks) {
       await chooseTransport(label);
-      const names = await streamLinks.evaluateAll((buttons) => buttons.map((button, index) => {
+      const names = await streamLinks.evaluateAll((buttons) => buttons.map((button) => {
         const rect = button.getBoundingClientRect();
-        const next = buttons[index + 1]?.getBoundingClientRect();
+        const next = button.nextElementSibling?.getBoundingClientRect();
         const [title, subtitle] = button.querySelector('.vela-basic-setting-label').children;
         return [rect.height, next ? next.top - rect.bottom : 12, getComputedStyle(title).fontSize,
           getComputedStyle(subtitle).fontSize, button.dataset.streamLink];
@@ -1220,8 +1221,34 @@ try {
       for (const [height, gap, title, subtitle, group] of names) {
         assert.deepEqual([height, gap, title, subtitle], [68, 12, '17px', '15px'], label + '/' + group);
       }
+      if (label === 'WebSocket' || label === 'HTTPUpgrade') {
+        assert.equal(await streamAddress.count(), 1);
+        const geometry = await streamAddress.evaluate((card) => {
+          const rect = card.getBoundingClientRect();
+          return {
+            gap: card.nextElementSibling.getBoundingClientRect().top - rect.bottom,
+            labels: [...card.querySelectorAll('label')].map((label) => getComputedStyle(label).fontSize),
+            rows: [...card.querySelectorAll('.vela-basic-field')].map((row) => row.getBoundingClientRect().height),
+            inputs: [...card.querySelectorAll('input')].map((input) => input.getBoundingClientRect().height),
+          };
+        });
+        assert.deepEqual(geometry, { gap: 12, labels: ['17px', '17px'], rows: [52, 52], inputs: [44, 44] });
+        const path = streamAddress.getByRole('textbox', { name: '路径', exact: true });
+        const network = label === 'WebSocket' ? 'ws' : 'httpupgrade';
+        assert.equal(await path.getAttribute('name'), `streamSettings.${network}Settings.path`);
+        assert.equal(await path.isVisible(), true);
+        if (label === 'HTTPUpgrade') {
+          await path.fill('/upgrade-preview');
+          await path.blur();
+        }
+      } else {
+        assert.equal(await streamAddress.count(), 0);
+      }
       const connection = await openStreamGroup('connection');
       assert.equal(await connection.locator('.ant-form-item, .ant-select').count(), 0);
+      if (label === 'WebSocket' || label === 'HTTPUpgrade') {
+        assert.equal(await connection.getByRole('textbox', { name: '路径', exact: true }).count(), 0);
+      }
       const bounds = await connection.locator('input,button,select,textarea').evaluateAll((controls) =>
         controls.filter((control) => control.getClientRects().length).map((control) => control.getBoundingClientRect().height));
       assert.ok(bounds.length > 0 && bounds.every((height) => height >= 44), label + '/' + bounds);
@@ -1296,22 +1323,24 @@ try {
     await closeStreamGroup();
 
     await chooseTransport('WebSocket');
-    const ws = await openStreamGroup('connection');
-    const wsPath = ws.getByRole('textbox', { name: '路径', exact: true });
+    const wsHost = streamAddress.getByRole('textbox', { name: '主机', exact: true });
+    const wsPath = streamAddress.getByRole('textbox', { name: '路径', exact: true });
+    assert.equal(await wsPath.isVisible(), true);
+    await wsHost.fill('ws.example.invalid');
     await wsPath.fill('/vela-preview');
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
     await editBack.click();
-    assert.equal(await ws.isVisible(), true);
+    assert.equal(await streamAddress.isVisible(), true);
+    assert.equal(new URL(page.url()).pathname, '/panel/inbounds/new/stream');
+    assert.equal(new URL(page.url()).searchParams.has('field'), false);
     assert.equal(await wsPath.evaluate((el) => document.activeElement === el), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await closeStreamGroup(editSave);
     await chooseTransport('WebSocket');
-    await openStreamGroup('connection');
+    assert.equal(await wsHost.inputValue(), 'ws.example.invalid');
     assert.equal(await wsPath.inputValue(), '/vela-preview');
-    await page.screenshot({ path: output + '/' + theme + '-transport-connection.png', animations: 'disabled' });
-    await closeStreamGroup();
+    await page.screenshot({ path: output + '/' + theme + '-transport-websocket-inline.png', animations: 'disabled' });
     const wsHeaders = await openStreamGroup('headers');
     await wsHeaders.getByRole('button', { name: '添加', exact: true }).click();
     await wsHeaders.getByRole('textbox', { name: '标头名称', exact: true }).fill('X-Vela-Example');
@@ -1333,6 +1362,8 @@ try {
     await socket.locator('[data-setting-option="off"]').click();
     await socket.getByRole('switch', { name: 'Sockopt', exact: true }).click();
     await closeStreamGroup(editSave);
+    assert.equal(await wsHost.inputValue(), 'ws.example.invalid');
+    assert.equal(await wsPath.inputValue(), '/vela-preview');
     await backToCreate();
     const security = await openSection('security');
     await security.locator('.ant-radio-button-wrapper').filter({ hasText: /^TLS$/ }).click();
@@ -1390,18 +1421,24 @@ try {
     assert.match(await basicLink('remark').textContent(), /合成新增草稿/);
     assert.match(await basicLink('expiry').textContent(), /2033-01-02 03:04/);
     await page.screenshot({ path: output + '/' + theme + '-create.png', animations: 'disabled' });
+    await backToCreate();
+    await openSection('stream');
+    assert.equal(await wsPath.inputValue(), '/vela-preview');
     const createRequest = (response) => response.url().endsWith('/inbounds/add');
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
     await dismissFailure('创建失败，请稍后重试。');
-    assert.match(await basicLink('remark').textContent(), /合成新增草稿/);
+    assert.equal(await wsHost.inputValue(), 'ws.example.invalid');
+    assert.equal(await wsPath.inputValue(), '/vela-preview');
     const createBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/add').body);
     assert.equal(createBody.get('remark'), '合成新增草稿');
     assert.equal(createBody.get('protocol'), 'vless');
     assert.equal(Number(createBody.get('expiryTime')), expiryMillis);
     const streamSettings = JSON.parse(createBody.get('streamSettings'));
     assert.equal(streamSettings.network, 'ws');
+    assert.equal(streamSettings.wsSettings.host, 'ws.example.invalid');
     assert.equal(streamSettings.wsSettings.path, '/vela-preview');
     assert.deepEqual(streamSettings.wsSettings.headers, { 'X-Vela-Example': 'synthetic-value' });
+    assert.equal(streamSettings.httpupgradeSettings, undefined);
     assert.equal(streamSettings.xhttpSettings, undefined);
     assert.equal(streamSettings.xdriveSettings, undefined);
     assert.ok(!streamSettings.finalmask?.udp?.some(({ type }) => type === 'mkcp-legacy'));
