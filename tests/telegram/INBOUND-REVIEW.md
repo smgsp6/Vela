@@ -38,22 +38,16 @@ App 26 二进制已构建。临时 SQLite 实例的回环启动和 Telegram 登�
 - [浅色截图](previews/vela-scanner-light.png)
 - [深色截图](previews/vela-scanner-dark.png)
 
-## 基础配置待主人确认
+## 基础配置和入站操作待主人确认
 
-本轮范围为入站新增和修改的基础配置。地址和端口相邻，总流量标明 GB，开关与标签同排。基础字段校验在对应字段下显示，修正后即时清除。从设置目录保存遇到字段错误时，显示中文字段名。
+入站基础配置使用独立的手机界面。目录卡片统一对齐图标、名称、当前值和进入箭头。设置页按用途保留原字段，地址与端口同页，流量额度和重置设置同卡。新建时从协议入口进入单层选择页，点选后回到目录，显示草稿值。编辑已建入站时显示现有协议，保持原权限和规则。Vela 在最终创建或保存时提交草稿。
 
-候选提交 `2ee3fe9f125bfdd3b01d2236d8764eb88bae54e5` 完成依赖审查、类型检查、构建与 iPhone 14 视口深浅回归。合成数据覆盖启用、备注、部署节点及离线限制、协议适用字段、TCP 与 Unix 套接字端口条件、分享地址、订阅排序及排除、XTLS flow、流量单位、重置周期及重置日、保留用户用量、到期时间及清除。新增请求核对字段值，修改流程核对字段限制、草稿和保存失败后重试。[GitHub Actions](https://github.com/smgsp6/Vela/actions/runs/46791534160)
+列表右侧「操作」进入独立操作页。导入和导出各走原接口，启用订阅时可在同一导出目录选择链接类型。重置全部流量保留二次确认。返回目录恢复先前的滚动位置。首页品牌和导航使用的深浅色、模糊、透明度与边缘渐变按实际计算样式核对，键盘打开和减少透明度时采用实底。
 
-已逐张检查 390 × 844 CSS px 实图。开关标签 17 px，四行分别为 52、53、53、53 px，有效触控范围均至少 44 × 44 px。主要输入控件高 44 px，距标签 4 px。使用模拟键盘验证滚动、返回和草稿。真机待验。基础配置留在测试分支，待主人确认后进入下一个板块，正式发布仍为 App 26。
+候选源码 `b2ff1a91d3c42f65b4a303bee762844a38ba2a91` 仅在 GitHub 测试分支。浏览器使用 390 × 844 CSS px 的 iPhone 14 视口及合成数据。锁定依赖审查、类型检查、构建以及深浅两套浏览器回归通过。验收覆盖键盘、草稿、保存失败恢复、14 种协议及导入、普通链接与订阅导出、重置流程。正式发布仍为 App 26，VPS 版本与 iPhone Telegram 真机待核。[GitHub Actions](https://github.com/smgsp6/Vela/actions/runs/46800589206)
 
-- [基础配置浅色图](previews/vela-basic-light.png)
-- [基础配置深色图](previews/vela-basic-dark.png)
 
-### 与首页统一上下区域
+基础配置目录卡片为 68 CSS px，卡距 12 CSS px，名称和副文分别为 17 px 和 15 px。流量页一张卡内的标签和值同排，输入和操作的触控高度至少 44 CSS px。滚到协议列表底部时最后一项离底栏至少 12 CSS px，键盘打开时焦点和操作栏在可见区域。
 
-Vela 手机端后续页面统一采用首页的半透明、模糊、渐变和深浅配色参数，按板块逐个验收。本轮在基础配置采用同一组参数。返回、标题、创建和保存保持原位置，正文滚过上下区域时能透出模糊效果。[Telegram iOS 官方渐变参考](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/submodules/TelegramUI/Components/EdgeEffect/Sources/EdgeEffect.swift#L356)
-
-候选 `b2e8159c80306b817f11c2f6f190c45df3ac036e` 在 390 × 844 CSS px 深浅两套浏览器模拟中通过测试，比较上下渐变、色值和模糊参数，检查滚动时的位置、减少透明度回退、横滑、键盘视口和保存失败恢复。已复看滚动和键盘截图。当前在测试分支，待主人确认，iPhone Telegram 真机待验。[GitHub Actions](https://github.com/smgsp6/Vela/actions/runs/46794359806)
-
-- [浅色滚动截图](previews/vela-basic-edges-light.png)
-- [深色滚动截图](previews/vela-basic-edges-dark.png)
+- [入站操作、基础配置目录和协议选择](previews/vela-iphone14-inbound-navigation.png)
+- [监听地址与端口、流量设置和模拟键盘](previews/vela-iphone14-basic-settings.png)
