@@ -4,7 +4,7 @@ import { Card, Col, ConfigProvider, Layout, Row, Tabs, Typography } from 'antd';
 import SwaggerUI from 'swagger-ui-react';
 import 'swagger-ui-react/swagger-ui.css';
 
-import { useTheme } from '@/hooks/useTheme';
+import { buildAntdThemeConfig, useTheme } from '@/hooks/useTheme';
 import { NativeSelect } from '@/components/form/NativeSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import AppSidebar from '@/layouts/AppSidebar';
@@ -83,7 +83,8 @@ const sectionTabsPlugin = {
 };
 
 export default function ApiDocsPage() {
-  const { isDark, isUltra, antdThemeConfig } = useTheme();
+  const { isDark, isUltra } = useTheme();
+  const antdThemeConfig = useMemo(() => buildAntdThemeConfig(isDark, 'api-docs'), [isDark]);
   const { t } = useTranslation();
 
   const pageClass = useMemo(() => {

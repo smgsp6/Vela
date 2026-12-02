@@ -44,6 +44,15 @@ const fixtures = {
   },
   'server/history/tcpCount/2': [24, 63, 40].map((v, index) => ({ t: 1796206700 + index * 5, v })),
   'server/history/udpCount/2': [8, 13, 26].map((v, index) => ({ t: 1796206700 + index * 5, v })),
+  'server/logs/20': ['2026/12/02 18:18:20 DEBUG - Synthetic log'],
+  'openapi.json': {
+    openapi: '3.0.3',
+    info: { title: 'Synthetic API', version: '1.0.0', description: '[Preview](https://preview.example.invalid)' },
+    tags: [{ name: 'Preview' }],
+    paths: {
+      '/preview/item': { delete: { tags: ['Preview'], responses: { 204: { description: 'Preview only' } } } },
+    },
+  },
   'inbounds/get/1': records[0],
   'inbounds/get/2': records[1],
   'inbounds/get/3': records[2],
@@ -96,6 +105,7 @@ try {
       if (url.origin !== origin) return route.abort();
       const key = url.pathname.split('/panel/api/')[1];
       if (key) {
+        if (key === 'openapi.json') return route.fulfill({ json: fixtures[key] });
         const isSwitch = key === 'inbounds/setEnable/1';
         const isImport = key === 'inbounds/import';
         const isUpdate = key === 'inbounds/update/1';
@@ -188,6 +198,10 @@ try {
     await homeScroll.locator('.ov-resource-summary').waitFor();
     const alertPink = 'rgb(245, 82, 125)';
     const offlineRed = 'rgb(239, 68, 68)';
+    const interactionBlue = theme === 'dark' ? 'rgb(88, 166, 255)' : 'rgb(36, 94, 148)';
+    const informationBlue = theme === 'dark' ? 'rgb(138, 170, 199)' : 'rgb(80, 106, 128)';
+    const cpuArc = homeScroll.locator('[data-resource="cpu"] .ov-gauge-progress');
+    assert.equal(await cpuArc.evaluate((arc) => getComputedStyle(arc).stroke), 'rgb(22, 119, 255)');
     const memoryArc = homeScroll.locator('[data-resource="memory"][data-above-half] .ov-gauge-progress');
     assert.equal(await memoryArc.evaluate((arc) => getComputedStyle(arc).stroke), alertPink);
     const tcpSwatch = homeScroll.locator('.ov-conn-legend .ov-legend-label', { hasText: 'TCP' }).locator('.ov-swatch');
@@ -213,6 +227,26 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-connection-history-colors.png', animations: 'disabled' });
     await history.locator('.ant-modal-close').click();
     await history.waitFor({ state: 'hidden' });
+    await powerActions.click();
+    await page.getByRole('menuitem', { name: '日志', exact: true }).click();
+    const logs = page.getByRole('dialog', { name: /日志/ });
+    assert.equal(await logs.locator('.log-time').evaluate((stamp) => getComputedStyle(stamp).color), informationBlue);
+    await page.screenshot({ path: output + '/' + theme + '-information-blue.png', animations: 'disabled' });
+    await logs.locator('.ant-modal-close').click();
+    await logs.waitFor({ state: 'hidden' });
+
+    const docsPage = await context.newPage();
+    await docsPage.goto(origin + '/panel/api-docs', { waitUntil: 'domcontentloaded' });
+    const docs = docsPage.locator('.api-docs-page');
+    const docsLink = docs.locator('.swagger-ui .info').getByRole('link', { name: 'Preview' });
+    assert.equal(await docsLink.evaluate((link) => getComputedStyle(link).color), interactionBlue);
+    const docsDelete = docs.locator('.opblock-delete .opblock-summary-method');
+    assert.equal(await docsDelete.evaluate((chip) => getComputedStyle(chip).backgroundColor), 'rgb(249, 62, 62)');
+    const docsTabs = docs.locator('.content-area > .ant-tabs');
+    const libraryLink = await docsTabs.evaluate((tabs) => getComputedStyle(tabs).getPropertyValue('--ant-color-link').trim());
+    assert.equal(libraryLink, theme === 'dark' ? '#1668dc' : '#1677ff');
+    await docsPage.screenshot({ path: output + '/' + theme + '-api-docs-original-colors.png', animations: 'disabled' });
+    await docsPage.close();
     const homeLayout = () => homeScroll.evaluate((scroll) => {
       const brand = document.querySelector('.vela-brand-header[data-panel]');
       return {
@@ -241,6 +275,8 @@ try {
     assert.equal(homeMoved.contentTop, homeStart.contentTop - 160);
     assert.equal(homeMoved.brandBottom, homeStart.brandBottom);
     await page.goto(origin + '/panel/inbounds', { waitUntil: 'domcontentloaded' });
+    const slideCaption = page.locator('.vela-slide-add[data-variant="inbound"] .vela-slide-add-label');
+    assert.equal(await slideCaption.evaluate((label) => getComputedStyle(label).color), interactionBlue);
     const rows = page.locator('[data-inbound-id]');
     await rows.last().waitFor();
     await page.evaluate(() => document.fonts.ready);

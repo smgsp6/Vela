@@ -398,7 +398,7 @@ body.dark .ant-drawer-body .drawer-menu .ant-menu-item-group-list {
   margin: 8px 12px 0;
   width: calc(100% - 24px);
   --vela-slide-label-color: var(--vi-text);
-  --vela-slide-sheen-color: var(--vi-download);
+  --vela-slide-sheen-color: var(--vi-link);
 }
 
 .vela-more-page > .vela-appearance {

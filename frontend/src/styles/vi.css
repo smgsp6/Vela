@@ -9,7 +9,8 @@
   --vi-logo-point: #67caff;
   /* Vela traffic palette. */
   --vi-upload: #f5527d;
-  --vi-download: #1677ff;
+  --vi-data-blue: #1677ff;
+  --vi-download: var(--vi-data-blue);
 
   /* 月度流量排行，按名次取色，编号使用两位数字。 */
   --vi-rank-1: var(--vi-danger);
@@ -47,7 +48,10 @@
   --vi-selected: #b88af5;
   --vi-focus: var(--vi-selected);
   --vi-input-border: #87878c;
+  --vi-link-dark: #58a6ff;
+  --vi-link-light: #245e94;
   --vi-link: var(--vela-secondary);
+  --vi-link-tint: color-mix(in srgb, var(--vi-link) 14%, transparent);
   --vi-scrim: rgb(0 0 0 / 48%);
 
   --vi-success: var(--vi-text);
@@ -57,13 +61,17 @@
   --vi-danger: #f5527d;
   --vi-warning: var(--vi-danger);
   --vi-danger-ink: #21191c;
-  --vi-info: var(--vi-link);
+  --vi-info-dark: #8aaac7;
+  --vi-info-light: #506a80;
+  --vi-info: var(--vi-info-dark);
+  --vi-info-surface: color-mix(in srgb, var(--vi-link) 9%, var(--vi-surface));
+  --vi-info-border: color-mix(in srgb, var(--vi-info) 24%, var(--vi-border));
   --vi-unknown: var(--vi-muted);
   --vela-violet-detail: #a46beb;
   --vi-meter: var(--vela-violet-detail);
-  --vela-secondary: #58a6ff;
+  --vela-secondary: var(--vi-link-dark);
   --vi-meter-track: #48484c;
-  --vi-resource-gauge-normal: #1677ff;
+  --vi-resource-gauge-normal: var(--vi-data-blue);
   --vi-resource-gauge-high: var(--vi-danger);
 
   /* 功能色用于小面积线条。玫红线条在深灰底上稍稍提亮。 */
@@ -99,13 +107,12 @@
 
   --vi-success: var(--vi-text);
   --vi-online-indicator: var(--vi-icon-health);
-  --vi-info: var(--vi-link);
+  --vi-info: var(--vi-info-light);
   --vi-unknown: var(--vi-muted);
   --vi-meter: var(--vi-selected);
   --vela-violet-detail: var(--vi-selected);
-  --vela-secondary: #245e94;
+  --vela-secondary: var(--vi-link-light);
   --vi-meter-track: #dfd9d1;
-  --vi-resource-gauge-normal: #1d64c9;
 
   --vi-icon-security: #78559d;
   --vi-icon-network: #9a541e;
@@ -126,8 +133,24 @@
   background: transparent;
 }
 
-.ant-message :is(.ant-message-warning, .ant-message-error) > .anticon {
+body:not(:has(.api-docs-page)) .ant-message :is(.ant-message-warning, .ant-message-error) > .anticon {
   color: var(--vi-danger);
+}
+
+body:not(:has(.api-docs-page))
+  .ant-tag:is(.ant-tag-blue, .ant-tag-geekblue, .ant-tag-cyan):not(.ant-tag-disabled) {
+  color: var(--vi-info);
+  background-color: var(--vi-info-surface);
+}
+
+body:not(:has(.api-docs-page))
+  .ant-tag:is(.ant-tag-blue, .ant-tag-geekblue, .ant-tag-cyan).ant-tag-outlined:not(.ant-tag-disabled) {
+  border-color: var(--vi-info-border);
+}
+
+body:not(:has(.api-docs-page))
+  .ant-tag:is(.ant-tag-blue, .ant-tag-geekblue, .ant-tag-cyan):is([role='button'], a, :has(a)):not(.ant-tag-disabled) {
+  color: var(--vi-link);
 }
 
 .ant-message .vi-offline-message .ant-message-warning > .anticon,

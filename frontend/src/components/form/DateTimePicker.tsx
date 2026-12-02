@@ -8,7 +8,7 @@ import { PersianDateTimePicker } from 'persian-calendar-suite';
 
 import { useDatepicker } from '@/hooks/useDatepicker';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useTheme } from '@/hooks/useTheme';
+import { readInteractionBlue, useTheme } from '@/hooks/useTheme';
 import './DateTimePicker.css';
 
 interface DateTimePickerProps {
@@ -27,29 +27,26 @@ interface DateTimePickerProps {
 }
 
 const LIGHT_THEME = {
-  primaryColor: '#1677ff',
   backgroundColor: '#ffffff',
   borderColor: '#d9d9d9',
-  hoverColor: 'rgba(22, 119, 255, 0.10)',
+  hoverColor: 'var(--vi-link-tint)',
   selectedTextColor: '#ffffff',
   textColor: 'rgba(0, 0, 0, 0.88)',
 };
 
 const DARK_THEME = {
-  primaryColor: '#1677ff',
   backgroundColor: '#23252b',
   borderColor: 'rgba(255, 255, 255, 0.12)',
-  hoverColor: 'rgba(22, 119, 255, 0.18)',
-  selectedTextColor: '#ffffff',
+  hoverColor: 'var(--vi-link-tint)',
+  selectedTextColor: '#1e1e20',
   textColor: 'rgba(255, 255, 255, 0.88)',
 };
 
 const ULTRA_DARK_THEME = {
-  primaryColor: '#1677ff',
   backgroundColor: '#101013',
   borderColor: 'rgba(255, 255, 255, 0.08)',
-  hoverColor: 'rgba(22, 119, 255, 0.16)',
-  selectedTextColor: '#ffffff',
+  hoverColor: 'var(--vi-link-tint)',
+  selectedTextColor: '#1e1e20',
   textColor: 'rgba(255, 255, 255, 0.88)',
 };
 
@@ -87,9 +84,8 @@ export default function DateTimePicker({
   }, [clearNonce]);
 
   const persianTheme = useMemo(() => {
-    if (isUltra) return ULTRA_DARK_THEME;
-    if (isDark) return DARK_THEME;
-    return LIGHT_THEME;
+    const palette = isUltra ? ULTRA_DARK_THEME : isDark ? DARK_THEME : LIGHT_THEME;
+    return { ...palette, primaryColor: readInteractionBlue(isDark) };
   }, [isDark, isUltra]);
 
   const commitChange = (next: Dayjs | null) => {

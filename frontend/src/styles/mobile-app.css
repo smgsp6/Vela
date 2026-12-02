@@ -44,7 +44,7 @@
   }
 
   .vela-slide-add {
-    --vela-slide-label-color: var(--vi-download);
+    --vela-slide-label-color: var(--vi-link);
     --vela-slide-inset: 16px;
     display: flex;
     align-items: center;

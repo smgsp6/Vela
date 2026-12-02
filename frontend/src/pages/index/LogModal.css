@@ -14,8 +14,8 @@
 }
 
 .log-container {
-  --log-stamp: #3c89e8;
-  --log-debug: #3c89e8;
+  --log-stamp: var(--vi-info);
+  --log-debug: var(--vi-info);
   --log-info: #008771;
   --log-notice: #008771;
   --log-warning: var(--vi-warning);
@@ -38,7 +38,8 @@
   color: var(--ant-color-text);
 }
 
-.log-stamp {
+.log-stamp,
+.log-time {
   color: var(--log-stamp);
 }
 
@@ -141,8 +142,6 @@
 }
 
 body.dark .log-container {
-  --log-stamp: #6aa6ee;
-  --log-debug: #6aa6ee;
   --log-info: #4ed3a6;
   --log-notice: #4ed3a6;
   --log-unknown: #b5b5b5;
@@ -150,8 +149,6 @@ body.dark .log-container {
 }
 
 html[data-theme='ultra-dark'] .log-container {
-  --log-stamp: #7fb6f1;
-  --log-debug: #7fb6f1;
   --log-info: #5fd9b0;
   --log-notice: #5fd9b0;
   --log-unknown: #c4c4c4;

@@ -118,45 +118,67 @@ const SHARED_STYLE_CONFIG = {
   cssVar: { key: 'xui' },
 } as const;
 
-export function buildAntdThemeConfig(isDark: boolean): ThemeConfig {
+export function readInteractionBlue(isDark: boolean): string {
+  return getComputedStyle(document.documentElement)
+    .getPropertyValue(isDark ? '--vi-link-dark' : '--vi-link-light').trim();
+}
+
+export function buildAntdThemeConfig(isDark: boolean, scope: 'panel' | 'api-docs' = 'panel'): ThemeConfig {
   const style = getComputedStyle(document.documentElement);
+  const isApiDocs = scope === 'api-docs';
   const colorPrimary = style.getPropertyValue('--vi-action').trim();
   const colorError = style.getPropertyValue('--vi-danger').trim();
   const colorWarning = style.getPropertyValue('--vi-warning').trim();
+  const colorLink = readInteractionBlue(isDark);
+  const colorInfo = style.getPropertyValue(isDark ? '--vi-info-dark' : '--vi-info-light').trim();
+  const panelColors = {
+    colorError,
+    colorErrorText: colorError,
+    colorWarning,
+    colorWarningText: colorWarning,
+    colorLink,
+    colorLinkHover: colorLink,
+    colorLinkActive: colorLink,
+    colorInfo,
+    colorInfoText: colorInfo,
+  };
+  const themeStyle = isApiDocs ? { ...SHARED_STYLE_CONFIG, cssVar: { key: 'xui-api-docs' } } : SHARED_STYLE_CONFIG;
+  const buttonStyle = isApiDocs ? {} : { Button: { dangerColor: style.getPropertyValue('--vi-danger-ink').trim() } };
   const brandTokens = colorPrimary
     ? {
         colorPrimary,
         colorPrimaryHover: style.getPropertyValue('--vi-action-hover').trim(),
         colorPrimaryActive: style.getPropertyValue('--vi-action-pressed').trim(),
         colorTextLightSolid: style.getPropertyValue('--vi-action-ink').trim(),
-        colorError,
-        colorErrorText: colorError,
-        colorWarning,
-        colorWarningText: colorWarning,
       }
     : {};
 
   if (!isDark) {
     return {
-      ...SHARED_STYLE_CONFIG,
+      ...themeStyle,
       algorithm: antdTheme.defaultAlgorithm,
-      token: { ...LIGHT_CONTRAST_TOKENS, ...brandTokens },
+      token: {
+        ...LIGHT_CONTRAST_TOKENS,
+        ...brandTokens,
+        ...(isApiDocs ? { colorError: '#cf1322', colorErrorText: '#cf1322' } : panelColors),
+      },
       components: {
-        Button: { dangerColor: style.getPropertyValue('--vi-danger-ink').trim() },
+        ...buttonStyle,
         Statistic: STATISTIC_TOKENS,
       },
     };
   }
   return {
-    ...SHARED_STYLE_CONFIG,
-    algorithm: (seed) => ({
+    ...themeStyle,
+    algorithm: isApiDocs ? antdTheme.darkAlgorithm : (seed) => ({
       ...antdTheme.darkAlgorithm(seed),
       colorError: seed.colorError,
       colorWarning: seed.colorWarning,
+      colorInfo: seed.colorInfo,
     }),
-    token: { ...DARK_TOKENS, ...brandTokens },
+    token: { ...DARK_TOKENS, ...brandTokens, ...(!isApiDocs && panelColors) },
     components: {
-      Button: { dangerColor: style.getPropertyValue('--vi-danger-ink').trim() },
+      ...buttonStyle,
       Layout: DARK_LAYOUT_TOKENS,
       Menu: DARK_MENU_TOKENS,
       Card: DARK_CARD_TOKENS,

@@ -134,7 +134,7 @@ const METRICS: MetricDef[] = [
     icon: <PieChartOutlined aria-hidden />,
     valueMax: 100,
     unit: '%',
-    stroke: '#13c2c2',
+    stroke: 'var(--vi-data-blue)',
   },
   {
     key: 'online',

@@ -13,7 +13,7 @@
 
 .log-container {
   --log-blocked: var(--vi-danger);
-  --log-proxy: #3c89e8;
+  --log-proxy: var(--vi-info);
   --log-divider: rgba(128, 128, 128, 0.18);
 
   margin-top: 12px;
@@ -111,12 +111,10 @@
 }
 
 body.dark .log-container {
-  --log-proxy: #6aa6ee;
   --log-divider: rgba(255, 255, 255, 0.1);
 }
 
 html[data-theme='ultra-dark'] .log-container {
-  --log-proxy: #7fb6f1;
   --log-divider: rgba(255, 255, 255, 0.12);
 }
 
