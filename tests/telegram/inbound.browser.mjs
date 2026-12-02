@@ -1971,7 +1971,7 @@ try {
     assert.equal(await echTransport.getAttribute('aria-checked'), 'true');
     await checkMobileFields(ech);
     await echTransport.click();
-    await ech.evaluate((node) => node.closest('.vela-mobile-panel-scroll').scrollTo(0, 0));
+    await ech.evaluate((node) => node.scrollIntoView({ block: 'start' }));
     await page.screenshot({ path: output + '/' + theme + '-security-ech-overview.png', animations: 'disabled' });
     await echPreset.selectOption('__advanced__');
     const customDomain = ech.getByRole('combobox', { name: 'ECH 解析域名', exact: true });
