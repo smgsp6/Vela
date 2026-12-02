@@ -318,7 +318,7 @@ try {
     assert.equal(boxes.listHeader.x, boxes.tools.x);
     assert.equal(boxes.actions.x - boxes.listHeader.x - boxes.listHeader.width, 12);
     assert.equal(boxes.actions.x + boxes.actions.width, boxes.tools.x + boxes.tools.width);
-    assert.ok(Math.abs(boxes.listHeader.width - 2 * boxes.actions.width) <= 0.05);
+    assert.equal(boxes.listHeader.width, boxes.actions.width);
     assert.equal(boxes.actions.y, boxes.listHeader.y);
     assert.equal(boxes.listHeader.height, 52);
     assert.equal(boxes.searchButton.height, 44);
