@@ -317,3 +317,13 @@ Linux amd64 版本 `dev+velapp30` 已发布到原通道 `vela-app-preview-2026-1
 发布提交为 `f5fa1647e86ff095ae9a94ba0b2c06af1f7197a8`。从固定提交重新下载了升级包与校验文件，并与候选包逐字节核对。升级包 SHA-256 为 `e74eb9aee1e4c2dce7d3a46ec35c35113bd86d7aef4ee10071638fdb7d4edf52`。内置程序 SHA-256 为 `01b345dbc7def42c30787f28ad7c06c4dcb5785f67d2daf48b3074ceb098a04c`，版本输出为 `dev+velapp30`。[固定发布提交](https://github.com/smgsp6/Vela/commit/f5fa1647e86ff095ae9a94ba0b2c06af1f7197a8)
 
 依赖审核、构建、Go 模块摘要与会话及控制器测试均通过。分别从 App 25 至 29 在隔离环境验证了损坏包拒绝、程序及 SQLite 备份、启动失败后自动恢复、升级成功与重复运行。实际 App 30 二进制通过回环 HTTPS、Telegram 登录、入站读取和 SQLite 完整性检查。App 29 可作为固定回退包，已重新下载并校验摘要。VPS 升级和 iPhone Telegram 真机验收待确认。[App 29 回退点](https://github.com/smgsp6/Vela/commit/0a67380561899f161a415a0fc276612f6d42489f)
+
+## 入站列表双卡布局与批量返回
+
+列表首行并排两张卡。左卡占可分配宽度的三分之二，放「全部入站」和放大镜。右卡占三分之一，整张卡可点进「操作」。390 × 844 CSS px 视口中，两卡分别宽 236 px 和 118 px，高 52 px，卡间与首条入站之间各留 12 px。搜索在左卡内展开，展开及模拟键盘出现时，卡片与列表起点保持原位。320 CSS px 也维持此比例。
+
+空列表仍能从「操作」进入「导入入站规则」。批量模式的底栏提供「返回」，右滑执行同一动作并留在入站页。全选与单条的复选框和文字各自对齐，删除最后一条后退出批量模式。
+
+候选源码为 `ea9d5c1c26ce62adaef92394c3f30709e535f95c`。本地 Chromium 使用合成数据验证深浅布局、搜索、模拟键盘与窄屏。正式通道仍为 App 30，iPhone Telegram 真机待验。整轮改动的测试分支回退点为 `86c4af82a63ba34e9e0e493422076b9760d4013e`。[GitHub 测试记录](https://github.com/smgsp6/Vela/actions/runs/46916974382)
+
+截图上排为默认状态，下排为搜索展开，左浅右深。[iPhone 14 视口预览](previews/vela-iphone14-inbound-two-cards.png)
