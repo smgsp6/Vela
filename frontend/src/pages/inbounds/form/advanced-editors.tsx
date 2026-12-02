@@ -31,6 +31,8 @@ export function AdvancedSliceEditor({
   wrapKey,
   minHeight,
   maxHeight,
+  label,
+  validationMessage,
   onInvalidChange,
 }: {
   path: string;
@@ -43,6 +45,8 @@ export function AdvancedSliceEditor({
   wrapKey?: string;
   minHeight?: string;
   maxHeight?: string;
+  label?: string;
+  validationMessage?: string;
   onInvalidChange?: (invalid: boolean) => void;
 }) {
   const { control, getValues, setValue } = useFormContext();
@@ -76,6 +80,8 @@ export function AdvancedSliceEditor({
       value={text}
       minHeight={minHeight}
       maxHeight={maxHeight}
+      label={label}
+      validationMessage={validationMessage}
       onChange={(next) => {
         setText(next);
         try {
@@ -160,10 +166,16 @@ function updateTagOnly(raw: string, canonical: string): string | null {
 export function AdvancedAllEditor({
   streamEnabled,
   sniffingEnabled,
+  minHeight = '340px',
+  label,
+  validationMessage,
   onInvalidChange,
 }: {
   streamEnabled: boolean;
   sniffingEnabled: boolean;
+  minHeight?: string;
+  label?: string;
+  validationMessage?: string;
   onInvalidChange?: (invalid: boolean) => void;
 }) {
   const { control, getValues, setValue } = useFormContext();
@@ -236,8 +248,10 @@ export function AdvancedAllEditor({
     <JsonEditor
       nativeOnMobile
       value={text}
-      minHeight="340px"
+      minHeight={minHeight}
       maxHeight="560px"
+      label={label}
+      validationMessage={validationMessage}
       onChange={(next) => {
         setText(next);
         let parsed: Record<string, unknown>;

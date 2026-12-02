@@ -462,6 +462,10 @@
       "vlessAuthGenerate": "生成密鑰",
       "vlessAuthGenerateButton": "生成",
       "advanced": {
+        "invalidDraft": "{slice}的 JSON 無效，請修正後再儲存。",
+        "editScope": "編輯範圍",
+        "wrapperHint": "貼上設定時，請保留外層的 {key} 欄位。",
+        "jsonObjectRequired": "請輸入有效的 JSON 物件。",
         "title": "入站 JSON 部分",
         "subtitle": "完整入站 JSON 以及針對 settings、sniffing 和 streamSettings 的專用編輯器。",
         "all": "全部",

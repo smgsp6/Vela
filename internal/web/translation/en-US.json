@@ -480,6 +480,9 @@
       "vlessAuthGenerateButton": "Generate",
       "advanced": {
         "invalidDraft": "{slice}: fix the JSON before saving.",
+        "editScope": "Edit scope",
+        "wrapperHint": "Keep the outer {key} field when pasting this section.",
+        "jsonObjectRequired": "Enter a valid JSON object.",
         "title": "Inbound JSON sections",
         "subtitle": "Full inbound JSON and focused editors for settings, sniffing, and streamSettings.",
         "all": "All",

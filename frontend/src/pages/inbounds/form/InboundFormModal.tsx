@@ -15,6 +15,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import {
   ApartmentOutlined,
   ControlOutlined,
+  DownOutlined,
   PartitionOutlined,
   RetweetOutlined,
   CloudServerOutlined,
@@ -317,7 +318,7 @@ export default function InboundFormModal({
   const { isMobile } = useMediaQuery();
   const [localTab, setLocalTab] = useState('basic');
   const [advancedSlice, setAdvancedSlice] = useState('all');
-  const invalidAdvancedDrafts = useRef(new Set<string>());
+  const [invalidAdvancedDrafts, setInvalidAdvancedDrafts] = useState<Set<string>>(() => new Set());
   const invalidXDriveTemplate = useRef(false);
   const [editError, setEditError] = useState<{
     text: string;
@@ -329,8 +330,14 @@ export default function InboundFormModal({
   } | null>(null);
   const trackAdvancedDraft = (key: string) => useSettingsDirectory
     ? (invalid: boolean) => {
-        if (invalid) invalidAdvancedDrafts.current.add(key);
-        else if (invalidAdvancedDrafts.current.delete(key)) {
+        setInvalidAdvancedDrafts((current) => {
+          if (current.has(key) === invalid) return current;
+          const next = new Set(current);
+          if (invalid) next.add(key);
+          else next.delete(key);
+          return next;
+        });
+        if (!invalid) {
           setEditError((previous) => previous?.invalidJsonSlice === key ? null : previous);
         }
       }
@@ -400,6 +407,13 @@ export default function InboundFormModal({
   const security = (useWatch({ control, name: 'streamSettings.security' }) ?? 'none') as string;
   const streamEnabled = canEnableStream({ protocol });
   const sniffingSupported = canEnableSniffing({ protocol });
+  useEffect(() => {
+    setInvalidAdvancedDrafts((current) => {
+      const next = new Set([...current].filter((key) =>
+        (key !== 'stream' || streamEnabled) && (key !== 'sniffing' || sniffingSupported)));
+      return next.size === current.size ? current : next;
+    });
+  }, [streamEnabled, sniffingSupported]);
   /*
    * Wireguard (always a UDP listener) and Tunnel (dokodemo-door) expose no
    * user-selectable transport — their stream tab is just sockopt, which is all
@@ -592,7 +606,7 @@ export default function InboundFormModal({
     savedInboundId.current = null;
     setScanResult(null);
     setLocalTab('basic');
-    invalidAdvancedDrafts.current.clear();
+    setInvalidAdvancedDrafts(new Set());
     invalidXDriveTemplate.current = false;
     setAdvancedSlice('all');
     const initialTag = (initial.tag ?? '') as string;
@@ -825,8 +839,9 @@ export default function InboundFormModal({
         });
         return Promise.resolve();
       }
-      const invalidSlice = advancedItems.find(({ key }) => invalidAdvancedDrafts.current.has(key));
+      const invalidSlice = advancedItems.find(({ key }) => invalidAdvancedDrafts.has(key));
       if (invalidSlice) {
+        setAdvancedSlice(invalidSlice.key);
         setEditError({
           text: t('pages.inbounds.advanced.invalidDraft', {
             slice: invalidSlice.label,
@@ -1743,102 +1758,83 @@ export default function InboundFormModal({
     </>
   );
 
+  const advancedMobileHeight = 'var(--vela-inbound-advanced-editor-height, 32dvh)';
+  const advancedEditorProps = (key: string, label: string) => useSettingsDirectory ? {
+    label: `${t('jsonEditor')} · ${label}`,
+    minHeight: advancedMobileHeight,
+    validationMessage: invalidAdvancedDrafts.has(key) ? t('pages.inbounds.advanced.jsonObjectRequired') : '',
+  } : {};
+  const advancedSlices = [
+    { key: 'settings', path: 'settings', enabled: true, minHeight: '320px', maxHeight: '540px' },
+    { key: 'stream', path: 'streamSettings', enabled: streamEnabled, minHeight: '320px', maxHeight: '540px' },
+    { key: 'sniffing', path: 'sniffing', enabled: sniffingSupported, minHeight: '240px', maxHeight: '420px' },
+  ];
+  const advancedAllLabel = t('pages.inbounds.advanced.all');
   const advancedItems = [
     {
       key: 'all',
-      label: t('pages.inbounds.advanced.all'),
+      label: advancedAllLabel,
       children: (
         <>
-          <div className="advanced-editor-meta">{t('pages.inbounds.advanced.allHelp')}</div>
+          {!useSettingsDirectory && <div className="advanced-editor-meta">{t('pages.inbounds.advanced.allHelp')}</div>}
           <AdvancedAllEditor
             streamEnabled={streamEnabled}
             sniffingEnabled={sniffingSupported}
             onInvalidChange={trackAdvancedDraft('all')}
+            {...advancedEditorProps('all', advancedAllLabel)}
           />
         </>
       ),
     },
-    {
-      key: 'settings',
-      label: t('pages.inbounds.advanced.settings'),
-      children: (
-        <>
-          <div className="advanced-editor-meta">
-            {t('pages.inbounds.advanced.settingsHelp')}{' '}
-            <code>{'{ settings: { ... } }'}</code>.
-          </div>
-          <AdvancedSliceEditor
-            path="settings"
-            onInvalidChange={trackAdvancedDraft('settings')}
-            wrapKey="settings"
-            minHeight="320px"
-            maxHeight="540px"
-          />
-        </>
-      ),
-    },
-    ...(streamEnabled
-      ? [
-          {
-            key: 'stream',
-            label: t('pages.inbounds.advanced.stream'),
-            children: (
-              <>
-                <div className="advanced-editor-meta">
-                  {t('pages.inbounds.advanced.streamHelp')}{' '}
-                  <code>{'{ streamSettings: { ... } }'}</code>.
-                </div>
-                <AdvancedSliceEditor
-                  path="streamSettings"
-                  onInvalidChange={trackAdvancedDraft('stream')}
-                  wrapKey="streamSettings"
-                  minHeight="320px"
-                  maxHeight="540px"
-                />
-              </>
-            ),
-          },
-        ]
-      : []),
-    ...(sniffingSupported
-      ? [
-          {
-            key: 'sniffing',
-            label: t('pages.inbounds.advanced.sniffing'),
-            children: (
-              <>
-                <div className="advanced-editor-meta">
-                  {t('pages.inbounds.advanced.sniffingHelp')}{' '}
-                  <code>{'{ sniffing: { ... } }'}</code>.
-                </div>
-                <AdvancedSliceEditor
-                  path="sniffing"
-                  onInvalidChange={trackAdvancedDraft('sniffing')}
-                  wrapKey="sniffing"
-                  minHeight="240px"
-                  maxHeight="420px"
-                />
-              </>
-            ),
-          },
-        ]
-      : []),
+    ...advancedSlices.filter(({ enabled }) => enabled).map(({ key, path, minHeight, maxHeight }) => {
+      const label = t(useSettingsDirectory && key !== 'settings'
+        ? `pages.inbounds.${key}Tab`
+        : `pages.inbounds.advanced.${key}`);
+      return {
+        key,
+        label,
+        children: (
+          <>
+            <div className="advanced-editor-meta">
+              {useSettingsDirectory ? t('pages.inbounds.advanced.wrapperHint', { key: path }) : (
+                <>{t(`pages.inbounds.advanced.${key}Help`)} <code>{`{ ${path}: { ... } }`}</code>.</>
+              )}
+            </div>
+            <AdvancedSliceEditor
+              path={path}
+              onInvalidChange={trackAdvancedDraft(key)}
+              wrapKey={path}
+              minHeight={minHeight}
+              maxHeight={maxHeight}
+              {...advancedEditorProps(key, label)}
+            />
+          </>
+        ),
+      };
+    }),
   ];
   const selectedAdvancedSlice = advancedItems.some(({ key }) => key === advancedSlice)
     ? advancedSlice
     : 'all';
   const advancedTab = useSettingsDirectory ? (
-    <div className="vela-inbound-advanced">
-      <Form.Item htmlFor={`${uid}-advanced-slice`} label={t('pages.inbounds.advanced.title')}>
-        <NativeSelect
-          id={`${uid}-advanced-slice`}
-          value={selectedAdvancedSlice}
-          onChange={setAdvancedSlice}
-          options={advancedItems.map(({ key, label }) => ({ value: key, label }))}
-        />
-      </Form.Item>
+    <div className="vela-protocol-list">
+      <div className="vela-basic-fields">
+        <div className="vela-basic-field" data-kind="select">
+          <label htmlFor={`${uid}-advanced-slice`}>{t('pages.inbounds.advanced.editScope')}</label>
+          <div className="vela-basic-select">
+            <NativeSelect
+              id={`${uid}-advanced-slice`}
+              value={selectedAdvancedSlice}
+              onChange={setAdvancedSlice}
+              options={advancedItems.map(({ key, label }) => ({ value: key, label }))}
+            />
+            <DownOutlined aria-hidden />
+          </div>
+        </div>
+      </div>
       {advancedItems.map(({ key, children }) => (
-        <div key={key} className="vela-inbound-advanced-editor" hidden={key !== selectedAdvancedSlice}>
+        <div key={key} className="vela-basic-fields vela-inbound-advanced-editor"
+          data-advanced-slice={key} hidden={key !== selectedAdvancedSlice}>
           {children}
         </div>
       ))}
@@ -1932,7 +1928,7 @@ export default function InboundFormModal({
 
   const mobileSections = sections.map(({ children, ...section }) => ({
     ...section,
-    children: ['basic', 'protocol', 'stream', 'sniffing'].includes(section.key)
+    children: ['basic', 'protocol', 'stream', 'sniffing', 'advanced'].includes(section.key)
       ? children
       : <Form className={section.key === 'security' ? 'vela-security-content' : undefined} colon={false} layout="vertical">
           {children}

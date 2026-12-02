@@ -49,7 +49,7 @@ export default function InboundMobileSettings({
   const directoryOffsets = useRef(new Map<string, number>());
   const activeIndex = sections.findIndex(({ key }) => key === activeKey);
   const opened = sections[activeIndex];
-  const inFlow = ['basic', 'protocol', 'stream', 'security', 'sniffing'].includes(activeKey) || (creating && !opened);
+  const inFlow = ['basic', 'protocol', 'stream', 'security', 'sniffing', 'advanced'].includes(activeKey) || (creating && !opened);
   const detailKey = detail?.key;
   const errorSection = sections.find(({ key }) => key === error?.section && key !== activeKey);
 

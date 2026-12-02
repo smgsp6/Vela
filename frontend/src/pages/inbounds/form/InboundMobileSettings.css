@@ -150,16 +150,26 @@
 }
 
 .vela-inbound-advanced-editor {
-  padding: 4px 12px 12px;
+  min-inline-size: 0;
+  padding: 12px;
+}
+
+[data-vela-keyboard] .vela-inbound-advanced-editor {
+  --vela-inbound-advanced-editor-height: max(112px, calc(var(--vela-visible-height) * 0.26));
 }
 
 .vela-inbound-advanced-editor .advanced-editor-meta {
-  margin-block-end: 8px;
+  margin-block-end: 12px;
   color: var(--vi-muted);
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
   opacity: 1;
   overflow-wrap: anywhere;
+}
+
+.vela-inbound-advanced-editor .vela-native-json-editor textarea {
+  box-sizing: border-box;
+  resize: none;
 }
 
 .vela-inbound-app-fields :is(.ant-select, .ant-radio-group, .ant-space-compact) {
@@ -390,7 +400,7 @@
   outline-offset: -2px;
 }
 
-.vela-inbound-settings .vela-inbound-app-fields:is([data-section='basic'], [data-section='protocol'], [data-section='stream'], [data-section='security'], [data-section='sniffing']) {
+.vela-inbound-settings .vela-inbound-app-fields:is([data-section='basic'], [data-section='protocol'], [data-section='stream'], [data-section='security'], [data-section='sniffing'], [data-section='advanced']) {
   border: 0;
   background: transparent;
 }

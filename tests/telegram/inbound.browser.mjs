@@ -1692,15 +1692,68 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-sniffing.png', animations: 'disabled' });
     await backToCreate();
     const advanced = await openSection('advanced');
-    const slice = advanced.locator('select');
+    const slice = advanced.getByLabel('编辑范围', { exact: true });
     const advancedJson = advanced.locator('textarea:visible');
+    assert.deepEqual(await slice.locator('option').allTextContents(), ['全部', '设置', '传输', '嗅探']);
     await slice.selectOption({ label: '设置' });
     const settings = await advancedJson.inputValue();
+    const advancedLayout = await advanced.evaluate((surface) => {
+      const scope = surface.querySelector('.vela-basic-field');
+      const editorCard = surface.querySelector('[data-advanced-slice]:not([hidden])');
+      const picker = scope.querySelector('select');
+      const textarea = editorCard.querySelector('textarea');
+      const scopeCard = scope.parentElement.getBoundingClientRect();
+      const editor = editorCard.getBoundingClientRect();
+      return {
+        sides: [scopeCard.left, 390 - scopeCard.right, editor.left, 390 - editor.right],
+        gap: editor.top - scopeCard.bottom,
+        row: scope.getBoundingClientRect().height,
+        pickerHeight: picker.getBoundingClientRect().height,
+        labelSize: getComputedStyle(scope.querySelector('label')).fontSize,
+        editorSize: getComputedStyle(textarea).fontSize,
+      };
+    });
+    assert.deepEqual(advancedLayout, {
+      sides: [12, 12, 12, 12], gap: 12, row: 52, pickerHeight: 44, labelSize: '17px', editorSize: '16px',
+    });
+    const restingEditorHeight = await advancedJson.evaluate((textarea) => textarea.getBoundingClientRect().height);
+    assert.ok(restingEditorHeight > 260);
+    const advancedGlass = await editor.evaluate((form) => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
+      const footer = form.querySelector('footer');
+      return {
+        topBlur: getComputedStyle(brand, '::before').backdropFilter,
+        bottomBlur: getComputedStyle(footer).backdropFilter,
+        bottomFill: getComputedStyle(footer).backgroundColor,
+        bottomMask: getComputedStyle(footer, '::before').maskImage,
+        edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+      };
+    });
+    assert.deepEqual(advancedGlass, homeGlass);
     await advancedJson.fill('{"settings":');
-    await advancedJson.blur();
+    await advanced.getByRole('status').filter({ hasText: '请输入有效的 JSON 对象' }).waitFor();
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => {
+      if (!document.documentElement.hasAttribute('data-vela-keyboard')) return false;
+      const textarea = document.activeElement;
+      if (textarea?.tagName !== 'TEXTAREA') return false;
+      const field = textarea.getBoundingClientRect();
+      const footer = document.querySelector('.vela-inbound-settings-actions').getBoundingClientRect();
+      const body = document.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
+      const message = document.getElementById(textarea.getAttribute('aria-describedby'))?.getBoundingClientRect();
+      return message && field.top >= body.top && message.bottom <= footer.top && footer.bottom <= 451;
+    });
+    await page.screenshot({ path: output + '/' + theme + '-advanced-keyboard.png', animations: 'disabled' });
+    await editBack.click();
+    assert.equal(await advanced.isVisible(), true);
+    assert.equal(await advancedJson.evaluate((input) => input === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    assert.equal(await advancedJson.evaluate((textarea) => textarea.getBoundingClientRect().height), restingEditorHeight);
     await slice.selectOption({ label: '全部' });
     await slice.selectOption({ label: '设置' });
     assert.equal(await advancedJson.inputValue(), '{"settings":');
+    await slice.selectOption({ label: '传输' });
     await backToCreate();
     await editSave.click();
     await editor.getByRole('alert').filter({ hasText: '设置的 JSON 无效' }).waitFor();
@@ -1709,16 +1762,25 @@ try {
     assert.equal(await advancedJson.inputValue(), '{"settings":');
     await advancedJson.fill('{"settings":[]}');
     await advancedJson.blur();
+    assert.equal(await advancedJson.getAttribute('aria-invalid'), 'true');
+    await advanced.getByRole('status').filter({ hasText: '请输入有效的 JSON 对象' }).waitFor();
     await editSave.click();
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, 0);
     await advancedJson.fill(settings);
     await advancedJson.blur();
+    assert.equal(await advancedJson.getAttribute('aria-invalid'), null);
     await editor.locator('.vela-inbound-settings-feedback').waitFor({ state: 'hidden' });
     await page.screenshot({ path: output + '/' + theme + '-advanced.png', animations: 'disabled' });
+    await slice.selectOption({ label: '全部' });
+    const fullInbound = JSON.parse(await advancedJson.inputValue());
+    fullInbound.port = 44001;
+    await advancedJson.fill(JSON.stringify(fullInbound, null, 2));
+    await advancedJson.blur();
     await backToCreate();
     await openSection('basic');
     assert.equal(await remark.inputValue(), '合成新增草稿');
     assert.equal(await expiry.inputValue(), expiryInput);
+    assert.equal(await port.inputValue(), '44001');
     await page.screenshot({ path: output + '/' + theme + '-create.png', animations: 'disabled' });
     await backToCreate();
     await openSection('stream');
@@ -1731,6 +1793,7 @@ try {
     const createBody = new URLSearchParams(posts.find((post) => post.key === 'inbounds/add').body);
     assert.equal(createBody.get('remark'), '合成新增草稿');
     assert.equal(createBody.get('protocol'), 'vless');
+    assert.equal(createBody.get('port'), '44001');
     assert.equal(Number(createBody.get('expiryTime')), expiryMillis);
     const streamSettings = JSON.parse(createBody.get('streamSettings'));
     assert.equal(streamSettings.network, 'ws');

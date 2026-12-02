@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EditorView, basicSetup } from 'codemirror';
 import { EditorState, Compartment } from '@codemirror/state';
@@ -20,6 +20,8 @@ export interface JsonEditorProps {
   maxHeight?: string;
   readOnly?: boolean;
   nativeOnMobile?: boolean;
+  label?: string;
+  validationMessage?: string;
 }
 
 export interface JsonEditorHandle {
@@ -207,24 +209,28 @@ const JsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(function JsonEd
 });
 
 const MobileJsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(function MobileJsonEditor(
-  { value, onChange, readOnly, minHeight = '240px', maxHeight = '540px' },
+  { value, onChange, readOnly, minHeight = '240px', maxHeight = '540px', label, validationMessage },
   ref,
 ) {
   const textarea = useRef<HTMLTextAreaElement>(null);
+  const statusId = useId();
   const { t } = useTranslation();
   useImperativeHandle(ref, () => ({ focus: () => textarea.current?.focus() }));
-  let error = '';
-  try {
-    if (value.trim()) JSON.parse(value);
-  } catch (cause) {
-    error = cause instanceof Error ? cause.message : '';
+  let error = validationMessage ?? '';
+  if (validationMessage === undefined) {
+    try {
+      if (value.trim()) JSON.parse(value);
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : '';
+    }
   }
   return (
     <div className="vela-native-json-editor">
       <textarea
         ref={textarea}
-        aria-label={t('jsonEditor')}
+        aria-label={label ?? t('jsonEditor')}
         aria-invalid={Boolean(error) || undefined}
+        aria-describedby={error ? statusId : undefined}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
@@ -233,7 +239,7 @@ const MobileJsonEditor = forwardRef<JsonEditorHandle, JsonEditorProps>(function 
         onChange={(event) => onChange?.(event.target.value)}
         style={{ minHeight: `min(${minHeight}, 32dvh)`, maxHeight }}
       />
-      {error && <div role="status">{error}</div>}
+      {error && <div id={statusId} role="status">{error}</div>}
     </div>
   );
 });
