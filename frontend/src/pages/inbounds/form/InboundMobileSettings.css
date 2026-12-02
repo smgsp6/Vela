@@ -294,7 +294,7 @@
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  @media (prefers-reduced-transparency: no-preference) {
+  @media not all and (prefers-reduced-transparency: reduce) {
     .vela-panel-surface:has(.vela-inbound-settings[data-vela-page-edges])::after {
       display: none;
     }
