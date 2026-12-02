@@ -335,3 +335,11 @@ Linux amd64 版本 `dev+velapp30` 已发布到原通道 `vela-app-preview-2026-1
 等宽候选 `a2b109e3f4bab59777913d65e0f84218c5f8314b`。正式通道为 App 30，等宽试排待主人确认及 iPhone Telegram 真机验收。[GitHub 测试记录](https://github.com/smgsp6/Vela/actions/runs/46917766995)
 
 截图左列为 1∶1，右列为 2∶1。上浅下深。[两版对比](previews/vela-iphone14-inbound-layout-comparison.png)
+
+## App 31 发布与验证
+
+主人已确认入站列表采用 1∶1 等宽双卡。Linux amd64 升级包 `dev+velapp31` 已发到原通道 `vela-app-preview-2026-11-30`。左卡为「全部入站」和放大镜，右卡为「操作」。空列表仍可导入规则，批量管理的底栏返回和右滑都回到普通入站列表，全选与单条选择对齐。前端取自 `a2b109e3f4bab59777913d65e0f84218c5f8314b`，Go 后端沿用 App 30。[深浅回归和 Telegram 事件测试](https://github.com/smgsp6/Vela/actions/runs/46917766995)
+
+发布提交为 `22d00cfeab8ea69df6dac2c8e3b953eda068047b`。从固定提交重新下载并与候选包逐字节核对，升级包 SHA-256 为 `24a8a457c544ab43735b23b99ed677195c7e33afdb0b54a6325c7cfd190a0983`，内置程序 SHA-256 为 `75667faee7e366e88f961767d6d21552355fe54fccb0b8b7c07272d707308b8d`，版本输出为 `dev+velapp31`。[固定发布提交](https://github.com/smgsp6/Vela/commit/22d00cfeab8ea69df6dac2c8e3b953eda068047b)
+
+锁定依赖审查、类型检查、构建、Go 模块验证和会话及控制器测试通过。隔离环境中从 App 25 至 30 验证损坏包拒绝、程序及 SQLite 备份、启动失败自动恢复、升级成功及重复运行。使用 App 30 初始化的合成 SQLite 验证 App 31 的回环 HTTPS、Telegram 登录和防重放、入站读取、等宽布局的嵌入 CSS 以及 SQLite 完整性。固定 App 30 回退包已经重下校验。VPS 升级及 iPhone Telegram 真机待验。[App 30 回退点](https://github.com/smgsp6/Vela/commit/f5fa1647e86ff095ae9a94ba0b2c06af1f7197a8)
