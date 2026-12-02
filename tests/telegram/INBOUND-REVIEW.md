@@ -37,3 +37,14 @@ App 26 二进制已构建。临时 SQLite 实例的回环启动和 Telegram 登�
 
 - [浅色截图](previews/vela-scanner-light.png)
 - [深色截图](previews/vela-scanner-dark.png)
+
+## 基础配置待主人确认
+
+本轮范围为入站新增和修改的基础配置。地址和端口相邻，总流量标明 GB，开关与标签同排。基础字段校验在对应字段下显示，修正后即时清除。从设置目录保存遇到字段错误时，显示中文字段名。
+
+候选提交 `2ee3fe9f125bfdd3b01d2236d8764eb88bae54e5` 完成依赖审查、类型检查、构建与 iPhone 14 视口深浅回归。合成数据覆盖启用、备注、部署节点及离线限制、协议适用字段、TCP 与 Unix 套接字端口条件、分享地址、订阅排序及排除、XTLS flow、流量单位、重置周期及重置日、保留用户用量、到期时间及清除。新增请求核对字段值，修改流程核对字段限制、草稿和保存失败后重试。[GitHub Actions](https://github.com/smgsp6/Vela/actions/runs/46791534160)
+
+已逐张检查 390 × 844 CSS px 实图。开关标签 17 px，四行分别为 52、53、53、53 px，有效触控范围均至少 44 × 44 px。主要输入控件高 44 px，距标签 4 px。使用模拟键盘验证滚动、返回和草稿。真机待验。基础配置留在测试分支，待主人确认后进入下一个板块，正式发布仍为 App 26。
+
+- [基础配置浅色图](previews/vela-basic-light.png)
+- [基础配置深色图](previews/vela-basic-dark.png)
