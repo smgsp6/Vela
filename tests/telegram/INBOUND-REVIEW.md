@@ -351,3 +351,11 @@ Linux amd64 版本 `dev+velapp30` 已发布到原通道 `vela-app-preview-2026-1
 候选源码 `ba5d9a2dffdb2dc70e66f20ac0157ed8957d4bcc`。用合成数据检查了 390 × 844 CSS px 的深浅 Chromium 视口，并核对 320 CSS px 下的完整文字。正式通道仍为 App 31，VPS 和 iPhone Telegram 真机待验。测试分支回退点为 `0773ecb`。[GitHub 回归](https://github.com/smgsp6/Vela/actions/runs/46923262088)
 
 截图上排 390 CSS px，下排 320 CSS px，左浅右深。[双卡图标预览](previews/vela-iphone14-inbound-card-icons.png)
+
+## 批量管理返回入站操作
+
+「批量管理」从「入站操作」打开独立路由。点底栏「返回」、右滑或浏览器返回，都回到进入批量管理前的同一个「入站操作」历史记录。再返回才回普通入站列表。重新进入时清空上次勾选，删完最后一条也回「入站操作」，仍可导入规则。
+
+候选源码 `5b44644f035e05b8cd0c4149d448d7d4e57d40a7`，测试分支回退点 `9b4da2c58d16396a5f37bd4eac7891afd712735e`。在 390 × 844 CSS px 的深浅 Chromium 视口中，用合成数据复现旧版直接回列表，验证新版本的三种返回方式、重新进入和原历史记录。GitHub 回归包含路线、删除确认和空列表，截图随运行保存。[测试记录与截图](https://github.com/smgsp6/Vela/actions/runs/46928981981)
+
+依主人确认，双卡图标与批量返回并入下次发版。正式通道仍为 App 31，升级及 iPhone Telegram 真机复验待发布后进行。
