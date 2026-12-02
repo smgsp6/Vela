@@ -150,3 +150,14 @@ REALITY 的目标、SNI 和 uTLS 同页显示。扫描继续走现有的目标�
 
 - [修正后浅色截图](previews/vela-iphone14-sniffing-border-light.png)
 - [修正后深色截图](previews/vela-iphone14-sniffing-border-dark.png)
+
+### 嗅探目标覆盖按钮复查
+
+原版 390 CSS px 视口中，FakeDNS 选中时文字距左右内边线各约 5.23 px。按钮现在根据文字宽度分配空间，四个标签都居中，距两侧内边线至少 10 CSS px。选中和取消时保留相同的字号、字重及尺寸，状态由现有背景和边框表示。按钮实测高 44 CSS px，390 和 361 CSS px 视口保持一排，320 CSS px 视口自动排两列。
+
+本次回退点为 `0624bcf4c57d5d2943408555f0010607797c5529`。正式发布仍为 App 26，iPhone Telegram 真机和 VPS 版本待核。
+
+候选源码为 `725bf07499e0ea5e1ac593261fcf82717ba79492`。GitHub 锁定依赖审查、类型检查、构建及深浅浏览器回归通过。测试通过标签文本实际边界测量四个按钮的内边距和居中，核对选中状态变化前后的位置，并跑过排除项、键盘和保存流程。下图为 390 × 844 CSS px 浏览器合成数据实图。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46830711540)
+
+- [修正后浅色截图](previews/vela-iphone14-sniffing-targets-light.png)
+- [修正后深色截图](previews/vela-iphone14-sniffing-targets-dark.png)
