@@ -231,3 +231,13 @@ VPS 最新已确认版本为 App 25。App 27 的 VPS 升级、iPhone Telegram �
 本地 Chromium 使用 390 × 844 CSS px 的模拟 Telegram 视口和合成数据，深浅两套均测得底栏距左 20 px、高 64 px、宽 350 px。导入与基础配置的左右普通按钮实测同字体、字号 15 px、字重 600、行高 18.75 px，同主题下文字颜色一致。已核对搜索展开与关闭、批量选择、单条展开、编辑、入站信息的下一级、流量、导入导出、四条用户操作入口和本地克隆／删除确认的返回路径。模拟键盘打开时，返回先收键盘并保留输入。
 
 本轮为本地预览，当前发布包与 VPS 版本未改动。GitHub 验证与 iPhone Telegram 真机验收待完成。
+
+## App 28 发布与验证
+
+App 28 包含紧凑的入站列表标题、点开才显示的搜索、独立入站卡片、按任务组织的操作页和统一的半透明功能栏。当前操作页返回、右滑和键盘回退继续沿用同一交互规则。
+
+源码为 `fb011973c277be068f39252272e6865d14723628`。GitHub Actions 的锁定依赖审查、类型检查、前端构建、Telegram 桥接和 iPhone 14 尺寸的深浅浏览器回归已通过。回归截图与接口调用使用合成数据。[验证记录](https://github.com/smgsp6/Vela/actions/runs/46857852468)
+
+Linux amd64 的 `dev+velapp28` 已在原通道 `vela-app-preview-2026-11-30` 发布，固定提交为 `a384a2853f60e4ff98abe91e5518949803e25be9`。重新从固定提交下载后，包 SHA-256 为 `a4f0392f49360e81eb6be093f2198a53194998239deefff1f9699f01cf39f2fd`，内置二进制 SHA-256 为 `ef872f7b81736161999c38cbe4a8f46700fa0f56665ce9dd47514a597b93812c`，运行 `-v` 返回 `dev+velapp28`。[发布提交](https://github.com/smgsp6/Vela/commit/a384a2853f60e4ff98abe91e5518949803e25be9)
+
+在隔离环境分别从 App 25、26、27 测过包校验拒绝、程序和数据库备份、启动失败自动恢复、成功升级及重复升级。用 App 25、26、27 创建的合成 SQLite 分别核对了实际 App 28 的回环 HTTPS 启动、Telegram 登录及入站读取。App 27 固定回退包重新下载校验通过。VPS 升级和 iPhone Telegram 真机验收待确认。[App 27 回退提交](https://github.com/smgsp6/Vela/commit/aaa1593837a8be758f68d7f52a719ef093697c30)
