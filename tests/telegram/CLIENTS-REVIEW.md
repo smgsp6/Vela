@@ -29,3 +29,7 @@
 批量新增从目录进入关联入站、基本设置和限额页面。批量调整下的「限额与设置」和「追加外部链接」共用草稿。外部链接按条目组织，日期控件沿用入站的手机输入方式。WireGuard 设备由卡片进入详情和编辑，提交失败保留名称草稿。手机端子页复用统一底栏，返回逐级回到入口。
 
 回归脚本使用 iPhone 14 尺寸的深浅 Chromium 与合成数据，覆盖各级页面、日期筛选、草稿、返回、提交失败和重试。GitHub Actions 产物 `vela-mobile-iphone-14` 保存逐页截图。测试分支回退点为 `0df1a43148494faf0ef8ab31303084d952ccffb7`。正式版仍为 App 31。iPhone Telegram 真机待验。
+
+本地已通过用户与入站回归、前端类型检查、构建和桌面用户表格、资料与二维码抽查。候选提交为 `f2bb7fac6bdbadeb410abde621d010a1e1b5cdf5`。[GitHub 回归记录](https://github.com/smgsp6/Vela/actions/runs/46961573450)
+
+预览上浅下深，从左到右是用户首页、批量新增目录、用量历史和二维码。[双主题合成截图](previews/vela-iphone14-client-rebuild.png)
