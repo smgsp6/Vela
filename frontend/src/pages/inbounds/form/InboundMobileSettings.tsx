@@ -8,6 +8,7 @@ import './InboundMobileSettings.css';
 interface InboundMobileSettingsProps {
   title: string;
   activeKey: string;
+  creating: boolean;
   sections: { key: string; label: ReactNode; children: ReactNode }[];
   onSectionChange: (key: string) => void;
   onClose: () => void;
@@ -29,6 +30,7 @@ const formControl = 'button, a, input, select, textarea, [role="button"], [conte
 export default function InboundMobileSettings({
   title,
   activeKey,
+  creating,
   sections,
   onSectionChange,
   onClose,
@@ -43,6 +45,7 @@ export default function InboundMobileSettings({
   const savingNow = useRef(false);
   const activeIndex = sections.findIndex(({ key }) => key === activeKey);
   const opened = sections[activeIndex];
+  const inFlow = activeKey === 'basic' || (creating && !opened);
   const errorSection = sections.find(({ key }) => key === error?.section && key !== activeKey);
 
   useLayoutEffect(() => {
@@ -141,45 +144,58 @@ export default function InboundMobileSettings({
     };
   }, [activeKey]);
 
+  const backButton = (
+    <button
+      type="button"
+      className="vela-inbound-settings-back"
+      aria-label={t('appearance.back', { defaultValue: 'Back' })}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={back}
+      disabled={saving}
+    >
+      <LeftOutlined aria-hidden />
+      {inFlow && <span>{t('appearance.back', { defaultValue: 'Back' })}</span>}
+    </button>
+  );
+  const heading = (
+    <>
+      <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{opened?.label ?? title}</h1>
+      {error && (
+        <div className="vela-inbound-settings-feedback" role="alert" tabIndex={0}>
+          {errorSection && <>{errorSection.label} · </>}
+          {error.text}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <main
       className="vela-inbound-settings"
-      data-vela-page-edges={activeKey === 'basic' || undefined}
+      data-vela-inbound-flow={inFlow || undefined}
       aria-labelledby="vela-inbound-settings-title"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) back();
       }}
     >
-      <header className="vela-inbound-settings-header">
-        <button
-          type="button"
-          className="vela-inbound-settings-back"
-          aria-label={t('appearance.back', { defaultValue: 'Back' })}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={back}
-          disabled={saving}
-        >
-          <LeftOutlined aria-hidden />
-        </button>
-        <div className="vela-inbound-settings-title">
-          <h1 id="vela-inbound-settings-title" ref={headingRef} tabIndex={-1}>{opened?.label ?? title}</h1>
-          {error && (
-            <div className="vela-inbound-settings-feedback" role="alert" tabIndex={0}>
-              {errorSection && <>{errorSection.label} · </>}
-              {error.text}
-            </div>
-          )}
-        </div>
-      </header>
+      {!inFlow && (
+        <header className="vela-inbound-settings-header">
+          {backButton}
+          <div className="vela-inbound-settings-title">{heading}</div>
+        </header>
+      )}
       <div className="vela-inbound-settings-scroll" ref={scrollRef}>
-        <nav className="vela-inbound-settings-directory" aria-label={title} hidden={!!opened}>
-          {sections.map(({ key, label }) => (
-            <button key={key} type="button" data-section-link={key} disabled={saving} onClick={() => onSectionChange(key)}>
-              <span>{label}</span>
-              <RightOutlined aria-hidden />
-            </button>
-          ))}
-        </nav>
+        {inFlow && <header className="vela-inbound-flow-heading">{heading}</header>}
+        {!opened && (
+          <nav className={inFlow ? 'vela-inbound-flow-directory' : 'vela-inbound-settings-directory'} aria-label={title}>
+            {sections.map(({ key, label }) => (
+              <button key={key} type="button" data-section-link={key} disabled={saving} onClick={() => onSectionChange(key)}>
+                <span>{label}</span>
+                <RightOutlined aria-hidden />
+              </button>
+            ))}
+          </nav>
+        )}
         {sections.map(({ key, children }) => (
           <section className="vela-inbound-app-fields" key={key} data-section={key} hidden={opened?.key !== key}>
             {children}
@@ -187,6 +203,7 @@ export default function InboundMobileSettings({
         ))}
       </div>
       <footer className="vela-inbound-settings-actions">
+        {inFlow && backButton}
         <button
           type="button"
           className="vela-inbound-settings-save"

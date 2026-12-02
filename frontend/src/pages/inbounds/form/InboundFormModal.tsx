@@ -804,7 +804,7 @@ export default function InboundFormModal({
     </FormField>
   );
 
-  const basicTab = (
+  const basicConnection = (
     <>
       {mode === 'add' && (
         <FormField name="enable" label={t('enable')} valueProp="checked">
@@ -859,8 +859,10 @@ export default function InboundFormModal({
         <Input placeholder={t('pages.inbounds.monitorDesc')} />
       </FormField>
 
-      {useSettingsDirectory && portField}
-
+    </>
+  );
+  const basicSharing = (
+    <>
       {protocol !== Protocols.MTPROTO && (
         <>
           <FormField
@@ -923,8 +925,10 @@ export default function InboundFormModal({
         </FormField>
       )}
 
-      {!useSettingsDirectory && portField}
-
+    </>
+  );
+  const basicUsage = (
+    <>
       <Form.Item
         htmlFor={`${uid}-totalFlow`}
         label={useSettingsDirectory ? `${t('pages.inbounds.totalFlow')} (GB)` : t('pages.inbounds.totalFlow')}
@@ -996,6 +1000,31 @@ export default function InboundFormModal({
           {t('pages.inbounds.leaveBlankToNeverExpire')}
         </span>
       </Form.Item>
+    </>
+  );
+
+  const basicTab = useSettingsDirectory ? (
+    <div className="vela-basic-cards">
+      <div className="vela-basic-card">
+        <h2>{t('pages.inbounds.form.basicConnectionGroup')}</h2>
+        {basicConnection}
+        {portField}
+      </div>
+      <div className="vela-basic-card">
+        <h2>{t('pages.inbounds.form.basicSharingGroup')}</h2>
+        {basicSharing}
+      </div>
+      <div className="vela-basic-card">
+        <h2>{t('pages.inbounds.form.basicUsageGroup')}</h2>
+        {basicUsage}
+      </div>
+    </div>
+  ) : (
+    <>
+      {basicConnection}
+      {basicSharing}
+      {portField}
+      {basicUsage}
     </>
   );
 
@@ -1479,6 +1508,7 @@ export default function InboundFormModal({
                 title={title}
                 onClose={onClose}
                 activeKey={activeTab}
+                creating={mode === 'add'}
                 onSectionChange={setActiveTab}
                 sections={mobileSections}
                 saveLabel={mode === 'add' ? t('create') : t('save')}

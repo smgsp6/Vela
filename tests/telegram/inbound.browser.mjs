@@ -35,6 +35,13 @@ const fixtures = {
   'clients/list': [{ email: '演示用户', enable: true, group: '演示分组', inboundIds: [] }],
   'setting/all': {},
   'setting/defaultSettings': {},
+  'server/status': {
+    cpu: 23, cpuCores: 2, logicalPro: 4,
+    loads: [0.7, 0.6, 0.4],
+    mem: { current: 1800e6, total: 4000e6 },
+    disk: { current: 23e9, total: 60e9 },
+    xray: { state: 'running', version: 'preview' },
+  },
   'inbounds/get/1': records[0],
   'inbounds/get/3': records[2],
   'inbounds/add': { id: 99 },
@@ -161,6 +168,23 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(origin + '/panel/', { waitUntil: 'domcontentloaded' });
+    const homeScroll = page.locator('.index-page .content-area');
+    await homeScroll.locator('.ov-resource-summary').waitFor();
+    const homeLayout = () => homeScroll.evaluate((scroll) => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
+      return {
+        scrollTop: scroll.getBoundingClientRect().top,
+        brandBottom: brand.getBoundingClientRect().bottom,
+        contentTop: scroll.querySelector('.ov-page').getBoundingClientRect().top,
+        topMask: getComputedStyle(brand, '::after').maskImage,
+      };
+    });
+    const homeStart = await homeLayout();
+    await homeScroll.evaluate((scroll) => { scroll.scrollTop = 160; });
+    const homeMoved = await homeLayout();
+    assert.equal(homeMoved.contentTop, homeStart.contentTop - 160);
+    assert.equal(homeMoved.brandBottom, homeStart.brandBottom);
     await page.goto(origin + '/panel/inbounds', { waitUntil: 'domcontentloaded' });
     const rows = page.locator('[data-inbound-id]');
     await rows.last().waitFor();
@@ -191,20 +215,6 @@ try {
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
     assert.equal(boxes.slider.height, 80);
     assert.equal(await rows.count(), 3);
-    const panelEdges = await page.evaluate(() => {
-      const brand = document.querySelector('.vela-brand-header[data-panel]');
-      const nav = getComputedStyle(document.querySelector('.vela-mobile-nav'));
-      return {
-        topBlur: getComputedStyle(brand, '::before').backdropFilter,
-        topTint: getComputedStyle(brand, '::after').backgroundColor,
-        topGradient: getComputedStyle(brand, '::after').maskImage,
-        bottomBlur: nav.backdropFilter,
-        bottomTint: nav.backgroundColor,
-        bottomGradient: getComputedStyle(document.querySelector('.vela-panel-surface'), '::after').maskImage,
-      };
-    });
-    assert.equal(panelEdges.topBlur, 'blur(10px)');
-    assert.equal(panelEdges.bottomBlur, 'blur(14px) saturate(1.15)');
     console.log(theme, JSON.stringify(boxes));
     await page.screenshot({ path: output + '/' + theme + '-list.png', animations: 'disabled' });
 
@@ -292,59 +302,39 @@ try {
 
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/1/edit/basic');
-    const edgeScroll = editor.locator('.vela-inbound-settings-scroll');
-    const readEdges = () => editor.evaluate((settings) => {
-      const header = settings.querySelector('header');
+    const basicScroll = editor.locator('.vela-inbound-settings-scroll');
+    const basicLayout = () => editor.evaluate((settings) => {
+      const body = settings.querySelector('.vela-inbound-settings-scroll');
+      const heading = body.querySelector('.vela-inbound-flow-heading');
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
       const footer = settings.querySelector('footer');
-      const top = header.getBoundingClientRect();
-      const bottom = footer.getBoundingClientRect();
-      const body = settings.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
-      const fields = settings.querySelector('[data-section="basic"]').getBoundingClientRect();
+      const cards = Array.from(body.querySelectorAll('.vela-basic-card'), (card) => card.getBoundingClientRect());
       return {
-        styles: {
-          topBlur: getComputedStyle(header, '::before').backdropFilter,
-          topTint: getComputedStyle(header, '::after').backgroundColor,
-          topGradient: getComputedStyle(header, '::after').maskImage,
-          bottomBlur: getComputedStyle(footer, '::before').backdropFilter,
-          bottomTint: getComputedStyle(footer, '::before').backgroundColor,
-          bottomGradient: getComputedStyle(footer, '::before').maskImage,
-        },
-        bars: [top.top, top.bottom, bottom.top, bottom.bottom],
-        scrollBehindBars: body.top <= top.top && body.bottom >= bottom.bottom,
-        fieldsAboveTop: fields.top < top.bottom,
-        fieldsBelowBottom: fields.bottom > bottom.top,
+        scrollTop: body.getBoundingClientRect().top,
+        brandBottom: brand.getBoundingClientRect().bottom,
+        contentTop: heading.getBoundingClientRect().top,
+        topMask: getComputedStyle(brand, '::after').maskImage,
+        oldHeaderCount: settings.querySelectorAll('.vela-inbound-settings-header').length,
+        footerTop: footer.getBoundingClientRect().top,
+        bodyBottom: body.getBoundingClientRect().bottom,
+        gaps: cards.slice(1).map((card, index) => card.top - cards[index].bottom),
       };
     });
-    const startEdges = await readEdges();
-    assert.deepEqual(startEdges.styles, panelEdges);
-    assert.equal(startEdges.scrollBehindBars, true);
-    assert.equal(startEdges.fieldsAboveTop, false);
-    await edgeScroll.evaluate((scroll) => { scroll.scrollTop = 88; });
-    const scrolledEdges = await readEdges();
-    assert.deepEqual(scrolledEdges.bars, startEdges.bars);
-    assert.equal(scrolledEdges.fieldsAboveTop, true);
-    assert.equal(scrolledEdges.fieldsBelowBottom, true);
-    await page.screenshot({ path: output + '/' + theme + '-basic-edges.png', animations: 'disabled' });
-    await edgeScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
-    const appearanceSession = await context.newCDPSession(page);
-    const setTransparency = (value) => appearanceSession.send('Emulation.setEmulatedMedia', {
-      features: [
-        { name: 'prefers-color-scheme', value: theme },
-        { name: 'prefers-reduced-motion', value: 'reduce' },
-        { name: 'prefers-reduced-transparency', value },
-      ],
-    });
-    await setTransparency('reduce');
-    assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-transparency: reduce)').matches), true);
-    const solidEdges = await readEdges();
-    assert.equal(solidEdges.styles.topBlur, 'none');
-    assert.equal(solidEdges.styles.bottomBlur, 'none');
-    assert.equal(solidEdges.scrollBehindBars, false);
-    assert.deepEqual(solidEdges.bars, startEdges.bars);
-    await setTransparency('no-preference');
-    await appearanceSession.detach();
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-    assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
+    const basicStart = await basicLayout();
+    assert.deepEqual(
+      { scrollTop: basicStart.scrollTop, brandBottom: basicStart.brandBottom, contentTop: basicStart.contentTop, topMask: basicStart.topMask },
+      homeStart,
+    );
+    assert.equal(basicStart.oldHeaderCount, 0);
+    assert.equal(basicStart.footerTop, basicStart.bodyBottom);
+    assert.deepEqual(basicStart.gaps, [12, 12]);
+    await basicScroll.evaluate((scroll) => { scroll.scrollTop = 88; });
+    const basicMoved = await basicLayout();
+    assert.equal(basicMoved.contentTop, basicStart.contentTop - 88);
+    assert.equal(basicMoved.brandBottom, basicStart.brandBottom);
+    assert.equal(basicMoved.footerTop, basicStart.footerTop);
+    await page.screenshot({ path: output + '/' + theme + '-basic-scroll-rebuilt.png', animations: 'disabled' });
+    await basicScroll.evaluate((scroll) => { scroll.scrollTop = 0; });
     const remark = editor.getByRole('textbox', { name: '备注' });
     await remark.fill('中文草稿');
     await remark.blur();
@@ -428,8 +418,8 @@ try {
       const body = layer.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
       const field = input.getBoundingClientRect();
       const action = layer.querySelector('.vela-inbound-settings-save').getBoundingClientRect();
-      const header = layer.querySelector('.vela-inbound-settings-header').getBoundingClientRect();
-      return body.top >= header.bottom && field.top >= body.top && field.bottom <= body.bottom &&
+      const brand = document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect();
+      return field.top >= Math.max(brand.bottom, body.top) && field.bottom <= body.bottom &&
         body.bottom <= action.top && action.bottom <= 451;
     });
     await page.screenshot({ path: output + '/' + theme + '-keyboard.png', animations: 'disabled' });
@@ -462,8 +452,8 @@ try {
 
     const editorPositions = () => page.evaluate(() => Object.fromEntries([
       '.vela-brand-header[data-panel]',
-      '.vela-inbound-settings-header',
-      '.vela-inbound-settings-header h1',
+      '.vela-inbound-flow-heading',
+      '.vela-inbound-flow-heading h1',
       '.vela-inbound-settings-save',
       '.vela-inbound-settings-scroll',
       '.vela-inbound-app-fields:not([hidden]) .ant-form-item',
@@ -765,6 +755,9 @@ try {
     await slider.press('Enter');
     await page.waitForURL('**/panel/inbounds/new');
     await editor.waitFor();
+    await editor.locator('.vela-inbound-flow-directory').waitFor();
+    assert.equal(await editor.locator('.vela-inbound-settings-header, .vela-inbound-settings-directory').count(), 0);
+    await page.screenshot({ path: output + '/' + theme + '-create-entry-rebuilt.png', animations: 'disabled' });
     await sections.first().click();
     await page.waitForURL('**/panel/inbounds/new/basic');
     const protocol = editor.locator('#protocol');

@@ -287,63 +287,135 @@
   padding-block-end: var(--vela-overlay-safe-bottom, 0px);
 }
 
-.vela-inbound-settings[data-vela-page-edges] > :is(header, footer) {
-  position: relative;
-  z-index: 1;
-  background: var(--vi-page);
+.vela-inbound-settings[data-vela-inbound-flow] {
+  --vela-flow-gap: var(--vela-list-spacing);
 }
 
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  @media not all and (prefers-reduced-transparency: reduce) {
-    .vela-panel-surface:has(.vela-inbound-settings[data-vela-page-edges])::after {
-      display: none;
-    }
+.vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll {
+  padding: 8px 12px var(--vela-flow-gap);
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
 
-    .vela-inbound-settings[data-vela-page-edges] > :is(header, footer) {
-      background: transparent;
-    }
-
-    .vela-inbound-settings[data-vela-page-edges] > :is(header, footer)::before,
-    .vela-inbound-settings[data-vela-page-edges] > header::after {
-      position: absolute;
-      inset: 0;
-      content: '';
-      pointer-events: none;
-    }
-
-    .vela-inbound-settings[data-vela-page-edges] > header::before {
-      -webkit-backdrop-filter: var(--vela-bar-top-filter);
-      backdrop-filter: var(--vela-bar-top-filter);
-      -webkit-mask-image: linear-gradient(black 80%, transparent);
-      mask-image: linear-gradient(black 80%, transparent);
-    }
-
-    .vela-inbound-settings[data-vela-page-edges] > header::after {
-      background: color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-bar-edge-opacity), transparent);
-      -webkit-mask-image: linear-gradient(var(--vela-bar-edge-mask));
-      mask-image: linear-gradient(var(--vela-bar-edge-mask));
-    }
-
-    .vela-inbound-settings[data-vela-page-edges] > footer::before {
-      background: color-mix(in srgb, var(--vi-surface) var(--vela-bar-bottom-opacity), transparent);
-      -webkit-backdrop-filter: var(--vela-bar-bottom-filter);
-      backdrop-filter: var(--vela-bar-bottom-filter);
-      -webkit-mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
-      mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
-    }
-
-    .vela-inbound-settings[data-vela-page-edges] > :is(header, footer) > * {
-      position: relative;
-      z-index: 1;
-    }
-
-    html:not([data-vela-keyboard]) .vela-inbound-settings[data-vela-page-edges] > .vela-inbound-settings-scroll {
-      --vela-settings-footer-height: calc(44px + var(--vela-overlay-safe-bottom, 0px));
-      margin-block: calc(-1 * var(--vela-settings-header-height)) calc(-1 * var(--vela-settings-footer-height));
-      padding-block: calc(var(--vela-settings-header-height) + 4px) calc(var(--vela-settings-footer-height) + 12px);
-      scroll-padding-block: calc(var(--vela-settings-header-height) + 12px) calc(var(--vela-settings-footer-height) + 12px);
-    }
+@media (min-width: 375px) and (max-width: 768px) and (orientation: portrait) {
+  html[data-vela-telegram-title]:not([data-vela-keyboard])
+    .vela-inbound-subpage:has(> .vela-inbound-settings[data-vela-inbound-flow]) {
+    padding-block-start: 0;
   }
+
+  html[data-vela-telegram-title]:not([data-vela-keyboard])
+    .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll {
+    scroll-padding-block-start: calc(var(--vela-panel-safe-top) + 12px);
+  }
+
+  html[data-vela-telegram-title]:not([data-vela-keyboard])
+    .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-scroll::before {
+    display: block;
+    block-size: var(--vela-panel-safe-top);
+    content: '';
+  }
+}
+
+.vela-inbound-flow-heading {
+  margin-block-end: var(--vela-flow-gap);
+}
+
+.vela-inbound-flow-heading h1 {
+  margin: 0;
+  color: var(--vi-text);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-flow-heading h1:focus {
+  outline: none;
+}
+
+.vela-inbound-flow-heading .vela-inbound-settings-feedback {
+  position: static;
+  margin-block-start: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.vela-inbound-flow-directory,
+.vela-basic-cards {
+  display: grid;
+  gap: var(--vela-flow-gap);
+}
+
+.vela-inbound-flow-directory button,
+.vela-basic-card {
+  border: 1px solid var(--vi-border);
+  border-radius: 22px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+}
+
+.vela-inbound-flow-directory button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: var(--vela-list-row);
+  padding: 10px 14px;
+  font: inherit;
+  font-size: 17px;
+  text-align: start;
+  touch-action: manipulation;
+}
+
+.vela-inbound-flow-directory button > .anticon {
+  color: var(--vi-muted);
+  font-size: 12px;
+}
+
+.vela-inbound-flow-directory button:active {
+  background: var(--vi-raised);
+}
+
+.vela-inbound-flow-directory button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-inbound-settings .vela-inbound-app-fields[data-section='basic'] {
+  border: 0;
+  background: transparent;
+}
+
+.vela-basic-card {
+  padding-block-start: 12px;
+}
+
+.vela-basic-card h2 {
+  margin: 0 12px 6px;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-actions {
+  position: relative;
+  z-index: 1;
+  justify-content: space-between;
+  background: linear-gradient(
+    to bottom,
+    var(--vi-page),
+    color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-bar-edge-opacity), var(--vi-page))
+  );
+}
+
+.vela-inbound-settings[data-vela-inbound-flow] .vela-inbound-settings-back {
+  justify-content: flex-start;
+  gap: 6px;
+  padding-inline: 4px;
+  font-size: 15px;
+}
+
+.vela-panel-surface:has(.vela-inbound-settings[data-vela-inbound-flow])::after {
+  display: none;
 }
 
 html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-settings-actions {
