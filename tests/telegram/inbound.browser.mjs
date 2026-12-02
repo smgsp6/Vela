@@ -184,6 +184,19 @@ try {
       };
     });
     const homeStart = await homeLayout();
+    const homeGlass = await page.evaluate(() => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
+      const navigation = document.querySelector('.vela-mobile-nav');
+      const edge = getComputedStyle(document.querySelector('.vela-panel-surface'), '::after');
+      const navStyle = getComputedStyle(navigation);
+      return {
+        topBlur: getComputedStyle(brand, '::before').backdropFilter,
+        bottomBlur: navStyle.backdropFilter,
+        bottomFill: navStyle.backgroundColor,
+        bottomMask: edge.maskImage,
+        edgeFill: edge.backgroundColor,
+      };
+    });
     await homeScroll.evaluate((scroll) => { scroll.scrollTop = 160; });
     const homeMoved = await homeLayout();
     assert.equal(homeMoved.contentTop, homeStart.contentTop - 160);
@@ -337,7 +350,13 @@ try {
         contentTop: heading.getBoundingClientRect().top,
         topMask: getComputedStyle(brand, '::after').maskImage,
         oldHeaderCount: settings.querySelectorAll('.vela-inbound-settings-header').length,
-        bottomMask: getComputedStyle(body).maskImage,
+        glass: {
+          topBlur: getComputedStyle(brand, '::before').backdropFilter,
+          bottomBlur: getComputedStyle(footer).backdropFilter,
+          bottomFill: getComputedStyle(footer).backgroundColor,
+          bottomMask: getComputedStyle(footer, '::before').maskImage,
+          edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+        },
         footerTop: footer.getBoundingClientRect().top,
         bodyBottom: body.getBoundingClientRect().bottom,
         gaps: cards.slice(1).map((card, index) => card.top - cards[index].bottom),
@@ -349,8 +368,23 @@ try {
       homeStart,
     );
     assert.equal(basicStart.oldHeaderCount, 0);
-    assert.match(basicStart.bottomMask, /linear-gradient/);
-    assert.equal(basicStart.footerTop, basicStart.bodyBottom);
+    assert.deepEqual(basicStart.glass, homeGlass);
+    assert.match(basicStart.glass.bottomMask, /linear-gradient/);
+    assert.ok(basicStart.footerTop + 44 <= basicStart.bodyBottom);
+    const reducedGlass = await context.newCDPSession(page);
+    const motionAndColor = [
+      { name: 'prefers-reduced-motion', value: 'reduce' },
+      { name: 'prefers-color-scheme', value: theme },
+    ];
+    await reducedGlass.send('Emulation.setEmulatedMedia', {
+      features: [...motionAndColor, { name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    const opaque = await basicLayout();
+    assert.equal(opaque.glass.bottomBlur, 'none');
+    assert.equal(opaque.glass.bottomMask, 'none');
+    assert.equal(opaque.footerTop, opaque.bodyBottom);
+    await reducedGlass.send('Emulation.setEmulatedMedia', { features: motionAndColor });
+    await reducedGlass.detach();
     assert.ok(basicStart.gaps.length >= 6);
     assert.ok(basicStart.gaps.every((gap) => gap === 12), JSON.stringify(basicStart.gaps));
     assert.equal(await editor.locator('[data-basic-detail]:visible').count(), 0);
@@ -447,8 +481,9 @@ try {
       const field = input.getBoundingClientRect();
       const action = layer.querySelector('.vela-inbound-settings-save').getBoundingClientRect();
       const brand = document.querySelector('.vela-brand-header[data-panel]').getBoundingClientRect();
+      const footer = layer.querySelector('footer');
       return field.top >= Math.max(brand.bottom, body.top) && field.bottom <= body.bottom &&
-        body.bottom <= action.top && action.bottom <= 451;
+        body.bottom <= action.top && action.bottom <= 451 && getComputedStyle(footer).backdropFilter === 'none';
     });
     await page.screenshot({ path: output + '/' + theme + '-keyboard.png', animations: 'disabled' });
 
