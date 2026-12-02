@@ -329,6 +329,7 @@ try {
     const appearanceSession = await context.newCDPSession(page);
     const setTransparency = (value) => appearanceSession.send('Emulation.setEmulatedMedia', {
       features: [
+        { name: 'prefers-color-scheme', value: theme },
         { name: 'prefers-reduced-motion', value: 'reduce' },
         { name: 'prefers-reduced-transparency', value },
       ],
@@ -342,6 +343,8 @@ try {
     assert.deepEqual(solidEdges.bars, startEdges.bars);
     await setTransparency('no-preference');
     await appearanceSession.detach();
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+    assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches), true);
     const remark = editor.getByRole('textbox', { name: '备注' });
     await remark.fill('中文草稿');
     await remark.blur();
