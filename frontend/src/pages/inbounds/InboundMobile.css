@@ -668,7 +668,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 .vela-inbound-phone-section {
   display: flex;
   align-items: center;
-  padding-inline: 14px;
+  padding-inline: 2px;
 }
 
 .vela-inbound-phone-section:has(.vela-inbound-phone-search-toggle[aria-expanded='true']) {
@@ -678,17 +678,13 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 .vela-inbound-phone-section h2 {
   min-inline-size: 0;
   margin: 0;
-  overflow: hidden;
   color: var(--vi-text);
-  font-size: var(--vela-list-font);
-  font-weight: 620;
-  line-height: var(--vela-list-line-height);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.vela-inbound-phone-heading:has(h2) {
-  padding-inline-start: 8px;
+.vela-inbound-phone-section h2 > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .vela-inbound-phone-actions,
@@ -716,20 +712,24 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   color: var(--vi-text);
 }
 
-.vela-inbound-phone-actions {
+:is(.vela-inbound-phone-section h2, .vela-inbound-phone-actions) {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
-  padding: 4px 8px;
   font-size: var(--vela-list-font);
   font-weight: 620;
   line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-phone-actions {
+  justify-content: center;
+  padding: 4px 8px;
   overflow-wrap: anywhere;
 }
 
-.vela-inbound-phone-actions > .anticon {
+:is(.vela-inbound-phone-section h2, .vela-inbound-phone-actions) > .anticon {
   flex: none;
+  font-size: 16px;
 }
 
 .vela-inbound-phone-list button:focus-visible {

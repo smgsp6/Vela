@@ -331,6 +331,32 @@ try {
     assert.equal(await rows.first().getByRole('button').count(), 1);
     assert.equal(boxes.slider.height, 80);
     assert.equal(await rows.count(), 3);
+    const toolbarLabels = () => page.locator('.vela-inbound-phone-section h2, .vela-inbound-phone-actions')
+      .evaluateAll((items) => items.map((item) => {
+        const icon = item.firstElementChild;
+        const text = item.lastElementChild;
+        const iconBox = icon.getBoundingClientRect();
+        const textBox = text.getBoundingClientRect();
+        return {
+          label: text.textContent,
+          iconHidden: icon.getAttribute('aria-hidden'),
+          iconWidth: iconBox.width,
+          iconHeight: iconBox.height,
+          gap: textBox.left - iconBox.right,
+          center: iconBox.top + iconBox.height / 2,
+          labelFits: text.scrollWidth <= text.clientWidth,
+          color: getComputedStyle(icon).color,
+        };
+      }));
+    const labels = await toolbarLabels();
+    assert.deepEqual(labels.map(({ label }) => label), ['全部入站', '操作']);
+    assert.deepEqual(labels.map(({ label, ...layout }) => layout), [0, 1].map(() => ({
+      iconHidden: 'true', iconWidth: 16, iconHeight: 16, gap: 6,
+      center: boxes.actions.y + boxes.actions.height / 2, labelFits: true, color: labels[0].color,
+    })));
+    await page.setViewportSize({ width: 320, height: 844 });
+    assert.ok((await toolbarLabels()).every(({ labelFits }) => labelFits));
+    await page.setViewportSize({ width: 390, height: 844 });
     console.log(theme, JSON.stringify(boxes));
     await page.screenshot({ path: output + '/' + theme + '-list.png', animations: 'disabled' });
 

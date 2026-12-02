@@ -27,6 +27,7 @@ import {
   DeleteOutlined,
   SearchOutlined,
   RightOutlined,
+  UnorderedListOutlined,
 } from '@ant-design/icons';
 
 import { useInboundColumns } from './useInboundColumns';
@@ -228,7 +229,12 @@ export default function InboundList({
         <div className="vela-inbound-phone-tools">
           <header className="vela-inbound-phone-section">
             <div className="vela-inbound-phone-heading">
-              {!searchVisible && <h2>{t('appearance.allInbounds')}</h2>}
+              {!searchVisible && (
+                <h2>
+                  <UnorderedListOutlined aria-hidden />
+                  <span>{t('appearance.allInbounds')}</span>
+                </h2>
+              )}
               <button
                 type="button"
                 className="vela-inbound-phone-search-toggle"
