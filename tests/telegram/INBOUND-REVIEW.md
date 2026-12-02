@@ -161,3 +161,16 @@ REALITY 的目标、SNI 和 uTLS 同页显示。扫描继续走现有的目标�
 
 - [修正后浅色截图](previews/vela-iphone14-sniffing-targets-light.png)
 - [修正后深色截图](previews/vela-iphone14-sniffing-targets-dark.png)
+
+### 入站手机端按钮文字垂直对齐复查
+
+原深浅截图中，嗅探按钮的 HTTP、TLS 和 FakeDNS 字形上方约 14 px，下方约 18 px。将四个按钮的标签垂直居中，并使用支持字形边界的浏览器按大写字高与基线对齐。协议与传输选择页的文字和勾选标记也统一上移 1 CSS px，保留行高及点击区域。
+
+最终候选用本地 Chromium 的 72 张深浅截图复查了入站列表、操作页、基础配置、协议、传输、安全、嗅探及高级配置回归。共量了 314 个可见文字按钮实例，另目视核对了 18 个处于半透明区域或像素对比不足的实例。协议和传输选择列表的上下留白差最大值从 6 CSS px 降到 4 CSS px。嗅探还核对了 320 CSS px 两列布局和 FakeDNS 选中、取消时的文字位置。
+
+回退点为 `c5b51bbc54a06e383a30e7178b85c95244a4b02a`。当前修正保存在测试分支。正式发布仍为 App 26，VPS 版本和 iPhone Telegram 真机待核。
+
+最终候选源码为 `1d04846abc60e4fd9960abc9db24a532e71c3a5b`。GitHub 锁定依赖审查、类型检查、构建及深浅浏览器回归通过。390 × 844 CSS px 的 GitHub Chrome 实图中，HTTP、TLS 和 FakeDNS 的上下留白均为 16 px，QUIC 为 16 px 和 14 px，包含字母 Q 的下伸笔画。回归同时校验左右内边距、选中前后位置、排除项输入框、键盘和保存流程。测试产物包含协议、传输选择页及其他入站回归截图。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46832719591)
+
+- [嗅探浅色截图](previews/vela-iphone14-sniffing-labels-light.png)
+- [嗅探深色截图](previews/vela-iphone14-sniffing-labels-dark.png)
