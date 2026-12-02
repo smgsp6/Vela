@@ -185,3 +185,18 @@ REALITY 的目标、SNI 和 uTLS 同页显示。扫描继续走现有的目标�
 
 - [高级配置浅色截图](previews/vela-iphone14-advanced-light.png)
 - [高级配置深色截图](previews/vela-iphone14-advanced-dark.png)
+
+## 入站整体复核
+
+每条入站的「更多」进入独立页面，普通操作和删除操作各在一组。编辑、导出、详情、克隆和用户操作继续使用原来的页面与数据逻辑。删除和重置保留确认。节点筛选进入独立选择页，节点较多时可搜索，返回后保留入站列表里的搜索词。批量删除的计数和请求只包含当前可见且已勾选的入站。合成请求测试核对了取消时不发请求，确认时只发送可见记录的编号。
+
+在 390 × 844 CSS px 深浅视口检查左右边距、卡间距、标题及安全区。「更多」两组之间和左右各留 12 CSS px，操作行高 52 px，文字 17 px。滚到底时最后一项和渐变边缘至少相隔 12 CSS px。本地 Chromium 另外验证了减少透明度开启时的底部安全区，及节点搜索先收模拟键盘再返回。
+
+候选源码为 `b75d0ef7225033b1b2b98130c57b1b1c0f9cadd6`。已核对源码可回退到 `7d62743669638da4d4da67fa2e2c0cc44d1b24ed`。正式发布记录仍为 App 26 的 `a361a593cb88d37acff2c5b1a444851f9a8ae73d`。VPS 最后确认 App 25，iPhone Telegram 真机和中文系统候选栏待验。
+
+GitHub 测试分支的锁定依赖审查、类型检查、构建、Telegram 事件测试和深浅入站回归已通过。回归覆盖新增和修改、14 种协议可用的设置板块、草稿和保存失败后的重试，以及导入、导出和列表操作。截图及接口请求使用合成数据。[测试记录](https://github.com/smgsp6/Vela/actions/runs/46837917334)
+
+两组截图从左至右为「更多」初始状态、滚到底的状态、节点筛选。
+
+- [入站复核浅色截图](previews/vela-iphone14-inbound-list-review-light.png)
+- [入站复核深色截图](previews/vela-iphone14-inbound-list-review-dark.png)
