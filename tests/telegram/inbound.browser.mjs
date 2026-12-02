@@ -622,11 +622,46 @@ try {
 
     const taskSurface = page.locator('.vela-inbound-subpage .vela-mobile-panel-page');
     const taskBack = taskSurface.locator('.vela-mobile-panel-back');
+    const taskGlass = () => taskSurface.evaluate((surface) => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
+      const edge = getComputedStyle(document.querySelector('.vela-panel-surface'), '::after');
+      const scroll = surface.querySelector('.vela-mobile-panel-scroll');
+      const footer = surface.querySelector('.vela-mobile-panel-footer');
+      const bar = footer && getComputedStyle(footer);
+      const bottomFade = footer ? getComputedStyle(footer, '::before') : edge;
+      return {
+        topBlur: getComputedStyle(brand, '::before').backdropFilter,
+        topDisplay: getComputedStyle(brand, '::before').display,
+        topMask: getComputedStyle(brand, '::after').maskImage,
+        bottomBlur: bar?.backdropFilter ?? null,
+        bottomFill: bar?.backgroundColor ?? null,
+        bottomMask: bottomFade.maskImage,
+        edgeFill: bottomFade.backgroundColor,
+        globalEdge: edge.display,
+        underFooter: footer && (scroll.getBoundingClientRect().bottom - footer.getBoundingClientRect().top),
+      };
+    });
+    const assertTaskGlass = async () => {
+      const { topDisplay, topMask, globalEdge, underFooter, ...glass } = await taskGlass();
+      assert.notEqual(topDisplay, 'none');
+      assert.equal(topMask, homeStart.topMask);
+      if (underFooter !== null) {
+        assert.deepEqual(glass, homeGlass);
+        assert.equal(globalEdge, 'none');
+        assert.ok(underFooter >= 44);
+      } else {
+        assert.equal(glass.topBlur, homeGlass.topBlur);
+        assert.equal(glass.bottomMask, homeGlass.bottomMask);
+        assert.equal(glass.edgeFill, homeGlass.edgeFill);
+        assert.notEqual(globalEdge, 'none');
+      }
+    };
     const openTask = async (name) => {
       await page.waitForURL(`**/panel/inbounds/actions/${name}`);
       await taskSurface.waitFor();
       assert.equal(await taskSurface.getByRole('dialog').count(), 0);
       assert.equal(await page.locator('.inbounds-page').isVisible(), false);
+      await assertTaskGlass();
     };
     const closeTask = async () => {
       await taskBack.click();
@@ -649,16 +684,32 @@ try {
     await page.screenshot({ path: output + '/' + theme + '-inbound-operations.png', animations: 'disabled' });
     await operations.getByRole('button', { name: '导入入站规则', exact: true }).click();
     await openTask('import');
+    const taskReducedGlass = await context.newCDPSession(page);
+    await taskReducedGlass.send('Emulation.setEmulatedMedia', {
+      features: [...motionAndColor, { name: 'prefers-reduced-transparency', value: 'reduce' }],
+    });
+    const opaqueTask = await taskGlass();
+    assert.equal(opaqueTask.topDisplay, 'none');
+    assert.equal(opaqueTask.bottomBlur, 'none');
+    assert.equal(opaqueTask.bottomMask, 'none');
+    assert.equal(opaqueTask.underFooter, 0);
+    await taskReducedGlass.send('Emulation.setEmulatedMedia', { features: motionAndColor });
+    await taskReducedGlass.detach();
     const json = taskSurface.locator('textarea');
     await json.fill('{"remark":"中文草稿"}');
     await page.evaluate(() => window.setPreviewViewport(435, 16));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    const keyboardTask = await taskGlass();
+    assert.equal(keyboardTask.bottomBlur, 'none');
+    assert.equal(keyboardTask.bottomMask, 'none');
+    assert.equal(keyboardTask.underFooter, 0);
     await taskBack.click();
     await taskBack.click();
     assert.equal(await json.inputValue(), '{"remark":"中文草稿"}');
     assert.equal(await json.evaluate((input) => input === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await assertTaskGlass();
     await page.screenshot({ path: output + '/' + theme + '-import.png', animations: 'disabled' });
     const importRequest = (response) => response.url().endsWith('/inbounds/import');
     await Promise.all([
@@ -692,6 +743,7 @@ try {
       assert.equal(await rowActions.getAttribute('data-mode'), 'page');
       assert.equal(await page.locator('.vela-action-sheet, .ant-dropdown').count(), 0);
       assert.equal(await page.locator('.inbounds-page').isVisible(), false);
+      await assertTaskGlass();
     };
     const selectAction = async (name, row = 0) => {
       await openRowActions(row);

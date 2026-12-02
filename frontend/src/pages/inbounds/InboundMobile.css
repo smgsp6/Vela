@@ -306,20 +306,70 @@
   padding-inline: 0 8px;
 }
 
+.vela-inbound-subpage .vela-mobile-panel-page {
+  --vela-inbound-task-footer-height: calc(44px + var(--vela-overlay-safe-bottom, 0px));
+}
+
 .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-scroll {
   padding-block-start: 4px;
 }
 
-html:not([data-vela-keyboard]) .vela-inbound-subpage :is(.vela-inbound-row-actions, .vela-inbound-node-filter-page) .vela-mobile-panel-scroll {
+html:not([data-vela-keyboard]) .vela-inbound-subpage .vela-mobile-panel-scroll:not(:has(+ .vela-mobile-panel-footer)) {
   padding-block-end: calc(var(--vela-overlay-safe-bottom, 0px) + var(--vela-list-spacing));
 }
 
+:is(
+  .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-actions,
+  .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-footer
+) {
+  position: relative;
+  z-index: 1;
+  background: var(--vi-page);
+}
+
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  @media (prefers-reduced-transparency: no-preference) {
-    html:not([data-vela-keyboard]) .vela-inbound-subpage :is(.vela-inbound-row-actions, .vela-inbound-node-filter-page) .vela-mobile-panel-scroll {
+  @media not all and (prefers-reduced-transparency: reduce) {
+    html:not([data-vela-keyboard]) .vela-inbound-subpage .vela-mobile-panel-scroll:not(:has(+ .vela-mobile-panel-footer)) {
       padding-block-end: calc(var(--vela-nav-clearance) + 16px + var(--vela-list-spacing));
     }
+
+    html:not([data-vela-keyboard]) .vela-inbound-subpage .vela-mobile-panel-scroll:has(+ .vela-mobile-panel-footer) {
+      margin-block-end: calc(-1 * var(--vela-inbound-task-footer-height));
+      padding-block-end: calc(var(--vela-inbound-task-footer-height) + var(--vela-list-spacing));
+      scroll-padding-block-end: calc(var(--vela-inbound-task-footer-height) + var(--vela-list-spacing));
+    }
+
+    html:not([data-vela-keyboard]) :is(
+      .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-actions,
+      .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-footer
+    ) {
+      background: color-mix(in srgb, var(--vi-surface) var(--vela-bar-bottom-opacity), transparent);
+      -webkit-backdrop-filter: var(--vela-bar-bottom-filter);
+      backdrop-filter: var(--vela-bar-bottom-filter);
+    }
+
+    html:not([data-vela-keyboard]) :is(
+      .vela-inbound-settings[data-vela-inbound-flow] > .vela-inbound-settings-actions,
+      .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-footer
+    )::before {
+      position: absolute;
+      z-index: -1;
+      inset: -16px 0 0;
+      background: color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-bar-edge-opacity), transparent);
+      -webkit-mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
+      mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
+      pointer-events: none;
+      content: "";
+    }
   }
+}
+
+.vela-panel-surface:has(
+  .vela-inbound-subpage > .vela-inbound-settings[data-vela-inbound-flow],
+  .vela-inbound-subpage > .vela-mobile-panel-page .vela-mobile-panel-footer
+):not(:has(.vela-inbound-page-host:not(:empty)))::after,
+.vela-panel-surface:has(.vela-inbound-page-host > .vela-mobile-panel-page:last-child .vela-mobile-panel-footer)::after {
+  display: none;
 }
 
 .vela-inbound-subpage .vela-mobile-export-format {
