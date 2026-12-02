@@ -575,7 +575,9 @@ try {
     assert.deepEqual(await editorPositions(), beforeFailure, 'dismissing the save dialog keeps the editor position');
     const rejectedEdits = posts.filter((post) => post.key === 'inbounds/update/1');
     assert.equal(rejectedEdits.length, 1);
-    assert.equal(new URLSearchParams(rejectedEdits[0].body).get('remark'), '中文草稿');
+    const rejectedBody = new URLSearchParams(rejectedEdits[0].body);
+    assert.equal(rejectedBody.get('remark'), '中文草稿');
+    assert.deepEqual(JSON.parse(rejectedBody.get('sniffing')), { enabled: false });
     assert.equal(await remark.inputValue(), '中文草稿');
     updateSucceeds = true;
     await Promise.all([page.waitForResponse(editRequest), editSave.click()]);
@@ -1515,9 +1517,82 @@ try {
     await closeSecurityDetail();
     await backToCreate();
     const sniffing = await openSection('sniffing');
-    await sniffing.getByRole('switch').first().click();
+    const sniffingEnabled = sniffing.getByRole('switch', { name: '启用', exact: true });
+    const sniffingTargets = sniffing.getByRole('group', { name: '目标覆盖', exact: true });
+    const sniffingExclusions = sniffing.locator('[data-sniffing-exclusions]');
+    assert.equal(await sniffingEnabled.getAttribute('aria-checked'), 'false');
+    assert.equal(await sniffingExclusions.count(), 0);
+    assert.equal(await sniffingTargets.count(), 0);
+    await page.screenshot({ path: output + '/' + theme + '-sniffing-disabled.png', animations: 'disabled' });
+    await sniffingEnabled.click();
+    assert.deepEqual(await sniffingTargets.getByRole('button').allTextContents(), ['HTTP', 'TLS', 'QUIC', 'FakeDNS']);
+    const quicTarget = sniffingTargets.getByRole('button', { name: 'QUIC', exact: true });
+    assert.equal(await quicTarget.getAttribute('aria-pressed'), 'true');
+    await quicTarget.click();
+    const metadataOnly = sniffing.getByRole('switch', { name: '仅元数据', exact: true });
     const routeOnly = sniffing.getByRole('switch', { name: '仅路由', exact: true });
+    await metadataOnly.click();
     await routeOnly.click();
+    const sniffingLayout = await sniffing.evaluate((surface) => {
+      const settings = surface.querySelector('[data-sniffing-settings]');
+      const exclusions = surface.querySelector('[data-sniffing-exclusions]');
+      const settingsRect = settings.getBoundingClientRect();
+      const excludedRect = exclusions.getBoundingClientRect();
+      const controls = [...surface.querySelectorAll('button, input')].map((element) => {
+        const { x, right, width, height } = element.getBoundingClientRect();
+        return { x, right, width, height };
+      });
+      return {
+        sides: [settingsRect.left, 390 - settingsRect.right, excludedRect.left, 390 - excludedRect.right],
+        gap: excludedRect.top - settingsRect.bottom,
+        rowHeights: [...settings.querySelectorAll('[data-kind="toggle"]')].map((row) => row.getBoundingClientRect().height),
+        labels: [...surface.querySelectorAll('.vela-basic-field > label, .vela-sniffing-label')]
+          .map((label) => getComputedStyle(label).fontSize),
+        touchTargets: controls.every(({ x, right, width, height }) => x >= 12 && right <= 378 && width >= 44 && height >= 44),
+      };
+    });
+    assert.deepEqual(sniffingLayout, {
+      sides: [12, 12, 12, 12], gap: 12, rowHeights: [52, 52, 52], labels: Array(6).fill('17px'), touchTargets: true,
+    });
+    const sniffingGlass = await editor.evaluate((form) => {
+      const brand = document.querySelector('.vela-brand-header[data-panel]');
+      const footer = form.querySelector('footer');
+      return {
+        topBlur: getComputedStyle(brand, '::before').backdropFilter,
+        bottomBlur: getComputedStyle(footer).backdropFilter,
+        bottomFill: getComputedStyle(footer).backgroundColor,
+        bottomMask: getComputedStyle(footer, '::before').maskImage,
+        edgeFill: getComputedStyle(footer, '::before').backgroundColor,
+      };
+    });
+    assert.deepEqual(sniffingGlass, homeGlass);
+    const excludedIp = sniffing.getByLabel('排除的 IP', { exact: true });
+    await excludedIp.fill('192.0.2.0/24,198.51.100.0/24');
+    await sniffing.getByRole('button', { name: '移除 198.51.100.0/24', exact: true }).click();
+    const excludedDomain = sniffing.getByLabel('排除的域名', { exact: true });
+    await excludedDomain.fill('domain:preview.example.invalid');
+    await page.evaluate(() => window.setPreviewViewport(435, 16));
+    await page.waitForFunction(() => {
+      if (!document.documentElement.hasAttribute('data-vela-keyboard')) return false;
+      const field = document.activeElement.getBoundingClientRect();
+      const body = document.querySelector('.vela-inbound-settings-scroll').getBoundingClientRect();
+      const footer = document.querySelector('.vela-inbound-settings-actions').getBoundingClientRect();
+      return field.top >= body.top && field.bottom <= footer.top && footer.bottom <= 451;
+    });
+    await editBack.click();
+    assert.equal(await sniffing.isVisible(), true);
+    assert.equal(await excludedDomain.evaluate((input) => input === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await sniffingEnabled.click();
+    assert.equal(await sniffingExclusions.count(), 0);
+    await sniffingEnabled.click();
+    assert.equal(await quicTarget.getAttribute('aria-pressed'), 'false');
+    assert.equal(await metadataOnly.getAttribute('aria-checked'), 'true');
+    assert.equal(await routeOnly.getAttribute('aria-checked'), 'true');
+    await sniffing.getByText('192.0.2.0/24', { exact: true }).waitFor();
+    await sniffing.getByText('domain:preview.example.invalid', { exact: true }).waitFor();
+    await editor.locator('.vela-inbound-settings-scroll').evaluate((scroll) => { scroll.scrollTop = 0; });
     await page.screenshot({ path: output + '/' + theme + '-sniffing.png', animations: 'disabled' });
     await backToCreate();
     const advanced = await openSection('advanced');
@@ -1574,9 +1649,14 @@ try {
     assert.equal(streamSettings.xhttpSettings, undefined);
     assert.equal(streamSettings.xdriveSettings, undefined);
     assert.ok(!streamSettings.finalmask?.udp?.some(({ type }) => type === 'mkcp-legacy'));
-    const sniffingSettings = JSON.parse(createBody.get('sniffing'));
-    assert.equal(sniffingSettings.enabled, true);
-    assert.equal(sniffingSettings.routeOnly, true);
+    assert.deepEqual(JSON.parse(createBody.get('sniffing')), {
+      enabled: true,
+      destOverride: ['http', 'tls', 'fakedns'],
+      metadataOnly: true,
+      routeOnly: true,
+      ipsExcluded: ['192.0.2.0/24'],
+      domainsExcluded: ['domain:preview.example.invalid'],
+    });
     addSucceeds = true;
     await Promise.all([page.waitForResponse(createRequest), editSave.click()]);
     await page.waitForURL('**/panel/inbounds');

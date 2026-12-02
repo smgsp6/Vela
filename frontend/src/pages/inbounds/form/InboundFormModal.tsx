@@ -1857,7 +1857,7 @@ export default function InboundFormModal({
     </div>
   );
 
-  const sniffingTab = <SniffingTab />;
+  const sniffingTab = <SniffingTab mobile={useSettingsDirectory} />;
 
   const sections = [
     {
@@ -1932,7 +1932,7 @@ export default function InboundFormModal({
 
   const mobileSections = sections.map(({ children, ...section }) => ({
     ...section,
-    children: ['basic', 'protocol', 'stream'].includes(section.key)
+    children: ['basic', 'protocol', 'stream', 'sniffing'].includes(section.key)
       ? children
       : <Form className={section.key === 'security' ? 'vela-security-content' : undefined} colon={false} layout="vertical">
           {children}
