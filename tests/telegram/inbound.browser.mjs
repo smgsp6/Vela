@@ -100,6 +100,7 @@ try {
     let exposeCloneTargets = false;
     let nodeCloneSucceeds = false;
     let exposeFilterTargets = false;
+    let mutableInboundRecords = null;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -145,7 +146,13 @@ try {
           success = attachSucceeds;
           if (!success) msg = '附加失败，请稍后重试。';
         }
+        if (mutableInboundRecords && isImport && success) mutableInboundRecords = [records[1]];
+        if (mutableInboundRecords && key === 'inbounds/bulkDel') {
+          const { ids } = JSON.parse(request.postData());
+          mutableInboundRecords = mutableInboundRecords.filter(({ id }) => !ids.includes(id));
+        }
         const obj = key === 'inbounds/bulkDel' ? { deleted: 1, skipped: [] }
+          : key === 'inbounds/list/slim' && mutableInboundRecords ? mutableInboundRecords
           : key === 'inbounds/list/slim' && exposeFilterTargets
           ? records.map((record) => record.id === 2 ? { ...record, nodeId: 7 } : record)
           : key === 'nodes/list' && exposeFilterTargets
@@ -304,16 +311,13 @@ try {
     assert.equal(boxes.down.y, boxes.up.y);
     assert.ok(boxes.down.x < boxes.up.x);
     assert.ok(boxes.down.x + boxes.down.width <= boxes.up.x);
-    assert.equal(boxes.listHeader.y - boxes.card.bottom, 12);
+    assert.equal(boxes.actions.y - boxes.card.bottom, 12);
+    assert.equal(boxes.actions.x, boxes.card.x);
+    assert.equal(boxes.listHeader.y - boxes.actions.bottom, 4);
     assert.equal(boxes.listHeader.height, 52);
     assert.equal(boxes.searchButton.height, 44);
     assert.equal(boxes.actions.height, 44);
-    const toolbarTypography = await page.locator('.vela-inbound-phone-section').evaluate((toolbar) => {
-      const heading = getComputedStyle(toolbar.querySelector('h2'));
-      const action = getComputedStyle(toolbar.querySelector('.vela-inbound-phone-actions'));
-      return [heading, action].map(({ fontSize, fontWeight, lineHeight, color }) => [fontSize, fontWeight, lineHeight, color]);
-    });
-    assert.deepEqual(toolbarTypography[0], toolbarTypography[1]);
+    assert.equal(await page.locator('.vela-inbound-phone-section .vela-inbound-phone-actions').count(), 0);
     assert.equal(boxes.search.height, 0);
     assert.equal(boxes.rows[0].y - boxes.listHeader.bottom, 4);
     assert.deepEqual(boxes.rows.map(({ height }) => height), [68, 68, 68]);
@@ -2646,6 +2650,48 @@ try {
     await openSection('basic');
     assert.equal(await remark.inputValue(), hysteriaDraft);
     assert.equal(posts.filter(({ key }) => key === 'inbounds/add').length, beforeHysteria);
+
+    mutableInboundRecords = [];
+    exposeFilterTargets = false;
+    exposeCloneTargets = false;
+    await page.goto(origin + '/panel/inbounds', { waitUntil: 'domcontentloaded' });
+    await recordList.locator('.card-empty').getByText('无数据。', { exact: true }).waitFor();
+    const listAction = page.getByRole('button', { name: '入站操作', exact: true });
+    await listAction.waitFor();
+    assert.equal(await rows.count(), 0);
+    assert.equal(await batchBar.count(), 0);
+    await page.screenshot({ path: output + '/' + theme + '-inbound-empty-list.png', animations: 'disabled' });
+
+    await openOperations();
+    const emptyOptions = operations.locator('.vela-inbound-operation-directory button');
+    assert.deepEqual(await emptyOptions.allTextContents(), ['导入入站规则']);
+    await page.screenshot({ path: output + '/' + theme + '-inbound-empty-operations.png', animations: 'disabled' });
+    await importRow.click();
+    await openTask('import');
+    await json.fill(correctedImport);
+    await json.blur();
+    importSucceeds = true;
+    await Promise.all([
+      page.waitForResponse(importRequest),
+      taskSurface.getByRole('button', { name: '导入', exact: true }).click(),
+    ]);
+    await page.waitForURL('**/panel/inbounds/actions/operations');
+    await operations.getByRole('button', { name: '批量管理', exact: true }).click();
+    await page.waitForURL('**/panel/inbounds');
+    await rows.first().getByRole('checkbox').click();
+    assert.equal(await listAction.isVisible(), true);
+    await bulkDelete.click();
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/inbounds/bulkDel')),
+      bulkConfirmation.getByRole('button', { name: '删除', exact: true }).click(),
+    ]);
+    await bulkConfirmation.waitFor({ state: 'hidden' });
+    await recordList.locator('.card-empty').waitFor();
+    await batchBar.waitFor({ state: 'hidden' });
+    assert.equal(await listAction.isVisible(), true);
+    await openOperations();
+    assert.deepEqual(await emptyOptions.allTextContents(), ['导入入站规则']);
+    await closeTask();
 
     assert.equal(await page.evaluate(() => window.previewNativeEvents.some(([event, data]) =>
       ['web_app_setup_main_button', 'web_app_setup_back_button'].includes(event) && data.is_visible)), false);

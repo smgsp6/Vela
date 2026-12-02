@@ -214,6 +214,10 @@ export default function InboundsPage() {
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [selectingInbounds, setSelectingInbounds] = useState(false);
+  const hasInbounds = dbInbounds.length > 0;
+  useEffect(() => {
+    if (!hasInbounds) setSelectingInbounds(false);
+  }, [hasInbounds]);
   const [importFailure, setImportFailure] = useState<string | null>(null);
   const { confirm: confirmInbound, dialog: confirmationDialog } = useInboundConfirmation(isMobile, modal, messageApi);
 
@@ -1025,7 +1029,7 @@ export default function InboundsPage() {
           <div className="vela-inbound-operation-directory">
             {taskName !== 'export-options' && (
               <MobileInboundOperationGroup>
-                {dbInbounds.length > 0 && (
+                {hasInbounds && (
                   <MobileInboundOperationRow label={mobileText('batchManage', 'Manage multiple inbounds')}
                     icon={<CheckSquareOutlined />} onClick={() => {
                       setSelectingInbounds(true);
@@ -1036,15 +1040,17 @@ export default function InboundsPage() {
                   icon={<UploadOutlined />} onClick={() => onGeneralAction('import')} />
               </MobileInboundOperationGroup>
             )}
-            <MobileInboundOperationGroup title={mobileText('exportAll', 'Export from all inbounds')}>
-              <MobileInboundOperationRow label={mobileText('connectionLinks', 'Connection links')}
-                icon={<LinkOutlined />} onClick={() => onGeneralAction('export')} />
-              {subSettings.enable && (
-                <MobileInboundOperationRow label={mobileText('subscriptionLinks', 'Subscription links')}
-                  icon={<DownloadOutlined />} onClick={() => onGeneralAction('subs')} />
-              )}
-            </MobileInboundOperationGroup>
-            {taskName !== 'export-options' && (
+            {(hasInbounds || taskName === 'export-options') && (
+              <MobileInboundOperationGroup title={mobileText('exportAll', 'Export from all inbounds')}>
+                <MobileInboundOperationRow label={mobileText('connectionLinks', 'Connection links')}
+                  icon={<LinkOutlined />} onClick={() => onGeneralAction('export')} />
+                {subSettings.enable && (
+                  <MobileInboundOperationRow label={mobileText('subscriptionLinks', 'Subscription links')}
+                    icon={<DownloadOutlined />} onClick={() => onGeneralAction('subs')} />
+                )}
+              </MobileInboundOperationGroup>
+            )}
+            {hasInbounds && taskName !== 'export-options' && (
               <MobileInboundOperationGroup title={mobileText('trafficManagement', 'Traffic management')}>
                 <MobileInboundOperationRow label={t('pages.inbounds.resetAllTraffic')}
                   icon={<ReloadOutlined />} onClick={() => onGeneralAction('resetInbounds')} opensPage={false} />
@@ -1388,7 +1394,7 @@ export default function InboundsPage() {
                       onAddInbound={onAddInbound}
                       onGeneralAction={onGeneralAction}
                       onOpenActions={() => openTaskPage('operations')}
-                      selecting={selectingInbounds}
+                      selecting={selectingInbounds && hasInbounds}
                       onSelectionModeChange={setSelectingInbounds}
                       onOpenRowActions={(id) => openTaskPage('record-actions', id)}
                       onOpenNodeFilter={() => openTaskPage('node-filter')}

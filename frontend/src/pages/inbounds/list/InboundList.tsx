@@ -18,6 +18,7 @@ import { MobileDirectorySearch } from '@/components/MobileDirectory';
 import {
   PlusOutlined,
   CloseOutlined,
+  ControlOutlined,
   MenuOutlined,
   ExportOutlined,
   ImportOutlined,
@@ -222,6 +223,11 @@ export default function InboundList({
 
   const mobileDirectory = (
     <div className="vela-inbound-phone-list">
+      <button type="button" className="vela-inbound-phone-actions"
+        aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
+        <ControlOutlined aria-hidden />
+        {t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}
+      </button>
       <section className="vela-inbound-phone-records" aria-label={t('appearance.allInbounds')}>
         <header className="vela-inbound-phone-section">
           <div className="vela-inbound-phone-heading">
@@ -245,12 +251,6 @@ export default function InboundList({
               )}
             </div>
           </div>
-          {!selecting && (
-            <button type="button" className="vela-inbound-phone-actions"
-              aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
-              {t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}
-            </button>
-          )}
         </header>
         {nodeFilterOptions.length > 0 && (
           <div className="vela-inbound-node-filter">

@@ -695,11 +695,16 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 }
 
 .vela-inbound-phone-actions {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  inline-size: fit-content;
+  gap: 8px;
   min-inline-size: 44px;
-  padding-inline: 8px;
-  border-radius: 10px;
+  margin-block-end: 4px;
+  padding-inline: 14px;
+  border: 1px solid var(--vi-border);
+  border-radius: 12px;
+  background: var(--vi-surface);
   font-size: var(--vela-list-font);
   font-weight: 620;
   line-height: var(--vela-list-line-height);
