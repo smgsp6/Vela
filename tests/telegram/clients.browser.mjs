@@ -406,7 +406,7 @@ try {
     await rates.first().filter({ hasText: '0 B/s' }).waitFor();
     liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [], onlineClients: [] } }));
     await rates.first().waitFor({ state: 'hidden' });
-    assert.ok(Math.abs((await liveCard.boundingBox()).height - onlineTrafficHeight) <= 1);
+    assert.ok(onlineTrafficHeight - (await liveCard.boundingBox()).height >= 55);
     await capture('client-offline-traffic');
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
     assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');

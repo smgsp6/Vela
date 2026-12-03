@@ -98,7 +98,6 @@
 
 .vela-client-usage-card .vela-client-mobile-traffic > div {
   display: grid;
-  grid-template-rows: auto auto minmax(56px, auto);
   overflow-wrap: anywhere;
 }
 
