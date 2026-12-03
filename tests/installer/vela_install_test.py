@@ -190,7 +190,19 @@ class InstallerTests(unittest.TestCase):
             vela_binary=binary, vela_sha256=hashlib.sha256(binary.read_bytes()).hexdigest(),
             port=2053, path="/", access="tunnel",
         )
-        self.systemctl.return_value = "not-found"
+        def mock_command(*args, **kwargs):
+            if args[:2] == (install.SYSTEMCTL, "show"):
+                return "not-found"
+            if args[0] == "/usr/sbin/runuser":
+                self.assertEqual(panel.stat().st_mode & 0o777, 0o755)
+                self.assertEqual((panel / "x-ui").stat().st_mode & 0o777, 0o755)
+                self.assertEqual(config.stat().st_mode & 0o777, 0o700)
+                self.assertEqual((config / "panel.env").stat().st_mode & 0o777, 0o600)
+                self.assertEqual(data.stat().st_mode & 0o777, 0o700)
+                self.assertEqual(kwargs.get("cwd"), data)
+            return ""
+
+        self.systemctl.side_effect = mock_command
 
         def fake_fetch(_url, destination, _digest):
             with zipfile.ZipFile(destination, "w") as archive:
@@ -213,8 +225,12 @@ class InstallerTests(unittest.TestCase):
             side_effect=install.SetupError("synthetic startup failure")))
         self.enterContext(patch.object(install.platform, "machine", return_value="x86_64"))
 
-        with self.assertRaisesRegex(install.SetupError, "synthetic startup failure"):
-            install.fresh_panel(options)
+        original_mask = os.umask(0o077)
+        try:
+            with self.assertRaisesRegex(install.SetupError, "synthetic startup failure"):
+                install.fresh_panel(options)
+        finally:
+            os.umask(original_mask)
         self.assertFalse(panel.exists())
         self.assertFalse(config.exists())
         self.assertFalse(data.exists())
