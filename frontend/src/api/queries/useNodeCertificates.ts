@@ -6,6 +6,9 @@ interface NodeCertificate {
   path?: string;
   expiresAt?: string;
   state: string;
+  method?: 'http-01' | 'dns-01';
+  issuer?: string;
+  updatedAt?: string;
 }
 
 export function nodeCertificatesEndpoint(nodeId?: number | null) {

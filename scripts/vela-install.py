@@ -1,0 +1,622 @@
+#!/usr/bin/env python3
+"""Install Vela access using a Cloudflare Tunnel or Caddy reverse proxy."""
+
+import argparse
+import fcntl
+import getpass
+import grp
+import hashlib
+import json
+import os
+import platform
+import re
+import pwd
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+from pathlib import Path
+
+RELEASE = "2026.11.2"
+ASSETS = {
+    "x86_64": ("amd64", "56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf"),
+    "aarch64": ("arm64", "04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281"),
+}
+XRAY_TAG = "v26.11.9"
+XRAY_ASSETS = {
+    "x86_64": ("Xray-linux-64.zip", "b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82"),
+    "aarch64": ("Xray-linux-arm64-v8a.zip", "64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be"),
+}
+CADDY_VERSION = "2.11.9"
+CADDY_DIGEST = {
+    "amd64": "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb",
+    "arm64": "5e377cff994fc9362a6fcf695c53f226cfca3a3ef85bd3a3687cf252d6310165",
+}
+STATE = Path("/etc/vela-tunnel")
+PANEL_DIR = Path("/usr/local/x-ui")
+PANEL_CONFIG = Path("/etc/vela-install")
+PANEL_DATA = Path("/var/lib/vela")
+INSTALL_RUNTIME = Path("/run/vela-install")
+UNIT_DIR = Path("/etc/systemd/system")
+BINARY = Path("/usr/local/bin/vela-cloudflared")
+UNIT = Path("/etc/systemd/system/vela-tunnel.service")
+SYSTEMCTL = "/usr/bin/systemctl"
+ID = re.compile(r"[a-f0-9]{32}")
+UUID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
+HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
+CF_API = "https://api.cloudflare.com/client/v4"
+
+
+class SetupError(Exception):
+    pass
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+direct = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+downloads = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def command(*args):
+    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+
+
+def write_file(path, data, mode=0o600):
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix="vela-", delete=False) as tmp:
+        temp = Path(tmp.name)
+        try:
+            os.fchmod(tmp.fileno(), mode)
+            tmp.write(data)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        while chunk := stream.read(65536):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def fetch_asset(url, destination, digest):
+    with downloads.open(url, timeout=30) as response, destination.open("wb") as stream:
+        size = 0
+        while chunk := response.read(65536):
+            size += len(chunk)
+            if size > 150 * 1024**2:
+                raise SetupError("下载的官方程序超出预期大小")
+            stream.write(chunk)
+    if file_digest(destination) != digest:
+        raise SetupError("下载文件的 SHA-256 与固定的官方版本不符")
+
+
+def install_binary():
+    asset = ASSETS.get(platform.machine())
+    if asset is None:
+        raise SetupError("此脚本支持 x86_64 和 arm64 的 Linux VPS")
+    arch, digest = asset
+    if BINARY.is_symlink():
+        raise SetupError("cloudflared 安装路径已被符号链接占用")
+    if BINARY.exists():
+        if BINARY.is_file() and file_digest(BINARY) == digest:
+            return
+        raise SetupError("发现其他版本的 Vela cloudflared，请先核对现有安装")
+    url = f"https://github.com/cloudflare/cloudflared/releases/download/{RELEASE}/cloudflared-linux-{arch}"
+    with tempfile.TemporaryDirectory(prefix="vela-tunnel-", dir="/var/tmp") as scratch:
+        binary = Path(scratch) / "cloudflared"
+        fetch_asset(url, binary, digest)
+        write_file(BINARY, binary.read_bytes(), 0o755)
+
+
+class Cloudflare:
+    def __init__(self, token):
+        self.token = token
+
+    def request(self, method, path, data=None):
+        request = urllib.request.Request(
+            CF_API + path, method=method,
+            data=json.dumps(data).encode() if data is not None else None,
+            headers={"Authorization": f"Bearer {self.token}", "Content-Type": "application/json"},
+        )
+        try:
+            with direct.open(request, timeout=15) as response:
+                result = json.load(response)
+        except urllib.error.HTTPError as err:
+            raise SetupError(f"Cloudflare 请求失败（HTTP {err.code}），请检查令牌权限和现有 DNS 记录") from None
+        except (OSError, ValueError):
+            raise SetupError("Cloudflare 请求结果无法确认，重跑前请核对 Tunnel 和 DNS 状态") from None
+        if not isinstance(result, dict) or result.get("success") is not True:
+            raise SetupError("Cloudflare 未接受请求，请检查令牌权限")
+        return result.get("result")
+
+    def zone(self, hostname):
+        parts = hostname.split(".")
+        for i in range(1, len(parts) - 1):
+            query = urllib.parse.urlencode({"name": ".".join(parts[i:]), "status": "active"})
+            zones = self.request("GET", "/zones?" + query)
+            if zones:
+                return zones[0]
+        raise SetupError("找不到该域名所属的 Cloudflare 区域，请确认区域已启用且令牌能读取")
+
+    def dns(self, zone, hostname):
+        return self.request("GET", f"/zones/{zone}/dns_records?" + urllib.parse.urlencode({"name": hostname}))
+
+
+def checked_hostname(value):
+    hostname = value.strip().lower().rstrip(".")
+    parts = hostname.split(".")
+    if len(hostname) > 253 or len(parts) < 3 or not all(HOST_LABEL.fullmatch(p) for p in parts):
+        raise SetupError("请输入小程序域名，例如 vela.example.com")
+    if not parts[-1][0].isalpha():
+        raise SetupError("请输入域名，域名需要处于 Cloudflare 托管区域")
+    return hostname
+
+
+def http_body(url):
+    with direct.open(url, timeout=5) as response:
+        return response.read(65536)
+
+
+def is_vela_page(content):
+    return b"<title>vela</title>" in content.lower()
+
+
+def vela_base(port):
+    if not 1 <= port <= 65535:
+        raise SetupError("Vela 本机端口必须在 1 到 65535 之间")
+    pid = command(SYSTEMCTL, "show", "x-ui.service", "-p", "MainPID", "--value")
+    if not re.fullmatch(r"[1-9][0-9]*", pid):
+        raise SetupError("没有找到运行中的 Vela，请先启动 x-ui.service")
+    executable = os.readlink(f"/proc/{pid}/exe")
+    if executable != "/usr/local/x-ui/x-ui":
+        raise SetupError("现有 x-ui.service 的程序路径无法验证")
+    if not re.fullmatch(r"dev\+vela[a-zA-Z0-9.-]+", command(executable, "-v")):
+        raise SetupError("现有 x-ui.service 未识别为 Vela")
+    endpoints = command("/usr/bin/ss", "-H", "-ltnp")
+    for row in endpoints.splitlines():
+        fields = row.split()
+        if len(fields) >= 6 and fields[3] == f"127.0.0.1:{port}" and re.search(rf"pid={pid}(?:,|\))", row):
+            break
+    else:
+        raise SetupError("Vela 未在指定的 127.0.0.1 端口监听，请核对本机监听设置")
+    return f"http://127.0.0.1:{port}"
+
+
+def unit_contents():
+    return f"""[Unit]
+Description=Cloudflare Tunnel for Vela
+Wants=network-online.target
+After=network-online.target x-ui.service
+
+[Service]
+Type=simple
+DynamicUser=yes
+LoadCredential=tunnel-token:{STATE}/tunnel-token
+ExecStart={BINARY} tunnel --no-autoupdate run --token-file %d/tunnel-token
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+""".encode()
+
+
+def provision(api, hostname, origin, zone):
+    account, zone_id = zone["account"]["id"], zone["id"]
+    if not ID.fullmatch(account) or not ID.fullmatch(zone_id):
+        raise SetupError("Cloudflare 返回的区域信息无效")
+    if hostname.removesuffix("." + zone["name"]).count("."):
+        raise SetupError("请输入 Cloudflare 区域下的一层子域名，以便使用默认 HTTPS 证书")
+
+    record_state = STATE / "setup.json"
+    info = {"hostname": hostname, "origin": origin, "account": account, "zone": zone_id}
+    if record_state.exists():
+        saved = json.loads(record_state.read_text())
+        if any(saved.get(key) != value for key, value in info.items()):
+            raise SetupError("此 VPS 已有其他 Vela Tunnel 配置")
+        info = saved
+    records = api.dns(zone_id, hostname)
+    tunnel_path = f"/accounts/{account}/cfd_tunnel"
+    tunnel_id = info.get("tunnel")
+    unit = unit_contents()
+    if UNIT.is_symlink() or (UNIT.exists() and (not tunnel_id or UNIT.read_bytes() != unit)):
+        raise SetupError("本机已有同名 Tunnel 服务，请核对原服务")
+    if not tunnel_id:
+        if records:
+            raise SetupError("这个域名已有 DNS 记录，请使用空闲的小程序域名")
+        tunnel_name = "vela-" + hashlib.sha256(hostname.encode()).hexdigest()[:16]
+        match = api.request("GET", tunnel_path + "?" + urllib.parse.urlencode(
+            {"name": tunnel_name, "is_deleted": "false"}))
+        if match:
+            raise SetupError("发现没有本地记录的同名 Tunnel，请先核对 Cloudflare 中的资源")
+        tunnel_id = api.request("POST", tunnel_path, {"name": tunnel_name, "config_src": "cloudflare"})["id"]
+        if not UUID.fullmatch(tunnel_id):
+            raise SetupError("Cloudflare 返回的 Tunnel ID 无效")
+        info["tunnel"] = tunnel_id
+        write_file(record_state, json.dumps(info).encode())
+    if not UUID.fullmatch(tunnel_id):
+        raise SetupError("本地 Tunnel ID 无效")
+    cname = tunnel_id + ".cfargotunnel.com"
+    if records and (len(records) != 1 or records[0].get("type") != "CNAME"
+                    or records[0].get("content", "").rstrip(".") != cname or not records[0].get("proxied")):
+        raise SetupError("发现已有不同的 DNS 记录，已保留原记录")
+    tunnel = tunnel_path + "/" + tunnel_id
+    api.request("PUT", tunnel + "/configurations", {"config": {"ingress": [
+        {"hostname": hostname, "service": origin},
+        {"service": "http_status:404"},
+    ]}})
+    token = api.request("GET", tunnel + "/token")
+    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9+/=_-]{20,4096}", token):
+        raise SetupError("Cloudflare 返回的运行令牌无效")
+    write_file(STATE / "tunnel-token", token.encode())
+    write_file(UNIT, unit, 0o644)
+    command(SYSTEMCTL, "daemon-reload")
+    command(SYSTEMCTL, "enable", "--now", "vela-tunnel.service")
+    command(SYSTEMCTL, "is-active", "--quiet", "vela-tunnel.service")
+    if not records:
+        api.request("POST", f"/zones/{zone_id}/dns_records",
+                    {"type": "CNAME", "name": hostname, "content": cname, "proxied": True})
+    return f"https://{hostname}"
+
+
+def secure_dir(path):
+    path.mkdir(mode=0o700, exist_ok=True)
+    info = path.lstat()
+    if path.is_symlink() or not path.is_dir() or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise SetupError("本机安装目录的权限不正确")
+
+
+def install_unit(name, unit):
+    file = UNIT_DIR / name
+    if file.is_symlink() or (file.exists() and file.read_bytes() != unit):
+        raise SetupError(f"已有不同的 {name} 配置，已保留原配置")
+    write_file(file, unit, 0o644)
+
+
+PANEL_UNIT = b"""[Unit]
+Description=Vela
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=vela
+Group=vela
+WorkingDirectory=/var/lib/vela
+ExecStart=/usr/local/x-ui/x-ui
+EnvironmentFile=/etc/vela-install/panel.env
+Restart=on-failure
+RestartSec=5
+StateDirectory=vela
+StateDirectoryMode=0700
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+BBR_SOCKET = b"""[Unit]
+Description=Vela BBR control
+
+[Socket]
+ListenStream=/run/vela-bbr.sock
+Accept=yes
+SocketMode=0660
+SocketUser=root
+SocketGroup=vela
+MaxConnections=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
+"""
+
+BBR_UNIT = b"""[Unit]
+Description=Apply Vela BBR setting
+StartLimitIntervalSec=30
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flock -w 5 /run/lock/vela-bbr.lock /usr/local/x-ui/x-ui vela-bbr-enable
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/etc/sysctl.d /proc/sys/net/ipv4/tcp_congestion_control /run/lock
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_MODULE
+TimeoutStartSec=8
+"""
+
+
+def telegram_request(token, method, body=None):
+    request = urllib.request.Request(
+        f"https://api.telegram.org/bot{token}/{method}", method="POST",
+        data=json.dumps(body or {}).encode(), headers={"Content-Type": "application/json"},
+    )
+    try:
+        with direct.open(request, timeout=10) as response:
+            result = json.load(response)
+    except (OSError, ValueError):
+        raise SetupError("Telegram 请求失败，请核对机器人令牌和 VPS 网络") from None
+    if result.get("ok") is not True:
+        raise SetupError("Telegram 拒绝了机器人配置")
+    return result["result"]
+
+
+def read_bot_settings():
+    token = getpass.getpass("Telegram 机器人令牌（隐藏输入）：").strip()
+    admins = input("Telegram 管理员数字 ID（多个用逗号分隔）：").replace(" ", "")
+    if not re.fullmatch(r"[0-9]{5,20}:[A-Za-z0-9_-]{20,100}", token):
+        raise SetupError("Telegram 机器人令牌格式不正确")
+    if not re.fullmatch(r"[1-9][0-9]{0,15}(?:,[1-9][0-9]{0,15}){0,19}", admins):
+        raise SetupError("请输入有效的管理员数字 ID")
+    telegram_request(token, "getMe")
+    return token, admins
+
+
+def fresh_panel(options):
+    if not options.vela_sha256 or not re.fullmatch(r"[a-f0-9]{64}", options.vela_sha256):
+        raise SetupError("请提供可信 Vela 发布包对应的 SHA-256")
+    if not options.vela_binary.is_file() or options.vela_binary.stat().st_size > 150 * 1024**2:
+        raise SetupError("Vela 程序文件无效")
+    panel = options.vela_binary.read_bytes()
+    if hashlib.sha256(panel).hexdigest() != options.vela_sha256:
+        raise SetupError("Vela 程序校验失败")
+    arch = platform.machine()
+    if arch not in XRAY_ASSETS:
+        raise SetupError("此安装包只支持 Linux x86_64 和 arm64")
+    unit_names = ("x-ui.service", "vela-bbr.socket", "vela-bbr@.service")
+    marker = PANEL_CONFIG / "installed.json"
+    selection = {"sha256": options.vela_sha256, "port": options.port,
+                 "path": options.path, "access": options.access}
+    if marker.is_file() and not marker.is_symlink() and json.loads(marker.read_bytes()) == selection:
+        if file_digest(PANEL_DIR / "x-ui") == options.vela_sha256:
+            return
+    paths_to_check = (PANEL_DIR, PANEL_DATA, PANEL_CONFIG, Path("/etc/x-ui/x-ui.db"),
+                      *(UNIT_DIR / unit for unit in unit_names))
+    already_loaded = command(SYSTEMCTL, "show", "x-ui.service", "-p", "LoadState", "--value") != "not-found"
+    if already_loaded or any(path.exists() or path.is_symlink() for path in paths_to_check):
+        raise SetupError("检测到现有 Vela 或 3x-ui 数据，保留原安装。请使用现有服务接入方式")
+    token, admins = read_bot_settings()
+    with tempfile.TemporaryDirectory(prefix="vela-install-", dir="/var/tmp") as scratch:
+        file, digest = XRAY_ASSETS[arch]
+        zip_path = Path(scratch) / file
+        fetch_asset(f"https://github.com/XTLS/Xray-core/releases/download/{XRAY_TAG}/{file}", zip_path, digest)
+        with zipfile.ZipFile(zip_path) as archive:
+            assets = {key: archive.read(key) for key in ("xray", "geoip.dat", "geosite.dat")}
+    try:
+        pwd.getpwnam("vela")
+    except KeyError:
+        command("/usr/sbin/useradd", "--system", "--user-group", "--no-create-home",
+                "--home-dir", str(PANEL_DATA), "--shell", "/usr/sbin/nologin", "vela")
+    else:
+        raise SetupError("本机已有 vela 系统账户，请核对它的用途")
+    created_dirs, created_units = [], []
+    starting = False
+    try:
+        user, group = pwd.getpwnam("vela"), grp.getgrnam("vela")
+        for directory, mode in [(PANEL_CONFIG, 0o700), (PANEL_DIR, 0o755), (PANEL_DATA, 0o700)]:
+            directory.mkdir(mode=mode)
+            created_dirs.append(directory)
+        os.chown(PANEL_DATA, user.pw_uid, group.gr_gid)
+        xray_dir = PANEL_DATA / "bin"
+        xray_dir.mkdir(mode=0o700)
+        os.chown(xray_dir, user.pw_uid, group.gr_gid)
+        binary = PANEL_DIR / "x-ui"
+        write_file(binary, panel, mode=0o755)
+        for name, blob in assets.items():
+            target = xray_dir / (f"xray-linux-{ASSETS[arch][0]}" if name == "xray" else name)
+            write_file(target, blob, 0o755 if name == "xray" else 0o644)
+        paths = {"XUI_DB_FOLDER": str(PANEL_DATA), "XUI_BIN_FOLDER": str(xray_dir),
+                 "XUI_LOG_FOLDER": str(PANEL_DATA)}
+        settings = {**paths, "VELA_TELEGRAM_BOT_TOKEN": token, "VELA_TELEGRAM_ADMIN_IDS": admins}
+        if options.access == "reverse-proxy":
+            settings["VELA_ACME_HTTP01_LOCAL_PROXY"] = "1"
+        write_file(PANEL_CONFIG / "panel.env", "".join(f"{key}={value}\n" for key, value in settings.items()).encode())
+        command("/usr/sbin/runuser", "-u", "vela", "--", "/usr/bin/env",
+                *(f"{key}={value}" for key, value in paths.items()), str(binary),
+                "setting", "-listenIP", "127.0.0.1", "-port", str(options.port), "-webBasePath", options.path)
+        for name, unit in zip(unit_names, (PANEL_UNIT, BBR_SOCKET, BBR_UNIT)):
+            install_unit(name, unit)
+            created_units.append(UNIT_DIR / name)
+        command(SYSTEMCTL, "daemon-reload")
+        starting = True
+        command(SYSTEMCTL, "enable", "--now", "vela-bbr.socket", "x-ui.service")
+        wait_for_local_panel(options)
+        write_file(marker, json.dumps(selection).encode())
+    except BaseException:
+        if starting:
+            command(SYSTEMCTL, "disable", "--now", "x-ui.service", "vela-bbr.socket")
+        for unit in reversed(created_units):
+            unit.unlink()
+        if created_units:
+            command(SYSTEMCTL, "daemon-reload")
+        for directory in reversed(created_dirs):
+            shutil.rmtree(directory)
+        command("/usr/sbin/userdel", "vela")
+        raise
+
+
+def install_caddy(hostname, origin):
+    arch = ASSETS.get(platform.machine())
+    if not arch:
+        raise SetupError("此安装包只支持 Linux x86_64 和 arm64")
+    binary = Path("/usr/local/bin/vela-caddy")
+    config_dir = Path("/etc/vela-caddy")
+    config_dir.mkdir(mode=0o755, exist_ok=True)
+    info = config_dir.lstat()
+    if config_dir.is_symlink() or not config_dir.is_dir() or info.st_uid != os.geteuid() or info.st_mode & 0o022:
+        raise SetupError("Caddy 配置目录的权限不正确")
+    file = config_dir / "Caddyfile"
+    conf = f"""{{
+    admin off
+}}
+
+{hostname} {{
+    reverse_proxy {origin}
+}}
+
+http:// {{
+    reverse_proxy /.well-known/acme-challenge/* 127.0.0.1:8053
+    respond 404
+}}
+""".encode()
+    if file.is_symlink() or (file.exists() and file.read_bytes() != conf):
+        raise SetupError("本机已有不同的 Vela Caddy 配置")
+    with tempfile.TemporaryDirectory(prefix="vela-caddy-", dir="/var/tmp") as scratch:
+        asset = f"caddy_{CADDY_VERSION}_linux_{arch[0]}.tar.gz"
+        source = Path(scratch) / asset
+        fetch_asset(f"https://github.com/caddyserver/caddy/releases/download/v{CADDY_VERSION}/{asset}",
+                    source, CADDY_DIGEST[arch[0]])
+        with tarfile.open(source, "r:gz") as archive:
+            member = archive.getmember("caddy")
+            if not member.isfile():
+                raise SetupError("Caddy 官方包的程序文件类型不正确")
+            with archive.extractfile(member) as stream:
+                program = stream.read()
+        if binary.is_symlink() or (binary.exists() and file_digest(binary) != hashlib.sha256(program).hexdigest()):
+            raise SetupError("本机存在不同的 Vela Caddy 程序")
+        write_file(binary, program, 0o755)
+    write_file(file, conf, 0o644)
+    unit = f"""[Unit]
+Description=Caddy HTTPS proxy for Vela
+After=network-online.target x-ui.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+ExecStart={binary} run --config {file} --adapter caddyfile
+Environment=XDG_DATA_HOME=/var/lib/vela-caddy
+StateDirectory=vela-caddy
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
+""".encode()
+    command(str(binary), "adapt", "--config", str(file), "--adapter", "caddyfile")
+    install_unit("vela-caddy.service", unit)
+    command(SYSTEMCTL, "daemon-reload")
+    command(SYSTEMCTL, "enable", "--now", "vela-caddy.service")
+    command(SYSTEMCTL, "is-active", "--quiet", "vela-caddy.service")
+    return f"https://{hostname}"
+
+
+def current_bot_token():
+    pid = command(SYSTEMCTL, "show", "x-ui.service", "-p", "MainPID", "--value")
+    if not re.fullmatch(r"[1-9][0-9]*", pid):
+        raise SetupError("无法读取已启动的 Vela 服务")
+    prefix = b"VELA_TELEGRAM_BOT_TOKEN="
+    for item in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+        if item.startswith(prefix):
+            token = item[len(prefix):].decode().strip()
+            if re.fullmatch(r"[0-9]{5,20}:[A-Za-z0-9_-]{20,100}", token):
+                return token
+    raise SetupError("HTTPS 已配置，Vela 服务尚未配置 Telegram 机器人")
+
+def setup():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--access", choices=("tunnel", "reverse-proxy"), default="tunnel")
+    parser.add_argument("--vela-binary", type=Path, help="新机安装用的已验证 Vela 发布版程序")
+    parser.add_argument("--vela-sha256", help="Vela 发布版程序的固定 SHA-256")
+    parser.add_argument("--hostname", help="小程序对外使用的域名")
+    parser.add_argument("--port", type=int, default=2053, help="现有 Vela 监听的本机端口")
+    parser.add_argument("--path", default="/", help="现有 Vela 面板路径")
+    args = parser.parse_args()
+    if os.geteuid() != 0 or platform.system() != "Linux":
+        raise SetupError("请在 Linux VPS 的 root 终端运行")
+    if not sys.stdin.isatty():
+        raise SetupError("请在交互式终端运行，Cloudflare 令牌需隐藏输入")
+    if (not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*", args.path) or
+            len(args.path) > 256):
+        raise SetupError("面板路径应以斜线开头和结尾")
+    hostname = checked_hostname(args.hostname or input("小程序域名："))
+    if not 1 <= args.port <= 65535 or (args.access == "reverse-proxy" and args.port in (80, 443, 8053)):
+        raise SetupError("本机面板端口不符合接入要求")
+    secure_dir(INSTALL_RUNTIME)
+    with (INSTALL_RUNTIME / "install.lock").open("a") as install_lock:
+        fcntl.flock(install_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return connect(args, hostname)
+
+
+def wait_for_local_panel(options):
+    for attempt in range(8):
+        try:
+            origin = vela_base(options.port)
+            if not is_vela_page(http_body(origin + options.path)):
+                raise SetupError("未能核对指定路径的小程序入口")
+            return origin
+        except (SetupError, OSError):
+            if attempt == 7:
+                raise
+            time.sleep(1)
+
+
+def connect(args, hostname):
+    api = None
+    if args.access == "tunnel":
+        token = getpass.getpass("Cloudflare API 令牌（隐藏输入）：").strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{20,256}", token):
+            raise SetupError("Cloudflare API 令牌格式不正确")
+        api = Cloudflare(token)
+        zone = api.zone(hostname)
+    if args.vela_binary:
+        fresh_panel(args)
+    origin = wait_for_local_panel(args)
+    if api is not None:
+        secure_dir(STATE)
+        install_binary()
+        url = provision(api, hostname, origin, zone) + args.path
+    else:
+        url = install_caddy(hostname, origin) + args.path
+    for attempt in range(12):
+        try:
+            if is_vela_page(http_body(url)):
+                telegram_request(current_bot_token(), "setChatMenuButton",
+                                 {"menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}}})
+                print(f"小程序 HTTPS 入口和 Telegram 菜单已配置：{url}")
+                return 0
+        except (OSError, ValueError):
+            pass
+        if attempt < 11:
+            time.sleep(3)
+    print(f"接入已配置，公网 HTTPS 暂未验证通过：{url}", file=sys.stderr)
+    print("请核对 DNS 和证书，配置完成后使用相同参数重跑。", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(setup())
+    except SetupError as error:
+        sys.exit(str(error))
+    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        sys.exit("安装未完成。请核对 VPS 权限、systemd 状态和 Cloudflare 资源，修复后重跑。")

@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: '26.10.0'
           package-manager-cache: false
+      - name: Verify installer resources and retry behavior
+        run: python3 -B tests/installer/vela_install_test.py
       - name: Verify Telegram event handling with synthetic data
         run: node --test tests/telegram/viewport.test.mjs
 

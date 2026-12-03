@@ -49,6 +49,7 @@ try {
     let groupRows = [{ id: 1, name: '合成分组', clientCount: 1, trafficUsed: 8192, up: 2048, down: 6144, hostGroupIds: [] }];
     let groupAddAttempts = 0;
     let certificateAttempts = 0;
+    let bbrEnabled = false;
     let dnsSaveAttempts = 0;
     let savedDnsHosts = {};
     const certificateResponse = Promise.withResolvers();
@@ -104,13 +105,30 @@ try {
           scheme: 'https', address: 'fixture.example.invalid', port: 443, tlsVerifyMode: 'verify' }];
       } else if (key === 'server/nodeCertificates') {
         if (request.method() === 'POST') {
-          assert.deepEqual(request.postDataJSON(), { domain: 'edge.example.invalid', zoneId: 'synthetic-zone', token: 'synthetic-token' });
-          success = ++certificateAttempts > 1;
-          if (certificateAttempts === 1) await certificateResponse.promise;
-          obj = {};
+          const payload = request.postDataJSON();
+          if (payload.action === 'verify') {
+            assert.deepEqual(payload, { domain: 'edge.example.invalid', action: 'verify' });
+            obj = [{ id: 1, name: '合成入站', state: 'loaded' }];
+          } else if (payload.action === 'renew') {
+            assert.deepEqual(payload, { domain: 'edge.example.invalid', action: 'renew' });
+            obj = { state: 'not_due' };
+          } else if (payload.method === 'http-01') {
+            assert.deepEqual(payload, { domain: 'edge.example.invalid', method: 'http-01' });
+            obj = {};
+          } else {
+            assert.deepEqual(payload, { domain: 'edge.example.invalid', method: 'dns-01', zoneId: 'synthetic-zone', token: 'synthetic-token' });
+            success = ++certificateAttempts > 1;
+            if (certificateAttempts === 1) await certificateResponse.promise;
+            obj = {};
+          }
         } else {
-          obj = [{ domain: 'edge.example.invalid', state: 'ready' }];
+          obj = [{ domain: 'edge.example.invalid', state: 'ready', path: '/fixture/tls.pem',
+            expiresAt: '2027-02-10T00:00:00Z', updatedAt: '2026-12-02T00:00:00Z',
+            method: 'http-01', issuer: 'Synthetic Evidence CA' }];
         }
+      } else if (key === 'server/velaBbr') {
+        if (request.method() === 'POST') bbrEnabled = true;
+        obj = { available: true, enabled: bbrEnabled, persisted: bbrEnabled, algorithm: bbrEnabled ? 'bbr' : 'cubic' };
       } else if (key === 'hosts/list') {
         obj = [{ groupId: 'fixture-host', remark: '合成主机规则', inboundIds: [1], hosts: ['fixture.example.invalid'] }];
       } else if (key === 'hosts/raw') {
@@ -1069,10 +1087,18 @@ try {
     await page.locator('.vela-management-resource .vela-slide-add').press('Enter');
     const certificateForm = page.locator('.vela-management-task form');
     await certificateForm.waitFor();
-    assert.equal(await auditKeyboardFields(certificateForm, 'certificates/request'), 3);
     const certificateRequest = page.locator('.vela-management-task');
     const certificateFields = certificateForm.locator('input');
+    const methodSelect = certificateForm.getByRole('combobox', { name: '验证方式' });
+    assert.equal(await auditKeyboardFields(certificateForm, 'certificates/http-01'), 1);
     await certificateFields.nth(0).fill('edge.example.invalid');
+    await capture('management-certificate-http');
+    await certificateRequest.locator('footer button').last().click();
+    await certificateRequest.getByRole('status').waitFor();
+    await methodSelect.tap();
+    assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-vela-keyboard')), false);
+    await page.getByRole('button', { name: 'Cloudflare DNS', exact: true }).tap();
+    assert.equal(await auditKeyboardFields(certificateForm, 'certificates/dns-01'), 3);
     await certificateFields.nth(1).fill('synthetic-zone');
     await certificateFields.nth(2).fill('synthetic-token');
     assert.equal(await certificateFields.nth(2).evaluate((field) => getComputedStyle(field).outlineStyle), 'none');
@@ -1096,6 +1122,24 @@ try {
     await certificateRequest.getByRole('button', { name: '返回', exact: true }).click();
     await page.getByText('edge.example.invalid', { exact: true }).waitFor();
     await capture('management-certificates');
+    await page.getByRole('button', { name: /edge.example.invalid/ }).tap();
+    await certificateRequest.getByRole('button', { name: '核对入站证书' }).tap();
+    await certificateRequest.getByText('已加载', { exact: true }).waitFor();
+    await capture('management-certificate-detail');
+    await certificateRequest.getByRole('button', { name: '检查并续签' }).tap();
+    assert.match(await certificateRequest.getByRole('status').textContent(), /30 天以上/);
+    await certificateRequest.getByRole('button', { name: '返回', exact: true }).tap();
+
+    await page.goto(origin + '/panel/more');
+    await page.getByRole('link', { name: 'BBR 加速' }).tap();
+    const bbr = page.getByRole('region', { name: 'BBR 加速' });
+    await bbr.getByText('cubic', { exact: true }).waitFor();
+    await capture('management-bbr');
+    await bbr.getByRole('button', { name: '开启 BBR' }).tap();
+    await bbr.getByText('已保存', { exact: true }).waitFor();
+    await capture('management-bbr-enabled');
+    await bbr.getByRole('button', { name: '返回', exact: true }).tap();
+    await page.waitForURL((url) => url.pathname === '/panel/more');
 
     await page.goto(origin + '/panel/settings#security');
     const tokenEntry = page.getByRole('button', { name: /合成面板令牌/ });
@@ -1236,7 +1280,7 @@ try {
     const managementTab = page.locator('.vela-mobile-nav button').last();
     const managementSlider = managementPage.locator('.vela-slide-add[data-variant="management"]');
     const routes = ['/groups', '/nodes', '/certificates', '/hosts', '/outbound',
-      '/routing', '/settings', '/xray', '/api-docs', '/notifications/settings', '/notifications'];
+      '/routing', '/settings', '/xray', '/bbr', '/api-docs', '/notifications/settings', '/notifications'];
     await managementNav.waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await managementTab.getAttribute('aria-current'), 'page');
@@ -1337,7 +1381,7 @@ try {
     console.log(theme + ' management: card geometry, appearance, route coverage, back restoration, search and slide passed');
 
     for (const path of ['/', '/inbounds', '/clients', '/groups', '/nodes', '/certificates',
-      '/hosts', '/outbound', '/routing', '/settings', '/xray', '/api-docs', '/more']) {
+      '/hosts', '/outbound', '/routing', '/settings', '/xray', '/bbr', '/api-docs', '/more']) {
       await page.goto(origin + '/panel' + path);
       await page.locator('.vela-brand-header[data-panel]').waitFor();
       await page.keyboard.press('Control+k');
