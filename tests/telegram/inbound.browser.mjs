@@ -315,6 +315,14 @@ try {
     const rows = page.locator('[data-inbound-id]');
     await rows.last().waitFor();
     await page.evaluate(() => document.fonts.ready);
+    const inboundSeparator = rows.first().locator('.vela-inline-divider');
+    assert.equal(await inboundSeparator.textContent(), '·');
+    assert.ok(await inboundSeparator.evaluate((separator) => {
+      const dot = separator.getBoundingClientRect();
+      const protocol = separator.previousElementSibling.getBoundingClientRect();
+      const port = separator.nextElementSibling.getBoundingClientRect();
+      return Math.abs(dot.left - protocol.right - 2) <= 1 && Math.abs(port.left - dot.right - 2) <= 1;
+    }));
     const boxes = await page.locator('.vela-inbound-summary').evaluate((card) => {
       const rect = (element) => {
         const { x, y, width, height, bottom } = element.getBoundingClientRect();

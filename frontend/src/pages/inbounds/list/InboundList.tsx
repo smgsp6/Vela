@@ -313,7 +313,8 @@ export default function InboundList({
                   <span className="vela-inbound-phone-protocol" title={record.protocol}>
                     {String(record.protocol).toUpperCase()}
                   </span>
-                  <span>· {record.port}</span>
+                  <span className="vela-inline-divider" aria-hidden>·</span>
+                  <span>{record.port}</span>
                 </small>
               </span>
             );

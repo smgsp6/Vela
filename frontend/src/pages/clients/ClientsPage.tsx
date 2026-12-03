@@ -1628,7 +1628,7 @@ export default function ClientsPage() {
                 {otherInbounds > 0 && (
                   <span className="vela-client-inbound-count" title={inboundTitle}>+{otherInbounds}</span>
                 )}
-                <span className="vela-client-identity-divider" aria-hidden>·</span>
+                <span className="vela-inline-divider" aria-hidden>·</span>
                 <span className="vela-client-account" title={row.email}>{row.email}</span>
               </span>
               {row.comment && <small>{row.comment}</small>}

@@ -839,7 +839,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 .vela-inbound-phone-state {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--vela-inline-divider-gap);
   white-space: nowrap;
 }
 

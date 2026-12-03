@@ -453,7 +453,7 @@
 
 .vela-client-heading h2 > span:last-child,
 .vela-client-name > small,
-.vela-client-identity > :is(strong, .vela-client-account) {
+.vela-client-identity > strong {
   display: block;
   min-inline-size: 0;
   overflow: hidden;
@@ -561,7 +561,7 @@
 .vela-client-identity {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: var(--vela-inline-divider-gap);
   min-inline-size: 0;
 }
 
@@ -569,19 +569,18 @@
   flex-shrink: 2;
   min-inline-size: 2.5ch;
   max-inline-size: 42%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--vi-muted);
   font-size: 14px;
 }
 
-.vela-client-inbound-count,
-.vela-client-identity-divider {
+.vela-client-inbound-count {
   flex: none;
+  margin-inline-start: var(--vela-inline-divider-gap);
   color: var(--vi-muted);
   font-size: 13px;
-}
-
-.vela-client-identity-divider {
-  margin-inline: -2px;
 }
 
 .vela-client-name-flag {
@@ -606,12 +605,14 @@
   display: flex;
   align-items: center;
   align-self: flex-start;
+  flex: none;
   gap: 8px;
   max-inline-size: 42%;
   min-block-size: calc(var(--vela-list-font) * var(--vela-list-line-height));
   color: var(--vi-muted);
   font-size: 14px;
   text-align: end;
+  white-space: nowrap;
 }
 
 .vela-client-state[data-status='depleted'] {
