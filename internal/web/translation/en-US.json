@@ -253,7 +253,9 @@
       "expires": "Expires (UTC+8)",
       "submitted": "Request submitted. Follow its progress above.",
       "requestFailed": "Could not submit the certificate request",
-      "select": "Select managed certificate"
+      "select": "Select managed certificate",
+      "viewPaths": "View certificate paths",
+      "loadFailed": "Could not load certificate paths. Try again."
     },
     "login": {
       "loginAgain": "Your session has expired, please log in again",

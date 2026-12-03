@@ -1,6 +1,6 @@
 import { useNodeCertificates } from '@/api/queries/useNodeCertificates';
 import { NativeSelect } from '@/components/form/NativeSelect';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
@@ -78,6 +78,8 @@ function CertRow({
   const { t } = useTranslation();
   const { control, setValue } = useFormContext();
   const managedCertId = useId();
+  const pathsId = useId();
+  const [showPaths, setShowPaths] = useState(false);
   const certPath = `streamSettings.tlsSettings.certificates.${index}` as const;
   const nodeId = useWatch({ control, name: 'nodeId' });
   const useFile = useWatch({
@@ -88,11 +90,13 @@ function CertRow({
     control,
     name: `streamSettings.tlsSettings.certificates.${index}.usage`,
   });
-  const { data: managed } = useNodeCertificates(
+  const certificatesQuery = useNodeCertificates(
     typeof nodeId === 'number' ? nodeId : null,
     !!useFile,
   );
-  const ready = managed?.filter((cert) => cert.path);
+  const ready = certificatesQuery.data?.flatMap(({ domain, path }) =>
+    path ? [{ domain, path }] : [],
+  ) ?? [];
   const certificateFile = useWatch({ control, name: `${certPath}.certificateFile` });
   const selectedManaged = ready?.find((cert) => cert.path === certificateFile)?.domain;
   const useManagedCertificate = (domain: string) => {
@@ -132,7 +136,7 @@ function CertRow({
               t('pages.inbounds.publicKey'), useFile ? undefined : textOptions)}
             {streamText(`${certPath}.${useFile ? 'keyFile' : 'key'}`,
               t('pages.inbounds.privatekey'), useFile ? undefined : textOptions)}
-            {useFile && ready && ready.length > 0 && (
+            {useFile && ready.length > 0 && (
               <div className="vela-basic-field" data-kind="select">
                 <label htmlFor={managedCertId}>{t('pages.certificates.select')}</label>
                 <div className="vela-basic-select">
@@ -146,13 +150,35 @@ function CertRow({
               </div>
             )}
             {useFile && <div className="vela-protocol-actions">
-              <button type="button" className="vela-protocol-action" disabled={saving} onClick={() => setCertFromPanel(index)}>
-                {t('pages.inbounds.setDefaultCert')}
+              <button type="button" className="vela-protocol-action" disabled={saving}
+                aria-expanded={showPaths} aria-controls={showPaths ? pathsId : undefined}
+                onClick={() => {
+                  if (!showPaths) void certificatesQuery.refetch();
+                  setShowPaths(!showPaths);
+                }}>
+                {t('pages.certificates.viewPaths')}
               </button>
               <button type="button" className="vela-protocol-action" disabled={saving} onClick={() => clearCertFiles(index)}>
                 {t('clear')}
               </button>
             </div>}
+            {useFile && showPaths && (
+              <div id={pathsId} role="status" className="vela-basic-detail-note">
+                {ready.length > 0 ? (
+                  <dl className="vela-cert-paths">
+                    {ready.map(({ domain, path }) => (
+                      <div key={domain}>
+                        <dt>{domain}</dt>
+                        <dd><code>{path}</code></dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : (
+                  certificatesQuery.isFetching ? t('loading') : certificatesQuery.isError
+                    ? t('pages.certificates.loadFailed') : t('pages.certificates.empty')
+                )}
+              </div>
+            )}
           </StreamFieldCard>
         </div>
         <StreamFieldCard>

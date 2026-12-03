@@ -254,7 +254,9 @@
       "expires": "到期（北京时间）",
       "submitted": "已提交申请，可在上面查看进度。",
       "requestFailed": "提交证书申请失败",
-      "select": "选择托管证书"
+      "select": "选择托管证书",
+      "viewPaths": "查看证书路径",
+      "loadFailed": "无法读取证书路径，请重试。"
     },
     "login": {
       "loginAgain": "登录时效已过，请重新登录",

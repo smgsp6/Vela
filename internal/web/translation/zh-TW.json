@@ -2929,7 +2929,9 @@
       "expires": "到期（UTC+8）",
       "submitted": "已提交申請，可在上方查看進度。",
       "requestFailed": "無法提交憑證申請",
-      "select": "選擇託管憑證"
+      "select": "選擇託管憑證",
+      "viewPaths": "查看憑證路徑",
+      "loadFailed": "無法讀取憑證路徑，請重試。"
     }
   },
   "tgbot": {

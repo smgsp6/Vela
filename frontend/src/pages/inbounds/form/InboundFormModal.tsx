@@ -1174,7 +1174,7 @@ export default function InboundFormModal({
       validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined,
       content: (
         <>
-          <InboundSettingField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB}
+          <InboundSettingField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB} trimLeadingZeros
             label={`${t('pages.inbounds.totalFlow')} (GB)`} note={t('pages.inbounds.form.basicZeroMeansUnlimited')} />
           <InboundSettingField name="trafficReset" kind="select" label={t('pages.inbounds.periodicTrafficResetTitle')}
             options={trafficResetOptions} />

@@ -102,6 +102,7 @@ try {
     let nodeCloneSucceeds = false;
     let exposeFilterTargets = false;
     let mutableInboundRecords = null;
+    let managedCertificates = [];
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -109,6 +110,10 @@ try {
       const key = url.pathname.split('/panel/api/')[1];
       if (key) {
         if (key === 'openapi.json') return route.fulfill({ json: fixtures[key] });
+        if (key === 'server/nodeCertificates') return route.fulfill({ json: { success: true, obj: managedCertificates } });
+        if (key === 'server/getCertHash') return route.fulfill({
+          json: { success: false, msg: '合成证书读取失败。' },
+        });
         const isSwitch = key === 'inbounds/setEnable/1';
         const isImport = key === 'inbounds/import';
         const isUpdate = key === 'inbounds/update/1';
@@ -1978,6 +1983,23 @@ try {
     const certificates = await openSecurityDetail('certificates');
     const certificateMode = (label) => certificates.getByRole('button', { name: label, exact: true }).first();
     const certificate = certificates.getByLabel('公钥', { exact: true }).first();
+    const viewPaths = certificateMode('查看证书路径');
+    const paths = certificates.getByRole('status');
+    await viewPaths.click();
+    await paths.getByText('本机或所选节点还没有托管证书。', { exact: true }).waitFor();
+    assert.equal(await page.locator('.ant-message-notice').count(), 0);
+    await viewPaths.click();
+    const managedDomain = 'managed-node.example.invalid';
+    const managedPath = '/var/lib/vela/node-certificates/' + managedDomain + '/tls.pem';
+    managedCertificates = [{ domain: managedDomain, state: 'ready', path: managedPath }];
+    await viewPaths.click();
+    await paths.getByText(managedPath, { exact: true }).waitFor();
+    assert.equal(await certificate.inputValue(), '');
+    await page.screenshot({ path: output + '/' + theme + '-security-certificate-path.png', animations: 'disabled' });
+    await certificates.getByLabel('选择托管证书', { exact: true }).selectOption(managedDomain);
+    assert.equal(await certificate.inputValue(), managedPath);
+    assert.equal(await certificates.getByLabel('私钥', { exact: true }).first().inputValue(), managedPath);
+    await viewPaths.click();
     await certificate.fill('/etc/vela-fixture/cert.pem');
     await certificate.blur();
     await certificateMode('文件内容').click();
@@ -2005,7 +2027,9 @@ try {
     assert.equal(await keyFile.inputValue(), '/etc/vela-fixture/key.pem');
     await page.screenshot({ path: output + '/' + theme + '-security-certificates.png', animations: 'disabled' });
     await closeSecurityDetail(editSave);
-    assert.equal(await sni.inputValue(), 'vela.example.invalid');
+    assert.equal(await sni.inputValue(), managedDomain);
+    await sni.fill('vela.example.invalid');
+    await sni.blur();
     const handshake = await openSecurityDetail('handshake');
     await checkMobileFields(handshake);
     await page.screenshot({ path: output + '/' + theme + '-security-tls-handshake.png', animations: 'disabled' });
@@ -2013,6 +2037,12 @@ try {
     const peer = await openSecurityDetail('peer');
     const fingerprintInput = peer.getByRole('textbox', { name: '固定对端证书 SHA-256' });
     const pinButtons = peer.getByRole('button', { name: /证书填充|获取哈希/ });
+    await pinButtons.first().click();
+    const message = page.locator('.ant-message-notice').getByText('合成证书读取失败。', { exact: true });
+    await message.waitFor();
+    const messageBounds = await message.boundingBox();
+    assert.ok(messageBounds.y > 422 && messageBounds.y + messageBounds.height < 844 - 34);
+    await message.waitFor({ state: 'hidden' });
     const syntheticFingerprint = 'ab'.repeat(32);
     await fingerprintInput.fill(syntheticFingerprint);
     await fingerprintInput.press('Enter');
@@ -2488,6 +2518,14 @@ try {
     await disableFlow.click();
     await finishBasic();
     await basicInline('traffic');
+    assert.equal(await total.inputValue(), '0');
+    await total.press('End');
+    await total.pressSequentially('500');
+    assert.equal(await total.inputValue(), '500');
+    await total.fill('00.25');
+    assert.equal(await total.inputValue(), '0.25');
+    await total.fill('0');
+    assert.equal(await total.inputValue(), '0');
     await total.fill('2');
     await total.blur();
     assert.equal(await resetDay.count(), 0);

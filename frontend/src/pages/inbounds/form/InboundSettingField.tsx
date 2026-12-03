@@ -16,7 +16,7 @@ export type SettingFieldProps = {
   disabled?: boolean;
 } & (
   | { kind: 'text'; placeholder?: string; technical?: boolean; secret?: boolean; suggestions?: string[]; multiline?: boolean; onTextChange?: (value: string) => void; transformText?: (value: string) => unknown; formatText?: (value: unknown) => string }
-  | { kind: 'number'; min?: number; max?: number; step?: number; scale?: number; placeholder?: string; initial?: number; constrainOnBlur?: boolean }
+  | { kind: 'number'; min?: number; max?: number; step?: number; scale?: number; placeholder?: string; initial?: number; constrainOnBlur?: boolean; trimLeadingZeros?: boolean }
   | { kind: 'select'; options: readonly { value: string; label: string; disabled?: boolean }[]; onSelect?: (value: string) => void; clearOnEmpty?: boolean }
   | { kind: 'toggle'; defaultOn?: boolean; onToggle?: (value: boolean) => void }
   | { kind: 'date' }
@@ -130,7 +130,11 @@ export default function InboundSettingField(props: SettingFieldProps) {
           }}
           value={value === null ? '' : scale === 1 ? value : Math.round(value / scale * 100) / 100}
           onChange={(event) => {
-            const next = event.currentTarget.valueAsNumber;
+            const input = event.currentTarget;
+            if (props.trimLeadingZeros && /^0\d/.test(input.value)) {
+              input.value = input.value.replace(/^0+(?=\d)/, '');
+            }
+            const next = input.valueAsNumber;
             if (Number.isNaN(next)) field.onChange(props.scale ? 0 : null);
             else field.onChange(scale === 1 ? next : Math.round(next * scale));
           }}

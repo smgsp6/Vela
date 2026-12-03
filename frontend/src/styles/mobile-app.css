@@ -33,6 +33,22 @@
 }
 
 @media (max-width: 768px) {
+  body:has(.vela-panel-surface) .ant-message.ant-message-top {
+    top: auto;
+    bottom: calc(76px + var(--vela-overlay-safe-bottom, 0px));
+    block-size: auto;
+    max-inline-size: calc(100% - 24px);
+  }
+
+  html[data-vela-keyboard] body:has(.vela-panel-surface) .ant-message.ant-message-top {
+    bottom: max(12px, calc(100% - var(--vela-visible-top) - var(--vela-visible-height) + 76px));
+  }
+
+  body:has(.vela-panel-surface) .ant-message .ant-message-notice {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .vela-mobile-action-card {
     box-sizing: border-box;
     min-height: 80px;
