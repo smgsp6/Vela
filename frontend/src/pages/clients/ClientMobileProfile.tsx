@@ -263,7 +263,8 @@ export default function ClientMobileProfile({
   }
 
   const used = (traffic?.down ?? 0) + (traffic?.up ?? 0);
-  const quota = (client.totalGB ?? 0) > 0 ? SizeFormatter.sizeFormat(client.totalGB ?? 0) : '∞';
+  const total = client.totalGB ?? 0;
+  const quota = total > 0 ? SizeFormatter.sizeFormat(total) : t('subscription.unlimited');
   return (
     <div className="vela-client-mobile-stack" data-client-profile="overview">
       <ClientMobileGroup>
@@ -284,8 +285,11 @@ export default function ClientMobileProfile({
       </ClientMobileGroup>
       <ClientMobileGroup title={t('pages.inbounds.traffic')}>
         <ClientMobileTraffic download={traffic?.down ?? 0} upload={traffic?.up ?? 0} />
-        <ClientMobileValue label={t('pages.inbounds.traffic')}>
-          {SizeFormatter.sizeFormat(used)} / {quota}
+        <ClientMobileValue label={t('pages.clients.trafficUsedDetail')}>
+          {SizeFormatter.sizeFormat(used)}
+        </ClientMobileValue>
+        <ClientMobileValue label={t('pages.clients.fieldDataLimit')}>
+          {quota}
         </ClientMobileValue>
         <ClientMobileValue label={t('remained')}>
           {remaining < 0 ? '∞' : SizeFormatter.sizeFormat(remaining)}

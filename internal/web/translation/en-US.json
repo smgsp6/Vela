@@ -1308,6 +1308,7 @@
       "mtprotoAdTag": "Ad-tag (sponsored channel)",
       "mtprotoAdTagHint": "Optional 32-character hex tag from Telegram's proxy registration. When set, this client is routed through Telegram middle proxies and a sponsored channel appears at the top of their chat list.",
       "trafficUsed": "Used",
+      "trafficUsedDetail": "Traffic used",
       "hostRuleOverride": "Host Rule Override",
       "hostRuleOverridePlaceholder": "Default (inbound rule)",
       "hostRuleLoadFailed": "Could not load host rules.",

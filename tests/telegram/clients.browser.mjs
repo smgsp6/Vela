@@ -746,6 +746,15 @@ try {
     await route('info');
     const profile = surface.locator('[data-client-profile="overview"]');
     await assertMobilePage(profile);
+    const quotaValues = profile.locator('.vela-client-mobile-group').filter({
+      has: profile.locator('.vela-client-mobile-traffic'),
+    }).locator('.vela-client-mobile-value');
+    assert.deepEqual(await quotaValues.evaluateAll((rows) => rows.map((row) =>
+      [...row.children].map((part) => part.textContent.trim()))), [
+      ['已用流量', '285.06 KB'],
+      ['流量上限', '953.67 MB'],
+      ['剩余', '953.40 MB'],
+    ]);
     await capture('detail');
     for (const [label, key] of [['基本', 'basic'], ['凭据', 'credentials'], ['到期时间', 'limits'], ['链接', 'links']]) {
       await profile.getByRole('button', { name: label, exact: true }).click();
