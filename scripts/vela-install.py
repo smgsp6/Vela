@@ -41,6 +41,7 @@ CADDY_DIGEST = {
 }
 STATE = Path("/etc/vela-tunnel")
 PANEL_DIR = Path("/usr/local/x-ui")
+MAINTENANCE_COMMAND = Path("/usr/local/bin/vela")
 PANEL_CONFIG = Path("/etc/vela-install")
 PANEL_DATA = Path("/var/lib/vela")
 INSTALL_RUNTIME = Path("/run/vela-install")
@@ -409,6 +410,25 @@ def install_maintenance_menu(content):
         write_file(menu, content, 0o755)
 
 
+def maintenance_command_exists():
+    target = PANEL_DIR / "vela"
+    if MAINTENANCE_COMMAND.is_symlink() and Path(os.readlink(MAINTENANCE_COMMAND)) == target:
+        return True
+    if MAINTENANCE_COMMAND.is_symlink() or MAINTENANCE_COMMAND.exists():
+        raise SetupError("本机已有其他程序使用 vela 命令，已保留原文件。")
+    return False
+
+
+def install_maintenance_command():
+    if maintenance_command_exists():
+        return False
+    try:
+        MAINTENANCE_COMMAND.symlink_to(PANEL_DIR / "vela")
+    except FileExistsError:
+        raise SetupError("本机已有其他程序使用 vela 命令，已保留原文件。") from None
+    return True
+
+
 def fresh_panel(options):
     if not options.vela_sha256 or not re.fullmatch(r"[a-f0-9]{64}", options.vela_sha256):
         raise SetupError("请提供可信 Vela 发布包对应的 SHA-256")
@@ -421,6 +441,7 @@ def fresh_panel(options):
     if not maintenance.is_file() or maintenance.is_symlink():
         raise SetupError("缺少 Vela 维护菜单文件，请完整解压安装包。")
     maintenance_content = maintenance.read_bytes()
+    maintenance_command_exists()
     arch = platform.machine()
     if arch not in XRAY_ASSETS:
         raise SetupError("此安装包只支持 Linux x86_64 和 arm64")
@@ -431,6 +452,7 @@ def fresh_panel(options):
     if marker.is_file() and not marker.is_symlink() and json.loads(marker.read_bytes()) == selection:
         if file_digest(PANEL_DIR / "x-ui") == options.vela_sha256:
             install_maintenance_menu(maintenance_content)
+            install_maintenance_command()
             return
     paths_to_check = (PANEL_DIR, PANEL_DATA, PANEL_CONFIG, Path("/etc/x-ui/x-ui.db"),
                       *(UNIT_DIR / unit for unit in unit_names))
@@ -453,6 +475,7 @@ def fresh_panel(options):
         raise SetupError("本机已有 vela 系统账户，请核对它的用途")
     created_dirs, created_units = [], []
     starting = False
+    created_shortcut = False
     try:
         user, group = pwd.getpwnam("vela"), grp.getgrnam("vela")
         for directory, mode in [(PANEL_CONFIG, 0o700), (PANEL_DIR, 0o755), (PANEL_DATA, 0o700)]:
@@ -486,8 +509,11 @@ def fresh_panel(options):
         starting = True
         command(SYSTEMCTL, "enable", "--now", "vela-bbr.socket", "x-ui.service")
         wait_for_local_panel(options)
+        created_shortcut = install_maintenance_command()
         write_file(marker, json.dumps(selection).encode())
     except BaseException:
+        if created_shortcut and MAINTENANCE_COMMAND.is_symlink() and Path(os.readlink(MAINTENANCE_COMMAND)) == PANEL_DIR / "vela":
+            MAINTENANCE_COMMAND.unlink()
         if starting:
             command(SYSTEMCTL, "disable", "--now", "x-ui.service", "vela-bbr.socket")
         for unit in reversed(created_units):
@@ -680,7 +706,7 @@ def connect(args, hostname):
                                  {"menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}}})
                 print(f"小程序 HTTPS 入口和 Telegram 菜单已配置：{url}")
                 if args.vela_binary:
-                    print(f"本机维护菜单：sudo {PANEL_DIR / 'vela'}")
+                    print("在 root 终端输入 vela 可打开本机维护菜单。")
                 return 0
         except (OSError, ValueError):
             pass

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -116,6 +117,7 @@ class InstallerTests(unittest.TestCase):
                     archive.writestr(name, "fake runtime file")
 
         for name, value in {"PANEL_DIR": panel, "PANEL_CONFIG": config, "PANEL_DATA": data,
+                            "MAINTENANCE_COMMAND": root / "vela",
                             "UNIT_DIR": units, "fetch_asset": fake_fetch}.items():
             self.enterContext(patch.object(install, name, value))
         real_tempdir = tempfile.TemporaryDirectory
@@ -236,6 +238,119 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaisesRegex(maintain.MaintenanceError, "未识别为 Vela"):
             maintain.verify_service()
         action.assert_called_once_with(str(maintain.PROGRAM), "-v")
+
+    def test_short_maintenance_command_refuses_unrelated_file(self):
+        shortcut = self.state / "bin-vela"
+        with patch.object(install, "MAINTENANCE_COMMAND", shortcut), patch.object(install, "PANEL_DIR", self.state):
+            self.assertTrue(install.install_maintenance_command())
+            self.assertEqual(shortcut.readlink(), self.state / "vela")
+            self.assertFalse(install.install_maintenance_command())
+            shortcut.unlink()
+            shortcut.write_text("合成已有程序", encoding="utf-8")
+            with self.assertRaisesRegex(install.SetupError, "已有其他程序使用 vela 命令"):
+                install.install_maintenance_command()
+            self.assertEqual(shortcut.read_text(encoding="utf-8"), "合成已有程序")
+
+    def test_upgrade_executes_only_the_verified_copy(self):
+        payload = b"#!/usr/bin/env bash\nexit 0\n__VELA_GZIP_PAYLOAD__\nfixture"
+        package = self.state / "fixture release.sh"
+        package.write_bytes(payload)
+        expected = hashlib.sha256(payload).hexdigest()
+        execute = self.enterContext(patch.object(maintain.subprocess, "run"))
+        execute.side_effect = lambda args, **_opts: self.assertEqual(Path(args[1]).read_bytes(), payload)
+        tempfile_factory = tempfile.TemporaryDirectory
+        self.enterContext(patch.object(maintain.tempfile, "TemporaryDirectory",
+            side_effect=lambda **opts: tempfile_factory(prefix=opts["prefix"], dir=self.state)))
+        with patch.object(maintain.sys, "stdout", new_callable=io.StringIO):
+            with patch("builtins.input", side_effect=[str(package), "0" * 64]):
+                with self.assertRaisesRegex(maintain.MaintenanceError, "校验失败"):
+                    maintain.upgrade("dev+vela-test")
+            execute.assert_not_called()
+            with patch("builtins.input", side_effect=[str(package), expected, "升级"]):
+                maintain.upgrade("dev+vela-test")
+        self.assertEqual(execute.call_args.args[0][0], maintain.BASH)
+        staged = Path(execute.call_args.args[0][1])
+        self.assertNotEqual(staged, package)
+        self.assertFalse(staged.exists())
+
+    def test_failed_rollback_restores_current_database_and_program(self):
+        app = self.state / "program"
+        database = self.state / "database"
+        app.mkdir()
+        database.mkdir()
+        program = app / "x-ui"
+        program.write_bytes(b"current program")
+        (database / "x-ui.db").write_bytes(b"current database fixture")
+        (database / "x-ui.db-wal").write_bytes(b"current log fixture")
+        old = app / "vela-backup-app.old"
+        old.mkdir()
+        (old / "x-ui").write_bytes(b"old program")
+        (old / "x-ui.db").write_bytes(b"old database fixture")
+        self.enterContext(patch.object(maintain, "PROGRAM", program))
+        self.enterContext(patch.object(maintain, "change_lock", side_effect=nullcontext))
+        self.enterContext(patch.object(maintain, "select_backup", return_value=old))
+        self.enterContext(patch.object(maintain, "panel_pid", return_value="1234"))
+        self.enterContext(patch.object(maintain, "active_database", return_value=database))
+        self.enterContext(patch.object(maintain, "listeners", return_value={"127.0.0.1:2053"}))
+        self.enterContext(patch.object(maintain.os, "chown"))
+        system = self.enterContext(patch.object(maintain, "command"))
+        start = self.enterContext(patch.object(maintain, "start_verified"))
+
+        def start_check(_expected):
+            if start.call_count == 1:
+                self.assertEqual(program.read_bytes(), b"old program")
+                self.assertFalse((database / "x-ui.db-wal").exists())
+                raise maintain.MaintenanceError("合成启动失败")
+            self.assertEqual(program.read_bytes(), b"current program")
+
+        start.side_effect = start_check
+        with patch("builtins.input", return_value="回滚"), patch.object(maintain.sys, "stdout", new_callable=io.StringIO):
+            with self.assertRaisesRegex(maintain.MaintenanceError, "回滚前的 Vela 已恢复运行"):
+                maintain.rollback("dev+vela-test")
+        self.assertEqual(start.call_count, 2)
+        self.assertEqual(system.call_count, 2)
+        self.assertEqual((database / "x-ui.db").read_bytes(), b"current database fixture")
+        self.assertEqual((database / "x-ui.db-wal").read_bytes(), b"current log fixture")
+
+    def test_uninstall_archives_service_and_preserves_data(self):
+        app = self.state / "app"
+        app.mkdir()
+        program = app / "x-ui"
+        program.write_bytes(b"fixture program")
+        unit = self.state / "x-ui.service"
+        unit.write_bytes(b"fixture systemd config")
+        data = self.state / "x-ui.db"
+        data.write_bytes(b"fixture database")
+        self.enterContext(patch.object(maintain, "UNIT_FILE", unit))
+        self.enterContext(patch.object(maintain, "PROGRAM", program))
+        self.enterContext(patch.object(maintain, "change_lock", side_effect=nullcontext))
+        self.enterContext(patch.object(maintain, "root_owned_file", side_effect=lambda path: path == unit))
+        values = {"FragmentPath": str(unit), "UnitFileState": "enabled", "ActiveState": "active"}
+        self.enterContext(patch.object(maintain, "service_property", side_effect=lambda name, _unit=None: values[name]))
+        self.enterContext(patch.object(maintain.os, "chown"))
+        system = self.enterContext(patch.object(maintain, "command"))
+        system.side_effect = [None, subprocess.CalledProcessError(1, "合成重载失败"), None, None, None]
+        with patch("builtins.input", return_value="卸载"), patch.object(maintain.sys, "stdout", new_callable=io.StringIO):
+            with self.assertRaisesRegex(maintain.MaintenanceError, "恢复到卸载前的状态"):
+                maintain.uninstall("dev+vela-test")
+            self.assertEqual(unit.read_bytes(), b"fixture systemd config")
+            self.assertEqual(program.read_bytes(), b"fixture program")
+            self.assertEqual(system.call_args_list[-2].args, (maintain.SYSTEMCTL, "enable", "x-ui.service"))
+            self.assertEqual(system.call_args_list[-1].args, (maintain.SYSTEMCTL, "start", "x-ui.service"))
+            system.reset_mock(side_effect=True)
+            maintain.uninstall("dev+vela-test")
+        self.assertFalse(unit.exists())
+        self.assertFalse(program.exists())
+        self.assertEqual(data.read_bytes(), b"fixture database")
+        backups = list(app.glob("vela-uninstall.*"))
+        self.assertEqual(len(backups), 2)
+        for backup in backups:
+            self.assertEqual((backup / "x-ui.service").read_bytes(), b"fixture systemd config")
+            self.assertEqual((backup / "x-ui").read_bytes(), b"fixture program")
+        self.assertEqual([call.args for call in system.call_args_list], [
+            (maintain.SYSTEMCTL, "disable", "--now", "x-ui.service"),
+            (maintain.SYSTEMCTL, "daemon-reload"),
+        ])
 
 
 if __name__ == "__main__":
