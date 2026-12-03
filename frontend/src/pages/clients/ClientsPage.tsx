@@ -64,7 +64,7 @@ import {
 import { activateOnKey } from '@/utils/a11y';
 
 import { useTheme } from '@/hooks/useTheme';
-import { formatInboundLabel } from '@/lib/inbounds/label';
+import { COUNTRY_FLAG_RE, formatInboundLabel } from '@/lib/inbounds/label';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useClients } from '@/hooks/useClients';
@@ -1605,25 +1605,32 @@ export default function ClientsPage() {
         {filteredClients.map((row) => {
           const bucket = clientBucket(row);
           const online = isOnline(row.email);
-          const linkedInbounds = row.inboundIds?.map((id) =>
-            inboundLabel(id) || t('pages.clients.inboundNameUnavailable'),
-          );
+          const inboundNames = (row.inboundIds ?? EMPTY_INBOUND_IDS).map(inboundLabel);
+          const inboundName = inboundNames.find(Boolean) || t(inboundNames.length
+            ? 'pages.clients.inboundNameUnavailable' : 'pages.clients.noAttachedInbounds');
+          const flagMatch = inboundName.match(COUNTRY_FLAG_RE);
+          const flag = flagMatch?.index === 0 ? flagMatch[0] : '';
+          const otherInbounds = Math.max(0, inboundNames.length - 1);
+          const inboundTitle = inboundNames.map((name) =>
+            name || t('pages.clients.inboundNameUnavailable'),
+          ).join(' · ');
           const status = !row.enable ? t('disabled')
             : bucket === 'depleted' ? t('depleted') : bucket === 'expiring' ? t('depletingSoon')
             : online ? t('online') : t('pages.clients.offline');
           const title = (
             <span className="vela-client-name">
-              <span className="vela-client-name-dot" data-status-pulse={row.enable || undefined} aria-hidden />
-              <strong>{row.email}</strong>
-              {row.comment && <small>{row.comment}</small>}
-              <span className="vela-client-linked-inbounds">
-                {linkedInbounds?.length ? (
-                  <>
-                    <span>{t('pages.clients.attachedInbounds')}</span>
-                    <span>{linkedInbounds.join(' · ')}</span>
-                  </>
-                ) : t('pages.clients.noAttachedInbounds')}
+              {flag ? <span className="vela-client-name-flag" aria-hidden>{flag}</span>
+                : <span className="vela-client-name-dot" data-status-pulse={row.enable || undefined} aria-hidden />}
+              <span className="vela-client-identity">
+                <strong className="vela-client-inbound" title={inboundTitle || undefined}>
+                  {flag ? inboundName.slice(flag.length).trimStart() : inboundName}
+                </strong>
+                {otherInbounds > 0 && (
+                  <span className="vela-client-inbound-count" title={inboundTitle}>+{otherInbounds}</span>
+                )}
+                <span className="vela-client-account" title={row.email}>{row.email}</span>
               </span>
+              {row.comment && <small>{row.comment}</small>}
             </span>
           );
           const speed = clientSpeed[row.email];

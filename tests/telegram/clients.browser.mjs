@@ -371,9 +371,17 @@ try {
     const upload = await traffic.getByText('上传', { exact: true }).boundingBox();
     assert.ok(download.x < upload.x && Math.abs(download.y - upload.y) <= 1);
     const enabledRow = rows.filter({ hasText: 'fixture-alex' });
-    const linkedInboundNames = enabledRow.locator('.vela-client-linked-inbounds');
-    await linkedInboundNames.getByText('合成入站 · 合成 WireGuard · 合成 AmneziaWG · 合成 TUIC', { exact: true }).waitFor();
-    assert.equal(await linkedInboundNames.getByText('关联入站', { exact: true }).count(), 1);
+    const identity = enabledRow.locator('.vela-client-identity');
+    await identity.getByText('合成入站', { exact: true }).waitFor();
+    assert.equal(await identity.getByText('+3', { exact: true }).count(), 1);
+    assert.equal(await identity.locator('.vela-client-inbound').getAttribute('title'),
+      '合成入站 · 合成 WireGuard · 合成 AmneziaWG · 合成 TUIC');
+    assert.equal(await identity.locator('.vela-client-account').textContent(), 'fixture-alex');
+    assert.ok(await identity.evaluate((node) => {
+      const primary = node.querySelector('.vela-client-inbound').getBoundingClientRect();
+      const account = node.querySelector('.vela-client-account').getBoundingClientRect();
+      return primary.right < account.left && Math.abs(primary.top - account.top) < 4;
+    }));
     await rows.filter({ hasText: 'fixture-bao' }).getByText('未关联入站', { exact: true }).waitFor();
     assert.ok(liveTrafficSocket);
     const liveTraffic = { email: records[0].email, down: 13077, up: 7219 };

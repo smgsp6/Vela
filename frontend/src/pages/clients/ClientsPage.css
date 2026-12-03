@@ -452,7 +452,8 @@
 }
 
 .vela-client-heading h2 > span:last-child,
-.vela-client-name > :is(strong, small) {
+.vela-client-name > small,
+.vela-client-identity > :is(strong, .vela-client-account) {
   display: block;
   min-inline-size: 0;
   overflow: hidden;
@@ -540,7 +541,7 @@
 
 .vela-client-name {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   column-gap: 8px;
   min-inline-size: 0;
@@ -557,25 +558,30 @@
   font-size: 15px;
 }
 
-.vela-client-linked-inbounds {
+.vela-client-identity {
   display: flex;
   align-items: baseline;
-  grid-column: 2;
   gap: 6px;
-  margin-block-start: 4px;
   min-inline-size: 0;
+}
+
+.vela-client-account {
+  flex-shrink: 2;
+  min-inline-size: 2.5ch;
+  max-inline-size: 42%;
   color: var(--vi-muted);
   font-size: 14px;
-  overflow-wrap: anywhere;
 }
 
-.vela-client-linked-inbounds > :first-child {
+.vela-client-inbound-count {
   flex: none;
+  color: var(--vi-muted);
+  font-size: 13px;
 }
 
-.vela-client-linked-inbounds > :last-child {
-  min-inline-size: 0;
-  color: var(--vi-text);
+.vela-client-name-flag {
+  font-size: 18px;
+  line-height: 1;
 }
 
 .vela-client-name-dot {
