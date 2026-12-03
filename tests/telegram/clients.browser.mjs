@@ -5,12 +5,15 @@ import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 const origin = process.env.VELA_TEST_ORIGIN ?? 'http://127.0.0.1:5173';
 const output = process.env.VELA_CLIENT_TEST_OUTPUT ?? 'test-artifacts/clients';
 const records = [
-  { id: 1, email: 'fixture-alex', enable: true, subId: 'fixture-sub', comment: '合成备注', inboundIds: [1, 2],
-    privateKey: 'fixture-only', totalGB: 10 ** 9, traffic: { up: 1000, down: 2000 } },
+  { id: 1, email: 'fixture-alex', enable: true, subId: 'fixture-sub', comment: '合成备注', inboundIds: [1, 2, 3, 4],
+    privateKey: 'fixture-only', uuid: '01234567-89ab-4cde-8f01-23456789abcd', password: 'fixture-only',
+    totalGB: 10 ** 9, traffic: { up: 1000, down: 2000 } },
   { id: 2, email: 'fixture-bao', enable: false, inboundIds: [], totalGB: 0 },
 ];
 const inbound = { id: 1, tag: 'fixture-in', remark: '合成入站', protocol: 'vless', port: 4101, enable: true };
 const wireguard = { id: 2, tag: 'fixture-wg', remark: '合成 WireGuard', protocol: 'wireguard', port: 51820, enable: true };
+const amnezia = { id: 3, tag: 'fixture-awg', remark: '合成 AmneziaWG', protocol: 'amneziawg', port: 51821, enable: true };
+const tuic = { id: 4, tag: 'fixture-tuic', remark: '合成 TUIC', protocol: 'tuic', port: 8443, enable: true };
 const at = Date.UTC(2026, 10, 20);
 const usage = {
   lifetimeDown: 5000, lifetimeUp: 3500, currentDown: 2000, currentUp: 1000,
@@ -39,6 +42,9 @@ try {
     let adjustAttempts = 0;
     let deviceUpdates = 0;
     let deviceName = 'fixture-tablet';
+    let happEnabled = false;
+    let happAttempts = 0;
+    let deferredShareLinks;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -57,16 +63,33 @@ try {
           email.includes(search) && (!filter || (filter === 'deactive' && !enable)));
         obj = { items, total: records.length, filtered: items.length, page: 1, pageSize: 25, summary, groups: ['合成分组'] };
       } else if (key === 'inbounds/options') {
-        obj = [inbound, wireguard];
+        obj = [inbound, wireguard, amnezia, tuic];
       } else if (key === 'setting/defaultSettings') {
-        obj = { pageSize: 25, subEnable: true, subURI: 'https://subscription.example.invalid/' };
+        obj = { pageSize: 25, subEnable: true, subURI: 'https://subscription.example.invalid/',
+          subJsonEnable: true, subJsonURI: 'https://subscription.example.invalid/json/', happLinkEnable: happEnabled };
       } else if (key.startsWith('clients/get/')) {
         const client = records.find(({ email }) => email === decodeURIComponent(key.split('/').at(-1)));
         obj = { client, inboundIds: client?.inboundIds ?? [] };
+      } else if (key === 'clients/subLinks/fixture-sub') {
+        if (deferredShareLinks) await deferredShareLinks;
+        obj = ['vless://01234567-89ab-4cde-8f01-23456789abcd@fixture.example.invalid:443#fixture-link'];
+      } else if (key === 'clients/happLink/1') {
+        happAttempts += 1;
+        success = happAttempts !== 1;
+        obj = { encryptedLink: 'happ://crypt5/' + (happAttempts > 2 ? 'x'.repeat(3000) : 'synthetic-only') };
       } else if (key === 'clients/onlines') {
         obj = summary.online;
       } else if (key === 'clients/usageHistory/fixture-alex') {
         obj = usage;
+      } else if (key === 'clients/renewalPreview') {
+        const { resetWeekday } = request.postDataJSON();
+        assert.equal(resetWeekday, 1);
+        obj = {
+          canRenew: true, delayedStart: false, renewals: 1, suggestedExpiryTime: at,
+          suggestedExpiry: '2026-11-20T08:00:00+08:00', timeZone: 'Asia/Hong_Kong',
+          nextExpiry: '2026-12-22T20:30:00+08:00', renewAt: '2026-12-15T00:00:00+08:00',
+          validThrough: '2026-12-15T20:30:00+08:00',
+        };
       } else if (key === 'clients/ips/fixture-alex') {
         obj = [{ ip: '2001:db8::1', time: '2026-11-20 08:00', node: '合成节点' }];
       } else if (key === 'clients/hwids/fixture-alex') {
@@ -156,7 +179,8 @@ try {
       assert.equal(await target.locator('table, .ant-collapse, .ant-tabs, .ant-popover, .ant-segmented').count(), 0);
       assert.ok(await target.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
       for (const entry of await target.locator('.vela-client-mobile-entry').all()) {
-        assert.ok((await entry.boundingBox()).height >= 52);
+        const height = (await entry.boundingBox()).height;
+        assert.ok(height >= (await entry.locator('small').count() ? 68 : 52));
       }
     };
     const assertFooterAlignment = async () => {
@@ -320,7 +344,37 @@ try {
       ['调整', 'bulk-adjust'], ['订阅链接', 'bulk-links']]) {
       await surface.getByRole('button', { name, exact: true }).click();
       await route(task);
-      await surface.getByRole('heading').waitFor();
+      await surface.getByRole('heading', { level: 1 }).waitFor();
+      if (task === 'bulk-attach' || task === 'bulk-detach') {
+        const choices = surface.locator('[data-client-inbound-choices]');
+        await assertMobilePage(choices);
+        assert.equal(await choices.getByRole('combobox').count(), 0);
+        const search = choices.getByRole('searchbox');
+        await search.fill('Amnezia');
+        await search.blur();
+        await choices.getByRole('button', { name: '合成 AmneziaWG' }).click();
+        assert.equal(await choices.getByRole('button', { name: '合成 AmneziaWG' }).getAttribute('aria-pressed'), 'true');
+        assert.equal(await choices.getByRole('button', { name: '合成 TUIC' }).count(), 0);
+        await capture(task);
+      }
+      if (task === 'bulk-group') {
+        const group = surface.locator('[data-client-bulk-group]');
+        await assertMobilePage(group);
+        await group.getByRole('button', { name: '合成分组' }).click();
+        assert.equal(await group.getByRole('textbox').inputValue(), '合成分组');
+        await group.getByRole('textbox').fill('新分组');
+        await group.getByRole('textbox').blur();
+        await capture(task);
+      }
+      if (task === 'bulk-links') {
+        await surface.getByText('fixture-alex', { exact: true }).waitFor();
+        await surface.getByRole('button', { name: '全部复制', exact: true }).waitFor();
+        assert.equal(await surface.locator('table').count(), 0);
+        const linksFile = page.waitForEvent('download');
+        await surface.getByRole('button', { name: '下载', exact: true }).click();
+        assert.match((await linksFile).suggestedFilename(), /^sub-links-.*\.txt$/);
+        await capture(task);
+      }
       if (task === 'bulk-adjust') {
         const directory = surface.locator('[data-client-adjust="directory"]');
         await assertMobilePage(directory);
@@ -398,6 +452,13 @@ try {
     await capture('edit-basics');
     await expires.scrollIntoViewIfNeeded();
     await capture('edit-expiry');
+    await surface.locator('[id^="client-renewal-mode-"]').click();
+    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('日历周', { exact: true }).click();
+    const renewalPreview = surface.locator('[data-client-renewal]');
+    await assertMobilePage(renewalPreview);
+    await renewalPreview.getByText('本期有效至', { exact: true }).waitFor();
+    await renewalPreview.scrollIntoViewIfNeeded();
+    await capture('edit-renewal');
     await back();
     for (const item of await categories.all()) {
       await item.click();
@@ -433,6 +494,17 @@ try {
       await assertMobilePage(section);
       await capture(`detail-${key}`);
       if (key === 'links') {
+        await section.getByRole('button', { name: /AmneziaWG 配置/ }).click();
+        const amneziaConfig = surface.locator('pre');
+        await amneziaConfig.waitFor();
+        assert.match(await amneziaConfig.textContent(), /\[Interface\]/);
+        await capture('detail-amnezia');
+        await surface.getByRole('button', { name: '二维码', exact: true }).click();
+        await surface.locator('.vela-mobile-qr svg').first().waitFor();
+        await back();
+        await surface.locator('pre').waitFor();
+        await back();
+        await section.waitFor();
         await section.getByRole('button', { name: '二维码', exact: true }).first().click();
         await surface.locator('canvas, svg[role="img"]').first().waitFor();
         await back();
@@ -472,10 +544,40 @@ try {
     }
     await back();
     await route('record');
+    let finishShareLinks;
+    deferredShareLinks = new Promise((resolve) => { finishShareLinks = resolve; });
     await surface.locator('.vela-client-action').nth(2).click();
     await route('qr');
     const codes = surface.locator('[data-client-qr="list"]');
     await assertMobilePage(codes);
+    await codes.getByRole('button', { name: /TUIC 配置/ }).click();
+    await surface.getByRole('heading', { name: /TUIC 配置/ }).waitFor();
+    const lateLinks = page.waitForResponse((response) => response.url().endsWith('/clients/subLinks/fixture-sub'));
+    finishShareLinks();
+    deferredShareLinks = undefined;
+    await lateLinks;
+    await surface.getByRole('heading', { name: /TUIC 配置/ }).waitFor();
+    await surface.locator('.vela-mobile-qr .qr-code svg').waitFor();
+    await capture('qr-tuic');
+    const configDownload = page.waitForEvent('download');
+    await surface.getByRole('button', { name: '下载', exact: true }).click();
+    assert.match((await configDownload).suggestedFilename(), /\.yaml$/);
+    await back();
+    await codes.getByRole('button', { name: /AmneziaWG 配置/ }).click();
+    await surface.getByRole('heading', { name: /AmneziaWG 配置/ }).waitFor();
+    await surface.locator('.vela-mobile-qr .qr-code svg').waitFor();
+    await capture('qr-amnezia');
+    await back();
+    await codes.getByRole('button', { name: /WireGuard 配置/ }).click();
+    await surface.locator('.vela-mobile-qr .qr-code svg').waitFor();
+    await back();
+    await codes.getByRole('button', { name: /fixture-link/ }).click();
+    await surface.locator('.vela-mobile-qr .qr-code svg').waitFor();
+    await back();
+    await codes.getByRole('button', { name: /JSON/ }).click();
+    await surface.locator('.vela-mobile-qr .qr-code svg').waitFor();
+    await back();
+    await codes.waitFor();
     await capture('qr');
     await codes.getByRole('button').first().click();
     await assertMobilePage(surface.locator('[data-client-qr="code"]'));
@@ -490,6 +592,12 @@ try {
     await surface.getByRole('button', { name: 'Happ 加密链接' }).click();
     await surface.getByRole('button', { name: '前往设置' }).waitFor();
     await capture('qr-disabled');
+    await surface.getByRole('button', { name: '前往设置' }).click();
+    await page.waitForURL((url) => url.pathname === '/panel/settings' && url.searchParams.get('subscriptionTab') === 'happ');
+    await page.goBack();
+    await route('qr');
+    await surface.locator('[data-client-subscription-qr="happ"]').waitFor();
+    await surface.getByRole('button', { name: '前往设置' }).waitFor();
     await back();
     await codes.waitFor();
     await back();
@@ -539,6 +647,33 @@ try {
     ]);
     await route('bulk-actions');
     assert.equal(adjustAttempts, 2);
+
+    happEnabled = true;
+    await page.goto(origin + '/panel/clients');
+    await rows.getByText('fixture-alex').click();
+    await route('record');
+    await surface.getByRole('button', { name: '二维码', exact: true }).click();
+    await route('qr');
+    await codes.getByRole('button').first().click();
+    await surface.getByRole('button', { name: 'Happ 加密链接' }).click();
+    const happ = surface.locator('[data-client-subscription-qr="happ"]');
+    await happ.getByRole('alert').waitFor();
+    await capture('happ-error');
+    await happ.getByRole('button', { name: '重试', exact: true }).click();
+    await happ.locator('.qr-code svg').waitFor();
+    await assertMobilePage(happ);
+    await surface.getByRole('button', { name: 'Happ 加密链接' }).click();
+    assert.equal(happAttempts, 2);
+    await happ.locator('.qr-code svg').waitFor();
+    await capture('happ-enabled');
+    await happ.getByRole('button', { name: '重新生成', exact: true }).click();
+    await happ.getByRole('button', { name: '复制', exact: true }).waitFor();
+    assert.equal(await happ.locator('.qr-code svg').count(), 0);
+    await capture('happ-copy-only');
+    await back();
+    await codes.getByRole('button').first().click();
+    await surface.locator('[data-client-subscription-qr="standard"]').waitFor();
+    assert.equal(happAttempts, 3);
     assert.deepEqual(errors, []);
     await context.close();
   }

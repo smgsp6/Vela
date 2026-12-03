@@ -739,26 +739,6 @@ html[data-vela-keyboard] .vela-client-batch-bar {
   visibility: hidden;
 }
 
-.vela-client-settings-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  min-block-size: 52px;
-  padding: 8px 14px;
-  border: 0;
-  background: transparent;
-  color: var(--vi-text);
-  font: inherit;
-  font-size: 17px;
-  text-align: start;
-}
-
-.vela-client-settings-row + .vela-client-settings-row {
-  border-top: 1px solid var(--vi-border);
-}
-
 .vela-client-task-body,
 .vela-client-filter-fields {
   min-inline-size: 0;
@@ -814,6 +794,10 @@ html[data-vela-keyboard] .vela-client-batch-bar {
 
 .vela-client-subpage .vela-mobile-panel-footer > button:disabled {
   color: var(--vi-disabled);
+}
+
+.vela-client-subpage .vela-mobile-panel-footer > button[data-danger]:not(:disabled) {
+  color: var(--vi-danger);
 }
 
 html[data-vela-keyboard] .vela-client-subpage .vela-mobile-bottom-bar {

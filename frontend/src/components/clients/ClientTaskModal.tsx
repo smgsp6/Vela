@@ -27,6 +27,7 @@ export default function ClientTaskModal({ detail, scrollKey, ...props }: ClientT
         (props.onOk && (
           <button
             type="button"
+            data-danger={props.okButtonProps?.danger || undefined}
             aria-busy={submitting || undefined}
             disabled={submitting || props.okButtonProps?.disabled}
             onClick={() => {

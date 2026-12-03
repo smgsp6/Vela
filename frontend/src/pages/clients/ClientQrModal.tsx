@@ -112,10 +112,13 @@ function SubscriptionQrPresentation({
 }: SubscriptionQrPresentationProps) {
   const { t } = useTranslation();
   const showHappQr = canRenderHappQr(happLink);
+  const errorText = happError === 'too_long'
+    ? t('pages.clients.happLinkSourceTooLong')
+    : t('pages.clients.happLinkErrorHint', { dashboard: t('menu.dashboard'), logs: t('pages.index.logs') });
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {mobile ? (
+  if (mobile) {
+    return (
+      <div data-client-subscription-qr={variant}>
         <div className="vela-client-qr-options" role="group" aria-label={t('subscription.title')}>
           <button type="button" aria-pressed={variant === 'standard'} onClick={() => onVariantChange('standard')}>
             {t('pages.clients.qrStandard')}
@@ -124,7 +127,43 @@ function SubscriptionQrPresentation({
             {!happLinkEnabled && <LockOutlined aria-hidden />} {t('pages.clients.happLinkOptionLabel')}
           </button>
         </div>
-      ) : <Segmented<QrVariant>
+        {variant === 'standard' ? (
+          <QrPanel value={standardLink} remark={remark} mobilePage />
+        ) : !happLinkEnabled ? (
+          <div className="vela-client-mobile-stack">
+            <div>
+              <p className="vela-client-mobile-hint">{t('pages.clients.happLinkDisabledTitle')}</p>
+              <p className="vela-client-mobile-hint">{t('pages.clients.happLinkDisabledDescription')}</p>
+            </div>
+            <ClientMobileEntry icon={<LockOutlined />} onClick={onOpenHappSettings}>
+              {t('pages.clients.happLinkSettingsAction')}
+            </ClientMobileEntry>
+          </div>
+        ) : (
+          <div>
+            <p className="vela-client-mobile-hint">{t('pages.clients.happLinkDisclosure')}</p>
+            {happLoading && <p className="vela-client-mobile-hint" role="status">{t('loading')}</p>}
+            {happError && <p className="vela-client-mobile-hint vela-client-mobile-error" role="alert">{errorText}</p>}
+            {happLink && (
+              <>
+                {!showHappQr && <p className="vela-client-mobile-hint">{t('pages.clients.happLinkQrTooLong')}</p>}
+                <QrPanel value={happLink} remark={remark} showQr={showHappQr} mobilePage />
+              </>
+            )}
+            {(happLink || happError === 'unavailable') && (
+              <ClientMobileEntry next={false} onClick={onRegenerate}>
+                {happError ? t('pages.clients.happLinkRetry') : t('regenerate')}
+              </ClientMobileEntry>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <Segmented<QrVariant>
         block
         value={variant}
         options={[
@@ -142,9 +181,9 @@ function SubscriptionQrPresentation({
           },
         ]}
         onChange={onVariantChange}
-      />}
+      />
       {variant === 'standard' ? (
-        <QrPanel value={standardLink} remark={remark} mobilePage={mobile} />
+        <QrPanel value={standardLink} remark={remark} />
       ) : !happLinkEnabled ? (
         <Empty
           image={<LockOutlined aria-hidden style={{ fontSize: 40, opacity: 0.45 }} />}
@@ -190,21 +229,14 @@ function SubscriptionQrPresentation({
                       title={t('pages.clients.happLinkQrTooLong')}
                     />
                   ) : null}
-                  <QrPanel value={happLink} remark={remark} showQr={showHappQr} mobilePage={mobile} />
+                  <QrPanel value={happLink} remark={remark} showQr={showHappQr} />
                 </>
               ) : null}
               {happError ? (
                 <Alert
                   type="error"
                   showIcon
-                  title={
-                    happError === 'too_long'
-                      ? t('pages.clients.happLinkSourceTooLong')
-                      : t('pages.clients.happLinkErrorHint', {
-                          dashboard: t('menu.dashboard'),
-                          logs: t('pages.index.logs'),
-                        })
-                  }
+                  title={errorText}
                 />
               ) : null}
             </div>
@@ -252,6 +284,9 @@ function ClientQrModalContent({
 }: ClientQrModalProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const clientTask = useContext(ClientTaskScope);
+  const code = useClientDetail('code');
+  const [visitedCodes, setVisitedCodes] = useState<string[]>([]);
   const [links, setLinks] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -265,7 +300,8 @@ function ClientQrModalContent({
   const clientId = client?.id;
   const clientSubId = subId ?? '';
   const happLinkEnabled = subSettings.happLinkEnable === true;
-  const [variant, setVariant] = useState<QrVariant>('standard');
+  const [desktopVariant, setDesktopVariant] = useState<QrVariant>('standard');
+  const variant = clientTask ? code.detail === 'subscription-happ' ? 'happ' : 'standard' : desktopVariant;
   const [happAttempt, setHappAttempt] = useState(0);
   const [happLink, setHappLink] = useState('');
   const [happLoading, setHappLoading] = useState(false);
@@ -277,9 +313,10 @@ function ClientQrModalContent({
     clientId > 0 &&
     !!clientSubId &&
     !!subLink;
+  const happPageActive = !clientTask || code.detail === 'subscription-happ';
 
   useEffect(() => {
-    if (!open || variant !== 'happ' || !canGenerateHapp) return;
+    if (!open || !happPageActive || variant !== 'happ' || !canGenerateHapp) return;
 
     let cancelled = false;
 
@@ -314,17 +351,19 @@ function ClientQrModalContent({
       // A retired generation must never replace the QR for a newer modal scope.
       cancelled = true;
     };
-  }, [open, variant, clientId, clientSubId, subLink, happAttempt, canGenerateHapp]);
+  }, [open, happPageActive, variant, clientId, clientSubId, subLink, happAttempt, canGenerateHapp]);
 
   const selectVariant = useCallback(
     (nextVariant: QrVariant) => {
+      if (nextVariant === variant) return;
       const generateHapp = nextVariant === 'happ' && happLinkEnabled;
-      setVariant(nextVariant);
+      if (clientTask) code.openDetail(nextVariant === 'happ' ? 'subscription-happ' : 'subscription');
+      else setDesktopVariant(nextVariant);
       setHappLink('');
       setHappLoading(generateHapp && canGenerateHapp);
       setHappError(generateHapp && !canGenerateHapp ? 'unavailable' : null);
     },
-    [canGenerateHapp, happLinkEnabled],
+    [canGenerateHapp, clientTask, code, happLinkEnabled, variant],
   );
 
   const regenerateHappLink = useCallback(() => {
@@ -335,8 +374,6 @@ function ClientQrModalContent({
     setHappAttempt((attempt) => attempt + 1);
   }, [canGenerateHapp]);
 
-  const clientTask = useContext(ClientTaskScope);
-  const code = useClientDetail('code');
   const openHappSettings = useCallback(() => {
     // This path only exposes the operator gate; authorization and saving remain explicit in Settings.
     if (!clientTask) onOpenChange(false);
@@ -408,7 +445,7 @@ function ClientQrModalContent({
     setSyncedSubId(openSubId);
     setLinks([]);
     setLoading(!!openSubId);
-    setVariant('standard');
+    setDesktopVariant('standard');
     setHappLink('');
     setHappLoading(false);
     setHappError(null);
@@ -437,7 +474,7 @@ function ClientQrModalContent({
   const [activeKey, setActiveKey] = useState<string[]>([]);
 
   const items = useMemo(() => {
-    const out: { key: string; label: React.ReactNode; children: React.ReactNode }[] = [];
+    const out: { key: string; label: React.ReactNode; detail?: string; children: React.ReactNode }[] = [];
     if (subLink) {
       out.push({
         key: 'sub',
@@ -448,7 +485,7 @@ function ClientQrModalContent({
             standardLink={subLink}
             remark={`${client?.email || ''} — ${t('subscription.title')}`}
             happLink={happLink}
-            happLoading={happLoading}
+            happLoading={happLoading || (clientTask && variant === 'happ' && canGenerateHapp && !happLink && !happError)}
             happError={happError}
             happLinkEnabled={happLinkEnabled}
             mobile={clientTask}
@@ -469,7 +506,9 @@ function ClientQrModalContent({
     links.forEach((link, idx) => {
       const parts = parseLinkParts(link);
       const meta = parts ? linkMetaText(parts) : '';
-      const label: React.ReactNode = parts ? (
+      const label: React.ReactNode = clientTask
+        ? parts?.remark || parts?.protocol || `${t('pages.clients.link')} ${idx + 1}`
+        : parts ? (
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <LinkTags parts={parts} />
           {meta && <span style={{ opacity: 0.6, fontSize: 12 }}>({meta})</span>}
@@ -480,6 +519,7 @@ function ClientQrModalContent({
       out.push({
         key: `l${idx}`,
         label,
+        detail: parts ? [parts.protocol, parts.network, parts.security, parts.port].filter(Boolean).join(' · ') : undefined,
         children: (
           <QrPanel
             mobilePage={clientTask}
@@ -502,7 +542,8 @@ function ClientQrModalContent({
       );
       out.push({
         key: `wg-config-${inbound.id}-${deviceId}-${endpoint}`,
-        label,
+        label: clientTask ? t('pages.clients.wireguardConfig') : label,
+        detail: meta.label,
         children: (
           <QrPanel
             mobilePage={clientTask}
@@ -529,7 +570,8 @@ function ClientQrModalContent({
       );
       out.push({
         key: `awg-config-${inbound.id}-${endpoint}`,
-        label,
+        label: clientTask ? t('pages.clients.amneziaWgConfig') : label,
+        detail: meta.label,
         children: <QrPanel value={text} remark={meta.qrRemark} downloadName={meta.fileName} mobilePage={clientTask} />,
       });
     });
@@ -538,7 +580,7 @@ function ClientQrModalContent({
       const multi = tuicConfigs.length > 1 ? endpoint : '';
       out.push({
         key: `tuic-config-${endpoint}`,
-        label: (
+        label: clientTask ? t('pages.clients.tuicConfig') : (
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Tag color="orange" style={{ margin: 0 }}>
               {t('pages.clients.tuicConfig')}
@@ -546,6 +588,7 @@ function ClientQrModalContent({
             {multi && <span style={{ opacity: 0.85, fontSize: 12 }}>{multi}</span>}
           </span>
         ),
+        detail: multi || undefined,
         children: (
           <QrPanel
             mobilePage={clientTask}
@@ -561,6 +604,7 @@ function ClientQrModalContent({
     subLink,
     subJsonLink,
     clientTask,
+    canGenerateHapp,
     variant,
     happLink,
     happLoading,
@@ -584,7 +628,24 @@ function ClientQrModalContent({
     setSyncedFirstKey(firstKey);
     setActiveKey(firstKey ? [firstKey] : []);
   }
-  const selectedCode = code.detail !== null && /^\d+$/.test(code.detail) ? items[Number(code.detail)] : undefined;
+  const selectedKey = code.detail === 'subscription' || code.detail === 'subscription-happ' ? 'sub'
+    : code.detail && /^\d+$/.test(code.detail) ? visitedCodes[Number(code.detail)] : undefined;
+  const selectedCode = items.find(({ key }) => key === selectedKey);
+
+  function openCode(key: string) {
+    if (key === 'sub') {
+      selectVariant('standard');
+      code.openDetail('subscription');
+      return;
+    }
+    // Keep endpoint labels in component state and use an opaque number in the URL.
+    const index = visitedCodes.indexOf(key);
+    if (index !== -1) code.openDetail(String(index));
+    else {
+      setVisitedCodes([...visitedCodes, key]);
+      code.openDetail(String(visitedCodes.length));
+    }
+  }
 
   return (
     <ClientTaskModal
@@ -597,7 +658,7 @@ function ClientQrModalContent({
       scrollKey={clientTask ? code.detail ?? 'codes' : undefined}
     >
       <Spin aria-live="off" spinning={loading}>
-        {!client?.subId && !loading && (
+        {!client?.subId && !loading && (!clientTask || !hasAnything) && (
           <div style={{ padding: 24, textAlign: 'center', opacity: 0.6 }}>
             {t('pages.clients.noSubId')}
           </div>
@@ -610,13 +671,19 @@ function ClientQrModalContent({
         {hasAnything && (clientTask ? (
           selectedCode ? (
             <div className="vela-client-mobile-stack" data-client-qr="code">
-              <ClientMobileGroup title={selectedCode.label}>{selectedCode.children}</ClientMobileGroup>
+              <ClientMobileGroup title={selectedCode.label}>
+                {selectedCode.detail && <p className="vela-client-mobile-hint">{selectedCode.detail}</p>}
+                {selectedCode.children}
+              </ClientMobileGroup>
             </div>
+          ) : code.detail !== null ? (
+            <p className="vela-client-mobile-hint" role="status">{t('pages.clients.noLinks')}</p>
           ) : (
             <div data-client-qr="list">
               <ClientMobileGroup>
-                {items.map((item, index) => (
-                  <ClientMobileEntry key={item.key} icon={<QrcodeOutlined />} onClick={() => code.openDetail(String(index))}>
+                {items.map((item) => (
+                  <ClientMobileEntry key={item.key} icon={<QrcodeOutlined />} detail={item.detail}
+                    onClick={() => openCode(item.key)}>
                     {item.label}
                   </ClientMobileEntry>
                 ))}

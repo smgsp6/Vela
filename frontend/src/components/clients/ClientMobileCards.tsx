@@ -41,6 +41,8 @@ export function ClientMobileEntry({
   children,
   detail,
   icon,
+  endIcon,
+  pressed,
   onClick,
   disabled,
   danger = false,
@@ -50,6 +52,8 @@ export function ClientMobileEntry({
   children: ReactNode;
   detail?: ReactNode;
   icon?: ReactNode;
+  endIcon?: ReactNode;
+  pressed?: boolean;
   onClick: () => void;
   disabled?: boolean;
   danger?: boolean;
@@ -62,6 +66,7 @@ export function ClientMobileEntry({
       className="vela-client-mobile-entry"
       data-danger={danger || undefined}
       data-client-section={section}
+      aria-pressed={pressed}
       disabled={disabled}
       onClick={onClick}
     >
@@ -75,6 +80,7 @@ export function ClientMobileEntry({
         {detail && <small>{detail}</small>}
       </span>
       {next && <RightOutlined aria-hidden className="vela-client-mobile-chevron" />}
+      {endIcon && <span className="vela-client-mobile-entry-icon" aria-hidden>{endIcon}</span>}
     </button>
   );
 }

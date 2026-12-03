@@ -396,9 +396,9 @@ export default function ClientsPage() {
     if (!task) listScroll.current = listViewport.current?.scrollTop ?? null;
     void navigate('/clients/actions/' + next, { state: { fromClients: true, email } });
   }, [navigate, task]);
-  const openDialog = useCallback((next: ClientTask, setOpen: (open: boolean) => void) => {
+  const openDialog = useCallback((next: ClientTask, setOpen: (open: boolean) => void, email?: string) => {
     setOpen(true);
-    if (isMobile) openClientTask(next);
+    if (isMobile) openClientTask(next, email);
   }, [isMobile, openClientTask]);
 
   const closeClientTask = useCallback(() => {
@@ -492,6 +492,7 @@ export default function ClientsPage() {
   const [infoClient, setInfoClient] = useState<ClientRecord | null>(null);
   const [qrOpen, setQrOpen] = useState(false);
   const [qrClient, setQrClient] = useState<ClientRecord | null>(null);
+  const [unavailableQrEmail, setUnavailableQrEmail] = useState<string | null>(null);
   const [viewingTunnelAllowedIPs, setViewingTunnelAllowedIPs] = useState<Record<number, string>>(
     {},
   );
@@ -864,10 +865,30 @@ export default function ClientsPage() {
       if (entry.current !== origin) return;
       setQrClient(full ? { ...row, ...full.client, inboundIds: full.inboundIds } : row);
       setViewingTunnelAllowedIPs(full?.tunnelAllowedIPs ?? {});
-      openDialog('qr', setQrOpen);
+      openDialog('qr', setQrOpen, row.email);
     },
     [hydrate, openDialog],
   );
+
+  const resumeQrEmail = task === 'qr' ? taskState?.email : undefined;
+  const resumingQr = Boolean(resumeQrEmail && qrClient?.email !== resumeQrEmail && unavailableQrEmail !== resumeQrEmail);
+  useEffect(() => {
+    if (!resumingQr || !resumeQrEmail) return;
+    let active = true;
+    void hydrate(resumeQrEmail).then((full) => {
+      if (!active) return;
+      if (full) {
+        setQrClient({ ...full.client, inboundIds: full.inboundIds });
+        setViewingTunnelAllowedIPs(full.tunnelAllowedIPs ?? {});
+        setQrOpen(true);
+      } else {
+        setUnavailableQrEmail(resumeQrEmail);
+      }
+    }, () => {
+      if (active) setUnavailableQrEmail(resumeQrEmail);
+    });
+    return () => { active = false; };
+  }, [hydrate, resumeQrEmail, resumingQr]);
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefreshClick = useCallback(async () => {
@@ -2262,6 +2283,10 @@ export default function ClientsPage() {
                     <FilterDrawer open onOpenChange={closeClientTask} filters={filters} onChange={setFilters}
                       inbounds={inbounds} protocols={protocolOptions} groups={groupOptions} nodes={nodes} />
                   </LazyMount>
+                ) : resumingQr ? (
+                  <MobilePanelSurface mode="screen" title={t('qrCode')} onClose={closeClientTask}>
+                    <PanelLoading />
+                  </MobilePanelSurface>
                 ) : clientActionTasks.includes(task ?? '') ? actionPage : dialogTasks.has(task ?? '') ? (
                   <LazyMount when fallback={<PanelLoading />}>{taskDialogs}</LazyMount>
                 ) : (

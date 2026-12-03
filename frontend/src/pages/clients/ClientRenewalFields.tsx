@@ -1,10 +1,12 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Col, Form, InputNumber, Row, Select, Space, Typography } from 'antd';
 
 import { FormField } from '@/components/form/rhf';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import { ClientTaskScope } from '@/components/clients/ClientTaskModal';
 import { ClientRenewalPreviewSchema } from '@/generated/zod';
 import { HttpUtil } from '@/utils';
 import type { ClientFormValues } from '@/schemas/client';
@@ -41,6 +43,7 @@ export default function ClientRenewalFields({
   setExpiry: (expiry: number) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const mobile = useContext(ClientTaskScope);
   const formId = useId();
   const modeId = 'client-renewal-mode-' + formId;
   const { control, setValue } = useFormContext<RenewalFields>();
@@ -89,6 +92,41 @@ export default function ClientRenewalFields({
     setValue('resetDay', next === 'monthly' ? Math.max(1, resetDay || 0) : 0);
     setValue('resetWeekday', next === 'weekly' ? Math.max(1, resetWeekday || 0) : 0);
   }
+  const scheduleHint = mode === 'interval' ? t('pages.clients.renewIntervalDesc')
+    : mode === 'weekly' ? t('pages.clients.renewWeeklyDesc') : t('pages.clients.renewScheduleDesc');
+  const previewTitle = preview ? t('pages.clients.renewPreview', {
+    zone: preview.timeZone === 'Local' ? t('pages.clients.renewServerLocal') : preview.timeZone,
+  }) : undefined;
+  const mobilePreview = (
+    <div className="vela-client-mobile-stack vela-client-renewal-preview" data-client-renewal>
+      <ClientMobileGroup title={previewTitle}>
+        <p className="vela-client-mobile-hint">{scheduleHint}</p>
+        {query.isError && request === debounced && (
+          <p className="vela-client-mobile-hint vela-client-mobile-error" role="status">{t('pages.clients.renewPreviewError')}</p>
+        )}
+        {preview && <p className="vela-client-mobile-hint">{t('pages.clients.renewPreviewHint')}</p>}
+        {preview && (delayedStart || preview.delayedStart) ? (
+          <p className="vela-client-mobile-hint">{t('pages.clients.renewFirstUse')}</p>
+        ) : preview && expiryTime === 0 ? (
+          <>
+            <p className="vela-client-mobile-hint">{t('pages.clients.renewNeedsExpiry')}</p>
+            {preview.suggestedExpiryTime > 0 && (
+              <ClientMobileEntry next={false} detail={<RenewalDate value={preview.suggestedExpiry} />}
+                onClick={() => setExpiry(preview.suggestedExpiryTime)}>{t('pages.clients.renewSetExpiry')}</ClientMobileEntry>
+            )}
+          </>
+        ) : preview && (
+          <>
+            <ClientMobileValue label={t('pages.clients.renewAt')}><RenewalDate value={preview.renewAt} /></ClientMobileValue>
+            <ClientMobileValue label={t('pages.clients.renewValidThrough')}><RenewalDate value={preview.validThrough} /></ClientMobileValue>
+            {preview.nextExpiry && <ClientMobileValue label={t('pages.clients.renewNextExpiry')}><RenewalDate value={preview.nextExpiry} /></ClientMobileValue>}
+            <p className="vela-client-mobile-hint">{t('pages.clients.renewPeriods', { count: preview.renewals })}</p>
+            {!preview.canRenew && <p className="vela-client-mobile-hint vela-client-mobile-error">{t('pages.clients.renewUnavailable')}</p>}
+          </>
+        )}
+      </ClientMobileGroup>
+    </div>
+  );
   return (
     <>
       <Row gutter={16}>
@@ -166,14 +204,10 @@ export default function ClientRenewalFields({
           </Col>
         )}
       </Row>
-      {mode !== 'none' && (
+      {mode !== 'none' && (mobile ? mobilePreview : (
         <>
           <Typography.Paragraph type="secondary">
-            {mode === 'interval'
-              ? t('pages.clients.renewIntervalDesc')
-              : mode === 'weekly'
-                ? t('pages.clients.renewWeeklyDesc')
-                : t('pages.clients.renewScheduleDesc')}
+            {scheduleHint}
           </Typography.Paragraph>
           {query.isError && request === debounced && (
             <Typography.Paragraph type="warning">
@@ -182,14 +216,7 @@ export default function ClientRenewalFields({
           )}
           {preview && (
             <Space orientation="vertical" size={4} style={{ width: '100%', marginBottom: 16 }}>
-              <Typography.Text>
-                {t('pages.clients.renewPreview', {
-                  zone:
-                    preview.timeZone === 'Local'
-                      ? t('pages.clients.renewServerLocal')
-                      : preview.timeZone,
-                })}
-              </Typography.Text>
+              <Typography.Text>{previewTitle}</Typography.Text>
               <Typography.Text type="secondary">
                 {t('pages.clients.renewPreviewHint')}
               </Typography.Text>
@@ -242,7 +269,7 @@ export default function ClientRenewalFields({
             </Space>
           )}
         </>
-      )}
+      ))}
     </>
   );
 }

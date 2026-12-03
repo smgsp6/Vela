@@ -53,6 +53,39 @@
   color: var(--vi-disabled);
 }
 
+.vela-client-mobile-entry[aria-pressed='true'] .vela-client-mobile-entry-icon {
+  color: var(--vi-link);
+}
+
+.vela-client-choice-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--vi-input-border);
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
+  color: var(--vi-muted);
+}
+
+.vela-client-choice-search:focus-within {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-client-choice-search input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: 16px;
+  outline: 0;
+}
+
 .vela-client-mobile-entry[data-danger]:not(:disabled),
 .vela-client-mobile-entry[data-danger]:not(:disabled) .vela-client-mobile-entry-icon {
   color: var(--vi-danger);
@@ -67,6 +100,10 @@
 
 .vela-client-mobile-entry-label:has(small) {
   padding-block: 6px;
+}
+
+.vela-client-mobile-entry:has(small) {
+  min-block-size: 68px;
 }
 
 .vela-client-mobile-entry-label small {
@@ -151,6 +188,14 @@
   font-size: 15px;
   line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.vela-client-mobile-error {
+  color: var(--vi-danger);
+}
+
+.vela-client-renewal-preview {
+  margin-block-end: var(--vela-list-spacing);
 }
 
 .vela-client-mobile-card > .vela-client-mobile-entry:not(:first-child) {

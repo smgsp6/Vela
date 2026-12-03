@@ -1,11 +1,12 @@
-import ClientTaskModal from '@/components/clients/ClientTaskModal';
-import { useMemo, useState } from 'react';
+import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import { useContext, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Select, Typography, message } from 'antd';
 
 import { SelectAllClearButtons, selectTagRender } from '@/components/form';
 import type { InboundOption } from '@/hooks/useClients';
 import { formatInboundLabel } from '@/lib/inbounds/label';
+import ClientMobileInboundChoices from './ClientMobileInboundChoices';
 import type { BulkDetachResult } from '@/schemas/client';
 
 const MULTI_USER_PROTOCOLS = new Set([
@@ -37,6 +38,7 @@ export default function BulkDetachInboundsModal({
   onSubmit,
 }: BulkDetachInboundsModalProps) {
   const { t } = useTranslation();
+  const mobile = useContext(ClientTaskScope);
   const [messageApi, messageContextHolder] = message.useMessage();
   const [targetIds, setTargetIds] = useState<number[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -98,6 +100,13 @@ export default function BulkDetachInboundsModal({
         </Typography.Paragraph>
         {targetOptions.length === 0 ? (
           <Alert type="info" showIcon title={t('pages.clients.detachFromInboundsNoTargets')} />
+        ) : mobile ? (
+          <ClientMobileInboundChoices
+            options={targetOptions}
+            value={targetIds}
+            onChange={setTargetIds}
+            label={t('pages.clients.detachFromInboundsTargets')}
+          />
         ) : (
           <>
             <SelectAllClearButtons

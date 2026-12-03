@@ -7,6 +7,9 @@ import { FormField } from '@/components/form/rhf';
 import FormSelect from '@/components/form/FormSelect';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import MobilePanelSurface, { MobilePanelPageContext } from '@/components/MobilePanelSurface';
+import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import { CheckOutlined } from '@ant-design/icons';
 
 type GroupFormValues = { group: string };
 
@@ -32,6 +35,7 @@ export default function BulkAddToGroupModal({
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const page = useContext(MobilePanelPageContext);
+  const clientTask = useContext(ClientTaskScope);
   const useMobileDialog = isMobile && Boolean(mobileRootClassName);
   const [messageApi, messageContextHolder] = message.useMessage();
   const [submitting, setSubmitting] = useState(false);
@@ -63,6 +67,33 @@ export default function BulkAddToGroupModal({
   const title = t('pages.clients.addToGroupTitle', { count });
   const close = () => onOpenChange(false);
   const disabled = !(group ?? '').trim();
+  if (clientTask) {
+    return (
+      <>
+        {messageContextHolder}
+        <ClientTaskModal open={open} title={title} onCancel={close} onOk={submit} okText={t('add')}
+          confirmLoading={submitting} okButtonProps={{ disabled }}>
+          <div className="vela-client-mobile-stack" data-client-bulk-group>
+            <label className="vela-client-choice-search">
+              <input aria-label={t('pages.clients.groupName')} placeholder={t('pages.clients.groupName')}
+                value={group ?? ''} onChange={(event) => methods.setValue('group', event.currentTarget.value)} />
+            </label>
+            {groups.length > 0 && (
+              <ClientMobileGroup title={t('pages.clients.group')}>
+                {groups.map((value) => (
+                  <ClientMobileEntry key={value} next={false} pressed={value === group}
+                    endIcon={value === group && <CheckOutlined />} onClick={() => methods.setValue('group', value)}>
+                    {value}
+                  </ClientMobileEntry>
+                ))}
+              </ClientMobileGroup>
+            )}
+          </div>
+        </ClientTaskModal>
+      </>
+    );
+  }
+
   const fields = (
     <FormProvider {...methods}>
       <Form layout="vertical">
