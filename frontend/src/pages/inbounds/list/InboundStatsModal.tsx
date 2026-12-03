@@ -65,7 +65,7 @@ export default function InboundStatsModal({
       footer={onReset ? <Button onClick={onReset}>{t('pages.inbounds.resetTraffic')}</Button> : null}
       width={360}
       centered
-      title={record ? `#${record.id} ${record.remark || ''}`.trim() : ''}
+      title={record ? record.remark?.trim() || String(record.id) : ''}
       onCancel={onClose}
       destroyOnHidden
     >

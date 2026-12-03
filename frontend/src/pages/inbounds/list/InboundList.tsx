@@ -15,6 +15,7 @@ import {
 } from 'antd';
 import Select from '@/components/form/FormSelect';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
+import { COUNTRY_FLAG_RE } from '@/lib/inbounds/label';
 import {
   PlusOutlined,
   CloseOutlined,
@@ -299,13 +300,16 @@ export default function InboundList({
           )}
           {visibleInbounds.map((record) => {
             const checked = selectedRowKeys.includes(record.id);
-            const name = record.remark || `#${record.id}`;
+            const name = record.remark || String(record.id);
+            const flagAtStart = name.match(COUNTRY_FLAG_RE);
+            const flag = flagAtStart?.index === 0 ? flagAtStart[0] : '';
+            const nameWithoutFlag = flag ? name.slice(flag.length).trimStart() : name;
             const remarks = hostRemarksByInboundId.get(record.id) ?? [];
             const copy = (
-              <span className="vela-inbound-phone-name-copy">
-                <strong title={name}>{name}<HostRemarksSuffix remarks={remarks} /></strong>
+              <span className="vela-inbound-phone-name-copy" data-has-flag={Boolean(flag) || undefined}>
+                {flag && <span className="vela-inbound-phone-flag">{flag}</span>}
+                <strong title={name}>{nameWithoutFlag}<HostRemarksSuffix remarks={remarks} /></strong>
                 <small>
-                  {record.remark && <span>#{record.id} ·</span>}
                   <span className="vela-inbound-phone-protocol" title={record.protocol}>
                     {String(record.protocol).toUpperCase()}
                   </span>

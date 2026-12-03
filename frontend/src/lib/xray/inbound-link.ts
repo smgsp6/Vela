@@ -1,6 +1,7 @@
 import { Base64, Wireguard } from '@/utils';
 import { effectiveMtu } from '@/lib/xray/amneziawg-obfuscation';
 import { AmneziaWGKeepAliveRangeSchema } from '@/schemas/primitives/keepalive';
+import { COUNTRY_FLAG_RE } from '@/lib/inbounds/label';
 
 import type { Inbound } from '@/schemas/api/inbound';
 import type { AmneziawgInboundSettings } from '@/schemas/protocols/inbound/amneziawg';
@@ -34,7 +35,6 @@ import { normalizeTuicCongestionController, resolveTuicServerSettings } from '@/
 type ForceTls = 'same' | 'tls' | 'none';
 const SHARE_HOSTNAME_RE =
   /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
-const COUNTRY_FLAG_RE = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
 
 // Format a host for interpolation into a URL authority. IPv6 literals are
 // wrapped in square brackets per RFC 3986; IPv4 and hostnames are left as-is.

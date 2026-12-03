@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CopyOutlined, RightOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import TrafficAmount from '@/components/utility/TrafficAmount';
+import { COUNTRY_FLAG_RE } from '@/lib/inbounds/label';
 import { SizeFormatter } from '@/utils';
 import './ClientMobileCards.css';
 
@@ -60,6 +61,9 @@ export function ClientMobileEntry({
   section?: string;
   next?: boolean;
 }) {
+  const flagMatch = !icon && typeof children === 'string' ? children.match(COUNTRY_FLAG_RE) : null;
+  const flag = flagMatch?.index === 0 ? flagMatch[0] : '';
+  const label = flag && typeof children === 'string' ? children.slice(flag.length).trimStart() : children;
   return (
     <button
       type="button"
@@ -75,8 +79,9 @@ export function ClientMobileEntry({
           {icon}
         </span>
       )}
+      {flag && <span className="vela-client-mobile-entry-icon">{flag}</span>}
       <span className="vela-client-mobile-entry-label">
-        <span>{children}</span>
+        <span>{label}</span>
         {detail && <small>{detail}</small>}
       </span>
       {next && <RightOutlined aria-hidden className="vela-client-mobile-chevron" />}

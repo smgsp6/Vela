@@ -802,6 +802,21 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   gap: 3px;
 }
 
+.vela-inbound-phone-name-copy[data-has-flag] {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 6px;
+}
+
+.vela-inbound-phone-flag {
+  grid-area: 1 / 1;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-phone-name-copy[data-has-flag] > :is(strong, small) {
+  grid-column: 2;
+}
+
 .vela-inbound-phone-name strong {
   overflow: hidden;
   color: var(--vi-text);

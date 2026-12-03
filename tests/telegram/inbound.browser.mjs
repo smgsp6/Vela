@@ -965,6 +965,9 @@ try {
     const rowCard = (row = 0) => rows.nth(row).locator('.vela-inbound-phone-name');
     const openRowActions = async (row = 0) => {
       if (await taskSurface.isVisible()) await closeTask();
+      const recordId = String(row + 1);
+      assert.equal(await rows.nth(row).getAttribute('data-inbound-id'), recordId);
+      assert.equal(await rowCard(row).getByText(new RegExp('^#?' + recordId + ' ·$')).count(), 0);
       await rowCard(row).click();
       await page.waitForURL(`**/panel/inbounds/actions/record-actions?id=${row + 1}`);
       await rowActions.waitFor();

@@ -1010,7 +1010,7 @@ export default function InboundsPage() {
     (taskName === 'import' && promptOpen);
   const taskIsOpen = (name: InboundTask, open: boolean) => open && (!isMobile || name === taskName);
   const mobileText = (key: string, defaultValue: string) => t(`pages.inbounds.mobile.${key}`, { defaultValue });
-  const recordName = rowActionsRecord?.remark || `#${rowActionsId}`;
+  const recordName = rowActionsRecord?.remark || String(rowActionsId ?? '');
   const isMultiUser = Boolean(rowActionsRecord && isInboundMultiUser(rowActionsRecord));
   const hasClients = Boolean(rowActionsRecord && clientCount[rowActionsRecord.id]?.clients);
   const runRecordAction = (key: RowAction) => {
@@ -1066,7 +1066,7 @@ export default function InboundsPage() {
             <div className="vela-inbound-operation-directory">
               <p className="vela-inbound-record-scope">
                 {!showingRowActions && <strong>{recordName}</strong>}
-                <span>#{rowActionsRecord.id} · {rowActionsRecord.protocol.toUpperCase()} · {rowActionsRecord.port}</span>
+                <span>{rowActionsRecord.protocol.toUpperCase()} · {rowActionsRecord.port}</span>
               </p>
               {showingRowActions && (
                 <>
