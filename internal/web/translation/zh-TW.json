@@ -1197,6 +1197,8 @@
       "remaining": "剩餘",
       "duration": "時長",
       "attachedInbounds": "關聯入站",
+      "noAttachedInbounds": "未關聯入站",
+      "inboundNameUnavailable": "名稱暫不可用",
       "selectInbound": "選擇一個或多個入站",
       "selectAllInbounds": "全選",
       "clearAllInbounds": "全部清除",

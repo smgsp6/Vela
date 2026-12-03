@@ -557,6 +557,27 @@
   font-size: 15px;
 }
 
+.vela-client-linked-inbounds {
+  display: flex;
+  align-items: baseline;
+  grid-column: 2;
+  gap: 6px;
+  margin-block-start: 4px;
+  min-inline-size: 0;
+  color: var(--vi-muted);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.vela-client-linked-inbounds > :first-child {
+  flex: none;
+}
+
+.vela-client-linked-inbounds > :last-child {
+  min-inline-size: 0;
+  color: var(--vi-text);
+}
+
 .vela-client-name-dot {
   position: relative;
   width: 8px;
@@ -573,8 +594,10 @@
 .vela-client-state {
   display: flex;
   align-items: center;
+  align-self: flex-start;
   gap: 8px;
   max-inline-size: 42%;
+  min-block-size: calc(var(--vela-list-font) * var(--vela-list-line-height));
   color: var(--vi-muted);
   font-size: 14px;
   text-align: end;

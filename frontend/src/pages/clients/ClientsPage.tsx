@@ -1605,6 +1605,9 @@ export default function ClientsPage() {
         {filteredClients.map((row) => {
           const bucket = clientBucket(row);
           const online = isOnline(row.email);
+          const linkedInbounds = row.inboundIds?.map((id) =>
+            inboundLabel(id) || t('pages.clients.inboundNameUnavailable'),
+          );
           const status = !row.enable ? t('disabled')
             : bucket === 'depleted' ? t('depleted') : bucket === 'expiring' ? t('depletingSoon')
             : online ? t('online') : t('pages.clients.offline');
@@ -1613,6 +1616,14 @@ export default function ClientsPage() {
               <span className="vela-client-name-dot" data-status-pulse={row.enable || undefined} aria-hidden />
               <strong>{row.email}</strong>
               {row.comment && <small>{row.comment}</small>}
+              <span className="vela-client-linked-inbounds">
+                {linkedInbounds?.length ? (
+                  <>
+                    <span>{t('pages.clients.attachedInbounds')}</span>
+                    <span>{linkedInbounds.join(' · ')}</span>
+                  </>
+                ) : t('pages.clients.noAttachedInbounds')}
+              </span>
             </span>
           );
           const speed = clientSpeed[row.email];
