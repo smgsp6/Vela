@@ -233,30 +233,6 @@
     white-space: normal;
   }
 
-  .vela-directory .vela-directory-stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px 8px;
-  }
-
-  .vela-directory .vela-directory-stats > .ant-col {
-    max-width: none;
-    width: auto;
-    padding: 0;
-  }
-
-  .vela-directory .vela-directory-stats > :first-child {
-    grid-column: 1 / -1;
-    border-bottom: 1px solid var(--vi-border);
-    padding-bottom: 11px;
-  }
-
-  .vela-directory .vela-directory-stats .summary-stat {
-    min-height: 44px;
-    margin: 0;
-    padding: 0;
-  }
-
   html body .vela-directory .vela-list-region > .ant-card {
     background: transparent;
     border: 0;

@@ -352,6 +352,9 @@ try {
     assert.deepEqual(statRows.slice(0, 3), Array(3).fill(statRows[0]));
     assert.deepEqual(statRows.slice(3), Array(3).fill(statRows[3]));
     assert.ok(statRows[3] > statRows[0]);
+    const summaryGap = await stats.evaluate((summary) =>
+      summary.nextElementSibling.getBoundingClientRect().top - summary.getBoundingClientRect().bottom);
+    assert.equal(summaryGap, 12);
     const sizes = await layout.locator('.vela-client-tools').evaluate((node) => {
       const [left, right] = Array.from(node.children, (child) => child.getBoundingClientRect());
       return { width: left.width, rightWidth: right.width, gap: right.left - left.right,
