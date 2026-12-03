@@ -1219,6 +1219,10 @@ try {
     const docs = page.locator('.api-docs-page');
     await docs.getByRole('button', { name: /Synthetic read-only query/ }).first().tap();
     await docs.locator('.parameters input:visible').first().waitFor();
+    const copyLink = docs.locator('.opblock.is-open .opblock-summary .view-line-link.copy-to-clipboard');
+    assert.deepEqual(await copyLink.evaluate((element) => [
+      element.getBoundingClientRect().width, getComputedStyle(element).transitionDuration,
+    ]), [24, '0s']);
     assert.ok(await auditKeyboardFields(docs, 'api-docs/query') > 0);
     await capture('management-api-docs-query');
 

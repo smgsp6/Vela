@@ -525,3 +525,12 @@
     background: var(--vi-selected);
   }
 }
+
+@media (max-width: 768px) and (hover: none) {
+  /* Keep the operation heading from rewrapping when a tap moves to a parameter. */
+  .api-docs-page .swagger-ui .opblock .opblock-summary .view-line-link.copy-to-clipboard {
+    width: 24px;
+    margin-inline: 5px;
+    transition: none;
+  }
+}
