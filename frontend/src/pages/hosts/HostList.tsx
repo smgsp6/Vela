@@ -1,6 +1,6 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Checkbox, Popover, Space, Switch, Table, Tag, Tooltip } from 'antd';
+import { Button, Card, Popover, Space, Switch, Table, Tag, Tooltip } from 'antd';
 import type { ColumnType } from 'antd/es/table';
 import {
   ArrowDownOutlined,
@@ -12,6 +12,9 @@ import {
   PlusOutlined,
 } from '@ant-design/icons';
 
+import { CheckOutlined, UnorderedListOutlined } from '@ant-design/icons';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import type { HostRecord } from '@/api/queries/useHostsQuery';
 import type { InboundOption } from '@/schemas/client';
 import { usePointerRowReorder, type PointerRowDrop } from '@/hooks/usePointerRowReorder';
@@ -88,6 +91,9 @@ export default function HostList(props: HostListProps) {
     onBulkEnable,
     onBulkDelete,
   } = props;
+
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [batch, setBatch] = useState(false);
 
   const inboundsMap = useMemo(() => {
     const map = new Map<number, InboundOption>();
@@ -345,103 +351,123 @@ export default function HostList(props: HostListProps) {
     </div>
   );
 
+  if (isMobile) {
+    const active = sorted.find((host) => host.groupId === detailId);
+    const activeIndex = sorted.findIndex((host) => host.groupId === detailId);
+    const chosen = selectedGroupIds.filter((id) => keys.includes(id));
+    return (
+      <div className="vela-client-mobile-stack">
+        {sorted.length ? (
+          <>
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<UnorderedListOutlined />} onClick={() => setBatch(true)}>
+                {t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}
+              </ClientMobileEntry>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              {sorted.map((host) => (
+                <ClientMobileEntry key={host.groupId} icon={<GlobalOutlined />}
+                  detail={host.serverDescription || host.hosts?.filter(Boolean).join(' · ')}
+                  onClick={() => setDetailId(host.groupId)}>
+                  {host.remark || host.groupId}
+                </ClientMobileEntry>
+              ))}
+            </ClientMobileGroup>
+          </>
+        ) : <p className="vela-management-note">{t('noData')}</p>}
+        {active && (
+          <MobilePanelSurface mode="screen" title={active.remark || active.groupId}
+            className="vela-management-task" onClose={() => setDetailId(null)}>
+            <div className="vela-client-mobile-stack">
+              <ClientMobileGroup>
+                <div className="vela-management-switch-row">
+                  <span>{t('pages.hosts.fields.enable')}</span>
+                  <Switch checked={!active.isDisabled} aria-label={t('pages.hosts.fields.enable')}
+                    onChange={(next) => onToggleEnable(active, next)} />
+                </div>
+                {active.serverDescription && <ClientMobileValue label={t('comment')}>{active.serverDescription}</ClientMobileValue>}
+                <ClientMobileValue label={t('pages.hosts.fields.endpoint')}>
+                  {active.hosts?.filter(Boolean).join(' · ') || t('pages.hosts.fields.inheritAddress')}
+                </ClientMobileValue>
+                <ClientMobileValue label={t('pages.hosts.fields.inbound')}>
+                  {active.inboundIds?.map((id) => {
+                    const inbound = inboundsMap.get(id);
+                    return inbound?.remark || inbound?.tag || '#' + id;
+                  }).join(' · ') || '—'}
+                </ClientMobileValue>
+                <ClientMobileValue label={t('pages.hosts.fields.security')}>{active.security || 'same'}</ClientMobileValue>
+                {active.tags && active.tags.length > 0 && <ClientMobileValue label={t('pages.hosts.fields.tags')}>{active.tags.join(' · ')}</ClientMobileValue>}
+              </ClientMobileGroup>
+              <ClientMobileGroup>
+                <ClientMobileEntry icon={<EditOutlined />} onClick={() => onEdit(active)}>{t('edit')}</ClientMobileEntry>
+                <ClientMobileEntry icon={<ArrowUpOutlined />} next={false} disabled={reordering || activeIndex === 0}
+                  onClick={() => onMove(active, 'up')}>{t('pages.hosts.moveUp')}</ClientMobileEntry>
+                <ClientMobileEntry icon={<ArrowDownOutlined />} next={false} disabled={reordering || activeIndex >= sorted.length - 1}
+                  onClick={() => onMove(active, 'down')}>{t('pages.hosts.moveDown')}</ClientMobileEntry>
+              </ClientMobileGroup>
+              <ClientMobileGroup>
+                <ClientMobileEntry icon={<DeleteOutlined />} next={false} danger onClick={() => onDelete(active)}>{t('delete')}</ClientMobileEntry>
+              </ClientMobileGroup>
+            </div>
+          </MobilePanelSurface>
+        )}
+        {batch && (
+          <MobilePanelSurface mode="screen" title={t('pages.hosts.selectedCount', { count: chosen.length })}
+            className="vela-management-task" onClose={() => { setBatch(false); onSelectionChange([]); }}>
+            <div className="vela-client-mobile-stack">
+              <ClientMobileGroup>
+                {sorted.map((host) => {
+                  const picked = chosen.includes(host.groupId);
+                  return (
+                    <ClientMobileEntry key={host.groupId} next={false} pressed={picked}
+                      endIcon={picked ? <CheckOutlined /> : undefined}
+                      onClick={() => onSelectionChange(picked ? chosen.filter((id) => id !== host.groupId) : [...chosen, host.groupId])}>
+                      {host.remark || host.groupId}
+                    </ClientMobileEntry>
+                  );
+                })}
+              </ClientMobileGroup>
+              <ClientMobileGroup>
+                <ClientMobileEntry next={false} disabled={!chosen.length} onClick={() => onBulkEnable(true)}>{t('pages.hosts.bulkEnable')}</ClientMobileEntry>
+                <ClientMobileEntry next={false} disabled={!chosen.length} onClick={() => onBulkEnable(false)}>{t('pages.hosts.bulkDisable')}</ClientMobileEntry>
+                <ClientMobileEntry next={false} disabled={!chosen.length} danger onClick={onBulkDelete}>{t('pages.hosts.bulkDelete')}</ClientMobileEntry>
+              </ClientMobileGroup>
+            </div>
+          </MobilePanelSurface>
+        )}
+      </div>
+    );
+  }
+
   return (
     <Card size="small" hoverable title={toolbar} className="hosts-card" ref={tableRef}>
-      {isMobile ? (
-        sorted.length ? (
-          <div className="vela-mobile-records">
-            {sorted.map((host, index) => (
-              <article
-                className={[
-                  'vela-mobile-record',
-                  drag?.from === host.groupId ? 'host-dragging' : '',
-                  drag?.to === host.groupId
-                    ? drag.after
-                      ? 'host-drop-after'
-                      : 'host-drop-before'
-                    : '',
-                ].join(' ')}
-                key={host.groupId}
-                data-row-key={host.groupId}
-              >
-                <div className="vela-mobile-record-heading">
-                  <Checkbox
-                    checked={selectedGroupIds.includes(host.groupId)}
-                    onChange={(event) =>
-                      onSelectionChange(
-                        event.target.checked
-                          ? [...selectedGroupIds, host.groupId]
-                          : selectedGroupIds.filter((id) => id !== host.groupId),
-                      )
-                    }
-                  >
-                    {host.remark || host.groupId}
-                  </Checkbox>
-                  <Switch
-                    checked={!host.isDisabled}
-                    aria-label={t('pages.hosts.fields.enable')}
-                    onChange={(next) => onToggleEnable(host, next)}
-                  />
-                </div>
-                {host.serverDescription && (
-                  <div className="host-desc">{host.serverDescription}</div>
-                )}
-                <dl>
-                  {columns.slice(3).map(
-                    (column) =>
-                      'render' in column &&
-                      column.render && (
-                        <div key={column.key}>
-                          <dt>{typeof column.title === 'string' ? column.title : null}</dt>
-                          <dd>
-                            {column.render(
-                              column.key === 'security' ? host.security : undefined,
-                              host,
-                              index,
-                            )}
-                          </dd>
-                        </div>
-                      ),
-                  )}
-                </dl>
-                <div className="vela-mobile-record-actions">
-                  {'render' in columns[0] && columns[0].render?.(null, host, index)}
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="card-empty">{t('noData')}</div>
-        )
-      ) : (
-        <Table<HostRecord>
-          rowKey="groupId"
-          size="small"
-          loading={loading}
-          columns={columns}
-          dataSource={sorted}
-          pagination={false}
-          rowClassName={(h) =>
-            [
-              drag?.from === h.groupId ? 'host-dragging' : '',
-              drag?.to === h.groupId ? (drag.after ? 'host-drop-after' : 'host-drop-before') : '',
-            ].join(' ')
-          }
-          scroll={{ x: 'max-content' }}
-          rowSelection={{
-            selectedRowKeys: selectedGroupIds,
-            onChange: (keys) => onSelectionChange(keys as string[]),
-          }}
-          locale={{
-            emptyText: (
-              <div className="card-empty">
-                <GlobalOutlined aria-hidden style={{ fontSize: 32, marginBottom: 8 }} />
-                <div>{t('noData')}</div>
-              </div>
-            ),
-          }}
-        />
-      )}
+      <Table<HostRecord>
+        rowKey="groupId"
+        size="small"
+        loading={loading}
+        columns={columns}
+        dataSource={sorted}
+        pagination={false}
+        rowClassName={(h) =>
+          [
+            drag?.from === h.groupId ? 'host-dragging' : '',
+            drag?.to === h.groupId ? (drag.after ? 'host-drop-after' : 'host-drop-before') : '',
+          ].join(' ')
+        }
+        scroll={{ x: 'max-content' }}
+        rowSelection={{
+          selectedRowKeys: selectedGroupIds,
+          onChange: (keys) => onSelectionChange(keys as string[]),
+        }}
+        locale={{
+          emptyText: (
+            <div className="card-empty">
+              <GlobalOutlined aria-hidden style={{ fontSize: 32, marginBottom: 8 }} />
+              <div>{t('noData')}</div>
+            </div>
+          ),
+        }}
+      />
     </Card>
   );
 }

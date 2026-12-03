@@ -1,6 +1,7 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Input, Switch, Tabs } from 'antd';
+import { Input, Switch, } from 'antd';
 import {
   AppstoreOutlined,
   BranchesOutlined,
@@ -48,7 +49,7 @@ export default function IncySettingsContent({
         />
       </SettingListItem>
 
-      <Tabs
+      <ManagementTabs
         type="card"
         size="small"
         items={[

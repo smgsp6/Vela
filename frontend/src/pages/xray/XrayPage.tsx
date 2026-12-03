@@ -342,7 +342,7 @@ export default function XrayPage() {
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       <Layout className={pageClass}>
-        <AppSidebar />
+        {!isMobile && <AppSidebar />}
 
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">

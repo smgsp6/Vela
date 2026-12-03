@@ -1,7 +1,8 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import { useCallback } from 'react';
 import { onNumber } from '@/utils/onNumber';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Input, InputNumber, Modal, Select, Space, Switch, Tabs } from 'antd';
+import { Alert, Button, Input, InputNumber, Modal, Select, Space, Switch, } from 'antd';
 import {
   BarChartOutlined,
   ClockCircleOutlined,
@@ -528,7 +529,7 @@ export default function BasicsTab({
   return (
     <>
       {modalContextHolder}
-      <Tabs defaultActiveKey="1" items={items} />
+      <ManagementTabs defaultActiveKey="1" items={items} />
     </>
   );
 }

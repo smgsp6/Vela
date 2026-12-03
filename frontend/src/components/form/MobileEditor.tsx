@@ -1,17 +1,10 @@
 import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
-import { ConfigProvider, Drawer } from 'antd';
-import { LeftOutlined } from '@ant-design/icons';
-import { useTranslation } from 'react-i18next';
-import { registerTelegramBackAction } from '@/utils/telegramViewport';
-import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { ConfigProvider } from 'antd';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import './MobileEditor.css';
 
 function editorPopupContainer(trigger?: HTMLElement): HTMLElement {
-  return (
-    trigger?.closest<HTMLElement>('.vela-mobile-editor-scroll') ??
-    trigger?.parentElement ??
-    document.body
-  );
+  return trigger?.closest<HTMLElement>('.vela-mobile-panel-scroll') ?? trigger?.parentElement ?? document.body;
 }
 
 export interface MobileEditorSection {
@@ -42,82 +35,59 @@ export default function MobileEditor({
   afterClose,
   zIndex,
   className,
-  dismissKeyboardOnBack,
   sections,
   activeKey,
   onSectionChange,
 }: MobileEditorProps) {
-  const { t } = useTranslation();
   const headingId = useId();
-  const scroll = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
+  const resetClosed = useEffectEvent(() => afterClose?.());
   const visibleKey = sections.find(({ key }) => key === activeKey)?.key ?? sections[0]?.key;
-  const closeFromTelegram = useEffectEvent(() => {
-    if (dismissKeyboardOnBack && dismissMobileKeyboard()) return;
-    // A nested confirmation keeps the editor mounted until it is answered.
-    if (!document.querySelector('.ant-modal-wrap:not([style*="display: none"])')) onClose();
-  });
 
   useEffect(() => {
-    if (!open) return;
-    return registerTelegramBackAction(() => closeFromTelegram(), 1);
+    if (wasOpen.current && !open) resetClosed();
+    wasOpen.current = open;
   }, [open]);
 
-  useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 0;
-  }, [visibleKey]);
+  if (!open) return null;
 
   return (
-    <Drawer
-      open={open}
-      aria-label={title}
-      closable={false}
-      placement="bottom"
-      size="100dvh"
-      rootClassName={['vela-mobile-editor', className].filter(Boolean).join(' ')}
-      zIndex={zIndex}
+    <MobilePanelSurface
+      mode="screen"
+      className={['vela-mobile-editor', 'vela-management-task', className].filter(Boolean).join(' ')}
+      title={title}
       onClose={onClose}
-      afterOpenChange={(next) => {
-        if (!next) afterClose?.();
-      }}
-      destroyOnHidden
-      mask={{ closable: false }}
       footer={footer}
-    >
-      <header className="vela-editor-header">
-        <button type="button" aria-label={t('close')} onClick={onClose}>
-          <LeftOutlined aria-hidden />
-        </button>
-        <h1>{title}</h1>
-      </header>
-      <div className="vela-mobile-editor-scroll" ref={scroll}>
-        {onSectionChange && (
-          <nav className="vela-mobile-editor-sections" aria-label={title}>
-            {sections.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={visibleKey === key}
-                onClick={() => onSectionChange(key)}
-              >
-                {label}
-              </button>
-            ))}
-          </nav>
-        )}
-        <ConfigProvider getPopupContainer={editorPopupContainer}>
-          {sections.map(({ key, label, children }) => (
-            <section
-              className="vela-mobile-editor-card"
+      zIndex={zIndex}
+      scrollKey={visibleKey}
+      navigation={onSectionChange && (
+        <nav className="vela-mobile-editor-sections" aria-label={title}>
+          {sections.map(({ key, label }) => (
+            <button
               key={key}
-              aria-labelledby={`${headingId}-${key}`}
-              hidden={!!onSectionChange && visibleKey !== key}
+              type="button"
+              aria-pressed={visibleKey === key}
+              onClick={() => onSectionChange(key)}
             >
-              <h2 id={`${headingId}-${key}`}>{label}</h2>
-              {children}
-            </section>
+              {label}
+            </button>
           ))}
-        </ConfigProvider>
-      </div>
-    </Drawer>
+        </nav>
+      )}
+    >
+      <ConfigProvider getPopupContainer={editorPopupContainer}>
+        {sections.map(({ key, label, children }) => (
+          <section
+            className="vela-mobile-editor-card"
+            key={key}
+            aria-labelledby={`${headingId}-${key}`}
+            hidden={!!onSectionChange && visibleKey !== key}
+          >
+            <h2 id={`${headingId}-${key}`}>{label}</h2>
+            {children}
+          </section>
+        ))}
+      </ConfigProvider>
+    </MobilePanelSurface>
   );
 }

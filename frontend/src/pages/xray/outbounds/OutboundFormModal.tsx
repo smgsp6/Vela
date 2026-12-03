@@ -1,9 +1,10 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Input, InputNumber, Modal, Radio, Space, Tabs, message } from 'antd';
+import { Button, Form, Input, InputNumber, Modal, Radio, Space, message } from 'antd';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { FinalMaskField, SniffingField } from '@/lib/xray/forms/fields';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
@@ -675,7 +676,7 @@ export default function OutboundFormModal({
             wrapperCol={{ md: { span: 14 } }}
             labelWrap
           >
-            <Tabs activeKey={activeKey} onChange={onTabChange} items={sections} />
+            <ManagementTabs activeKey={activeKey} onChange={onTabChange} items={sections} />
           </Form>
         </FormProvider>
       </Modal>

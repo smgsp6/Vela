@@ -1,5 +1,6 @@
+import ManagementDialog from '@/components/ManagementDialog';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Modal, Space, Tag } from 'antd';
+import { Alert, Button, Space, Tag } from 'antd';
 import './DnsPresetsModal.css';
 
 interface DnsPresetsModalProps {
@@ -75,7 +76,7 @@ export default function DnsPresetsModal({ open, onClose, onInstall }: DnsPresets
   const { t } = useTranslation();
 
   return (
-    <Modal
+    <ManagementDialog
       open={open}
       title={t('pages.xray.dns.dnsPresetTitle')}
       footer={null}
@@ -108,6 +109,6 @@ export default function DnsPresetsModal({ open, onClose, onInstall }: DnsPresets
           </div>
         ))}
       </div>
-    </Modal>
+    </ManagementDialog>
   );
 }

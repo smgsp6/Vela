@@ -5,7 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
 import { nodeCertificatesEndpoint, useNodeCertificates } from '@/api/queries/useNodeCertificates';
 import { NativeSelect } from '@/components/form/NativeSelect';
-import MorePageHeading from '@/components/MorePageHeading';
+import ManagementMobileDirectory from '@/components/ManagementMobileDirectory';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import FormSelect from '@/components/form/FormSelect';
+import PanelLoading from '@/components/feedback/PanelLoading';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useTheme } from '@/hooks/useTheme';
 import AppSidebar from '@/layouts/AppSidebar';
@@ -32,6 +36,7 @@ export default function CertificatesPage() {
   const { nodes } = useNodesQuery();
   const { isMobile } = useMediaQuery();
   const [nodeId, setNodeId] = useState(0);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [form] = Form.useForm<CertificateInput>();
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
@@ -67,13 +72,77 @@ export default function CertificatesPage() {
     }
   }
 
+  function changeNode(id: number) {
+    setNodeId(id);
+    setFeedback(null);
+    form.resetFields();
+  }
+
+  if (isMobile) {
+    return (
+      <ConfigProvider theme={antdThemeConfig}>
+        <Layout className="certificate-page">
+          <main className="content-area">
+            <ManagementMobileDirectory title={t('menu.certificates')} add={t('pages.certificates.request')}
+              onAdd={() => { setFeedback(null); setRequestOpen(true); }} open={requestOpen}>
+              <ClientMobileGroup>
+                <div className="vela-management-field">
+                  <span>{t('pages.certificates.node')}</span>
+                  <FormSelect value={nodeId} options={options} onChange={changeNode}
+                    aria-label={t('pages.certificates.node')} />
+                </div>
+              </ClientMobileGroup>
+              <ClientMobileGroup title={t('appearance.managedCertificates')}>
+                {certificates.isLoading ? <PanelLoading /> : certificates.error ? (
+                  <>
+                    <p className="vela-management-note" role="alert">{certificates.error.message}</p>
+                    <ClientMobileEntry next={false} onClick={() => void certificates.refetch()}>{t('refresh')}</ClientMobileEntry>
+                  </>
+                ) : certificates.data?.length ? certificates.data.map(({ domain, state, expiresAt }) => (
+                  <ClientMobileValue key={domain} label={domain}>
+                    {certificateStates.has(state) ? t(`pages.certificates.${state}`) : state}
+                    {expiresAt && ` · ${t('pages.certificates.expires')} ${expirationTime.format(new Date(expiresAt)).replaceAll('-', '.')}`}
+                  </ClientMobileValue>
+                )) : <p className="vela-management-note">{t('pages.certificates.empty')}</p>}
+              </ClientMobileGroup>
+            </ManagementMobileDirectory>
+          </main>
+          {requestOpen && (
+            <MobilePanelSurface mode="screen" title={t('pages.certificates.request')} className="vela-management-task"
+              onClose={submitting ? undefined : () => { setRequestOpen(false); form.resetFields(); }}
+              footer={<button type="button" disabled={!secure || submitting} aria-busy={submitting || undefined}
+                onClick={() => form.submit()}>{t('pages.certificates.request')}</button>}>
+              <div className="vela-client-mobile-stack">
+                <p className="vela-management-note">{t('pages.certificates.help')}</p>
+                {!secure && <p className="vela-management-note" role="alert">{t('pages.certificates.secure')}</p>}
+                <section className="vela-mobile-editor-card">
+                  <Form form={form} layout="vertical" onFinish={request} disabled={!secure || submitting}>
+                    <Form.Item name="domain" label={t('pages.certificates.domain')} rules={[{ required: true }]}>
+                      <Input autoCapitalize="none" autoCorrect="off" placeholder="node.example.com" />
+                    </Form.Item>
+                    <Form.Item name="zoneId" label={t('pages.certificates.zoneId')} rules={[{ required: true }]}>
+                      <Input autoCapitalize="none" autoCorrect="off" />
+                    </Form.Item>
+                    <Form.Item name="token" label="Cloudflare DNS API Token" rules={[{ required: true }]}>
+                      <Input.Password autoComplete="new-password" />
+                    </Form.Item>
+                  </Form>
+                </section>
+                {feedback && <p className="vela-management-note" role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p>}
+              </div>
+            </MobilePanelSurface>
+          )}
+        </Layout>
+      </ConfigProvider>
+    );
+  }
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       <Layout className={isDark ? 'certificate-page is-dark' : 'certificate-page'}>
         <AppSidebar />
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile && <MorePageHeading title={t('menu.certificates')} />}
             <div className="certificate-cards">
               <Card
                 title={t('appearance.managedCertificates', {
@@ -87,11 +156,7 @@ export default function CertificatesPage() {
                     options={options}
                     value={nodeId}
                     disabled={submitting}
-                    onChange={(id) => {
-                      setNodeId(id);
-                      setFeedback(null);
-                      form.resetFields();
-                    }}
+                    onChange={changeNode}
                   />
                 </div>
                 {certificates.isLoading && <Skeleton title={false} paragraph={{ rows: 2 }} />}

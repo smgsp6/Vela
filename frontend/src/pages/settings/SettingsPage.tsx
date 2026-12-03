@@ -24,6 +24,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { AllSettingSchema } from '@/schemas/setting';
 import { PanelRestartSchema } from '@/generated/zod';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import MobileSettings from '@/components/form/MobileSettings';
 import AppSidebar from '@/layouts/AppSidebar';
 import PanelLoading from '@/components/feedback/PanelLoading';
@@ -67,6 +68,7 @@ export default function SettingsPage() {
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
 
   useEffect(() => {
     setMessageInstance(messageApi);
@@ -107,7 +109,7 @@ export default function SettingsPage() {
     }
 
     if (isMobile && panelAccessChanged) {
-      modal.confirm({
+      confirm({
         title: t('appearance.panelAccess', { defaultValue: 'Advanced panel access' }),
         content: t('appearance.panelAccessHint', {
           defaultValue: 'Changing these settings can interrupt access from Telegram.',
@@ -122,11 +124,11 @@ export default function SettingsPage() {
   }
 
   function restartPanel() {
-    modal.confirm({
+    confirm({
       title: t('pages.settings.restartPanel'),
       content: t('pages.settings.restartPanelDesc'),
       okText: t('pages.settings.restartPanel'),
-      okButtonProps: { danger: true },
+      okType: 'danger',
       cancelText: t('cancel'),
       onOk: async () => {
         setSpinning(true);
@@ -246,8 +248,9 @@ export default function SettingsPage() {
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
+      {mobileConfirmation}
       <Layout className={pageClass}>
-        <AppSidebar />
+        {!isMobile && <AppSidebar />}
 
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">

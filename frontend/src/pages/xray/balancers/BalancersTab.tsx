@@ -1,3 +1,8 @@
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import FormSelect from '@/components/form/FormSelect';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import ManagementTabs from '@/components/form/ManagementTabs';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,7 +13,6 @@ import {
   Select,
   Space,
   Table,
-  Tabs,
   Tag,
   Tooltip,
   message,
@@ -94,6 +98,8 @@ export default function BalancersTab({
   const { t } = useTranslation();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
+  const [mobileTag, setMobileTag] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingBalancer, setEditingBalancer] = useState<BalancerFormValue | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -294,7 +300,7 @@ export default function BalancersTab({
     const impact = templateSettings
       ? planBalancerDeletion(templateSettings, idx)
       : { rules: [], balancers: [], observatory: false, burst: false };
-    modal.confirm({
+    confirm({
       title: `${t('delete')} ${t('pages.xray.Balancers')} #${idx + 1}?`,
       content: <DeletionImpactList impact={impact} />,
       okText: t('delete'),
@@ -477,6 +483,32 @@ export default function BalancersTab({
     },
   ];
 
+  const mobileIndex = rows.findIndex((row) => row.tag === mobileTag);
+  const mobileRecord = rows[mobileIndex];
+  const mobileLive = mobileRecord && liveStatus[mobileRecord.tag];
+  const resolveMobileTag = (tag: string) => templateSettings && isBalancerLoopbackTag(tag)
+    ? resolveLoopbackFallback(templateSettings, tag) : tag;
+  const mobileBalancerSettings = (
+    <div className="vela-client-mobile-stack">
+      <ClientMobileGroup>
+        <ClientMobileEntry icon={<PlusOutlined />} onClick={openAdd}>{t('pages.xray.Balancers')}</ClientMobileEntry>
+        {rows.length > 0 && (
+          <ClientMobileEntry icon={<SyncOutlined />} next={false} disabled={liveLoading}
+            onClick={refreshLive}>{t('pages.xray.balancerLiveRefresh')}</ClientMobileEntry>
+        )}
+      </ClientMobileGroup>
+      {rows.length ? (
+        <ClientMobileGroup>
+          {rows.map((row) => (
+            <ClientMobileEntry key={row.key} icon={<DeploymentUnitOutlined />}
+              onClick={() => setMobileTag(row.tag)}
+              detail={STRATEGY_LABELS[row.strategy] || row.strategy}>{row.tag}</ClientMobileEntry>
+          ))}
+        </ClientMobileGroup>
+      ) : <p className="vela-management-note">{t('emptyBalancersDesc')}</p>}
+    </div>
+  );
+
   const balancerSettingsTab = (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       {rows.length === 0 ? (
@@ -516,8 +548,9 @@ export default function BalancersTab({
   return (
     <>
       {modalContextHolder}
+      {mobileConfirmation}
       {messageContextHolder}
-      <Tabs
+      <ManagementTabs
         items={[
           {
             key: 'balancers',
@@ -526,7 +559,7 @@ export default function BalancersTab({
               t('pages.xray.tabBalancerSettings'),
               isMobile,
             ),
-            children: balancerSettingsTab,
+            children: isMobile ? mobileBalancerSettings : balancerSettingsTab,
           },
           {
             key: 'observatory',
@@ -542,6 +575,39 @@ export default function BalancersTab({
         ]}
       />
 
+      {isMobile && mobileRecord && (
+        <MobilePanelSurface mode="screen" title={mobileRecord.tag}
+          className="vela-management-task" onClose={() => setMobileTag(null)}>
+          <div className="vela-client-mobile-stack">
+            <ClientMobileGroup>
+              <ClientMobileValue label="Strategy">{STRATEGY_LABELS[mobileRecord.strategy] || mobileRecord.strategy}</ClientMobileValue>
+              <ClientMobileValue label="Selector">{mobileRecord.selector.join(' · ') || '—'}</ClientMobileValue>
+              <ClientMobileValue label="Fallback">{mobileRecord.displayFallbackTag || '—'}</ClientMobileValue>
+              <ClientMobileValue label={t('pages.xray.balancerLive')}>
+                {mobileLive?.running
+                  ? (mobileLive.override ? resolveMobileTag(mobileLive.override) : mobileLive.selected.map(resolveMobileTag).join(' · ')) || mobileRecord.displayFallbackTag || '—'
+                  : t('pages.xray.balancerNotRunning')}
+              </ClientMobileValue>
+              <div className="vela-management-field">
+                <span>{t('pages.xray.balancerOverride')}</span>
+                <FormSelect allowClear disabled={!mobileLive?.running}
+                  aria-label={t('pages.xray.balancerOverride')}
+                  placeholder={t('pages.xray.balancerOverridePh')}
+                  value={mobileLive?.override ? resolveMobileTag(mobileLive.override) : undefined}
+                  options={mobileRecord.displayFallbackTag && !outboundTags.includes(mobileRecord.displayFallbackTag)
+                    ? [...overrideOptions, { value: mobileRecord.displayFallbackTag, label: mobileRecord.displayFallbackTag }]
+                    : overrideOptions}
+                  onChange={(value) => void setOverride(mobileRecord.tag, value || '')} />
+              </div>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<EditOutlined />} onClick={() => openEdit(mobileIndex)}>{t('edit')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<DeleteOutlined />} danger next={false}
+                onClick={() => { confirmDelete(mobileIndex); setMobileTag(null); }}>{t('delete')}</ClientMobileEntry>
+            </ClientMobileGroup>
+          </div>
+        </MobilePanelSurface>
+      )}
       <BalancerFormModal
         key={modalOpen ? `${editingIndex ?? 'new'}-${editingBalancer?.tag ?? ''}` : 'closed'}
         open={modalOpen}

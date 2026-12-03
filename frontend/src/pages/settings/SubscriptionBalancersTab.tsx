@@ -1,3 +1,6 @@
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +13,6 @@ import {
   Space,
   Switch,
   Table,
-  Tabs,
   Tag,
   Tooltip,
 } from 'antd';
@@ -72,6 +74,10 @@ export default function SubscriptionBalancersTab({
   const { data: inboundOptionsRaw } = useInboundOptions();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SubBalancer | null>(null);
+  const [mobileId, setMobileId] = useState<SubBalancer['id'] | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const mobileRecord = balancers.find((record) => record.id === mobileId);
 
   const inboundLabels = useMemo(() => {
     const map = new Map<number, string>();
@@ -197,6 +203,28 @@ export default function SubscriptionBalancersTab({
       ),
     },
   ];
+
+  const mobileBalancers = (
+    <div className="vela-client-mobile-stack">
+      <p className="vela-management-note">{t('pages.settings.subBalancers.desc')}</p>
+      {fetchError && <p className="vela-management-note" role="alert">{fetchError}</p>}
+      <ClientMobileGroup>
+        <ClientMobileEntry icon={<PlusOutlined />} onClick={() => { setEditing(null); setModalOpen(true); }}>
+          {t('pages.settings.subBalancers.add')}
+        </ClientMobileEntry>
+        {fetchError && <ClientMobileEntry next={false} onClick={() => void refetch()}>{t('refresh')}</ClientMobileEntry>}
+      </ClientMobileGroup>
+      {balancers.length ? (
+        <ClientMobileGroup>
+          {balancers.map((record) => (
+            <ClientMobileEntry key={record.id} detail={record.strategy} onClick={() => setMobileId(record.id)}>
+              {record.remark || '#' + record.sortOrder}
+            </ClientMobileEntry>
+          ))}
+        </ClientMobileGroup>
+      ) : <p className="vela-management-note">{t(loading ? 'loading' : 'pages.settings.subBalancers.empty')}</p>}
+    </div>
+  );
 
   const balancersTab = (
     <div>
@@ -336,7 +364,7 @@ export default function SubscriptionBalancersTab({
 
   return (
     <>
-      <Tabs
+      <ManagementTabs
         defaultActiveKey="balancers"
         items={[
           {
@@ -346,7 +374,7 @@ export default function SubscriptionBalancersTab({
               t('pages.settings.subBalancers.tabBalancers'),
               isMobile,
             ),
-            children: balancersTab,
+            children: isMobile ? mobileBalancers : balancersTab,
           },
           {
             key: 'observatory',
@@ -359,6 +387,52 @@ export default function SubscriptionBalancersTab({
           },
         ]}
       />
+      {isMobile && mobileRecord && (
+        <MobilePanelSurface mode="screen" title={mobileRecord.remark || '#' + mobileRecord.sortOrder}
+          className="vela-management-task" onClose={() => setMobileId(null)}>
+          <div className="vela-client-mobile-stack">
+            <ClientMobileGroup>
+              <div className="vela-management-switch-row">
+                <span>{t('pages.settings.subBalancers.enabled')}</span>
+                <Switch checked={mobileRecord.enabled} aria-label={t('pages.settings.subBalancers.enabled')}
+                  onChange={() => void toggleEnabled(mobileRecord)} />
+              </div>
+              <ClientMobileValue label={t('pages.settings.subBalancers.sortOrder')}>{mobileRecord.sortOrder}</ClientMobileValue>
+              <ClientMobileValue label={t('pages.settings.subBalancers.strategy')}>{mobileRecord.strategy}</ClientMobileValue>
+              <ClientMobileValue label={t('pages.settings.subBalancers.inbounds')}>
+                {mobileRecord.inboundIds.map((id) => inboundLabels.get(id) ?? '#' + id).join(' · ') || '—'}
+              </ClientMobileValue>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<EditOutlined />} onClick={() => { setEditing(mobileRecord); setModalOpen(true); }}>{t('edit')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<DeleteOutlined />} danger next={false}
+                onClick={() => setConfirmRemove(true)}>{t('delete')}</ClientMobileEntry>
+            </ClientMobileGroup>
+          </div>
+        </MobilePanelSurface>
+      )}
+      {confirmRemove && mobileRecord && (
+        <MobilePanelSurface mode="confirm" title={t('pages.settings.subBalancers.deleteConfirm')}
+          onClose={removing ? undefined : () => setConfirmRemove(false)} footer={
+            <>
+              <button type="button" disabled={removing} onClick={() => setConfirmRemove(false)}>{t('cancel')}</button>
+              <button type="button" data-danger disabled={removing} onClick={async () => {
+                setRemoving(true);
+                try {
+                  const result = await remove(mobileRecord.id);
+                  if (result?.success) {
+                    setConfirmRemove(false);
+                    setMobileId(null);
+                  }
+                } finally {
+                  setRemoving(false);
+                }
+              }}>{t('delete')}</button>
+            </>
+          }>
+          {mobileRecord.remark}
+        </MobilePanelSurface>
+      )}
       <SubBalancerFormModal
         open={modalOpen}
         balancer={editing}

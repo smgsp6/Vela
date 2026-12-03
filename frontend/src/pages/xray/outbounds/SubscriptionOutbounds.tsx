@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileTraffic, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Table, Tag, Tooltip } from 'antd';
 import { ThunderboltOutlined, LoadingOutlined } from '@ant-design/icons';
@@ -46,6 +48,7 @@ export default function SubscriptionOutbounds({
   onTestSubscription,
 }: SubscriptionOutboundsProps) {
   const { t } = useTranslation();
+  const [mobileKey, setMobileKey] = useState<number | null>(null);
 
   const rows = useMemo<OutboundRow[]>(
     () =>
@@ -144,26 +147,54 @@ export default function SubscriptionOutbounds({
   );
 
   if (isMobile) {
+    const selected = rows.find((row) => row.key === mobileKey);
+    const key = selected?.tag || '';
+    const result = testResult(subscriptionTestStates, key);
+    const traffic = selected && trafficFor(outboundsTraffic, selected);
     return (
-      <div className="subscription-outbounds" style={{ marginTop: 16 }}>
-        {header}
-        {rows.map((record, index) => (
-          <div key={record.key} className="outbound-card">
-            <div className="card-head">
-              <div className="card-identity">
-                <span className="card-num">{index + 1}</span>
-                {identityCell(record)}
-              </div>
-              {testButton(record)}
+      <>
+        <ClientMobileGroup title={t('pages.xray.outboundSub.title')}>
+          {rows.map((record) => (
+            <ClientMobileEntry key={record.key} detail={record.protocol} onClick={() => setMobileKey(record.key)}>
+              {record.tag || '—'}
+            </ClientMobileEntry>
+          ))}
+        </ClientMobileGroup>
+        {selected && traffic && (
+          <MobilePanelSurface mode="screen" title={key || '—'} className="vela-management-task"
+            onClose={() => setMobileKey(null)}>
+            <div className="vela-client-mobile-stack">
+              <ClientMobileGroup>
+                <ClientMobileTraffic download={traffic.down} upload={traffic.up} />
+                {outboundAddresses(selected).map((address) => <ClientMobileValue key={address} label={t('pages.inbounds.address')}>{address}</ClientMobileValue>)}
+                <ClientMobileEntry icon={<ThunderboltOutlined />} next={false}
+                  disabled={!key || isUntestable(selected) || isTesting(subscriptionTestStates, key)}
+                  onClick={() => onTestSubscription(selected as unknown as Record<string, unknown>, testMode)}>{t('check')}</ClientMobileEntry>
+              </ClientMobileGroup>
+              {result && (
+                <ClientMobileGroup>
+                  <ClientMobileValue label={testModeLabel(String(result.mode ?? testMode), t)}>
+                    {result.success ? result.delay + ' ms' : result.error || t('somethingWentWrong')}
+                  </ClientMobileValue>
+                  {result.endpoints?.map((endpoint) => (
+                    <ClientMobileValue key={endpoint.address} label={endpoint.address}>
+                      {endpoint.success ? endpoint.delay + ' ms' : endpoint.error || t('somethingWentWrong')}
+                    </ClientMobileValue>
+                  ))}
+                  {typeof result.httpStatus === 'number' && (
+                    <ClientMobileValue label={t('pages.xray.outbound.httpStatus')}>{result.httpStatus}</ClientMobileValue>
+                  )}
+                  {([
+                    ['breakdownConnect', result.connectMs], ['breakdownTls', result.tlsMs], ['breakdownTtfb', result.ttfbMs],
+                  ] as const).map(([label, value]) => typeof value === 'number' && (
+                    <ClientMobileValue key={label} label={t('pages.xray.outbound.' + label)}>{value} ms</ClientMobileValue>
+                  ))}
+                </ClientMobileGroup>
+              )}
             </div>
-            {outboundAddresses(record).length > 0 && addressCell(record)}
-            <div className="card-foot">
-              {trafficCell(record)}
-              <span className="card-test">{latencyCell(record)}</span>
-            </div>
-          </div>
-        ))}
-      </div>
+          </MobilePanelSurface>
+        )}
+      </>
     );
   }
 

@@ -1,7 +1,8 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input, InputNumber, Switch, Tabs } from 'antd';
+import { Input, InputNumber, Switch, } from 'antd';
 import {
   ApartmentOutlined,
   BellOutlined,
@@ -219,7 +220,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
   );
 
   return (
-    <Tabs
+    <ManagementTabs
       defaultActiveKey="1"
       items={[
         {

@@ -1,3 +1,4 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,6 @@ import {
   ConfigProvider,
   Space,
   Switch,
-  Tabs,
   Typography,
   theme,
 } from 'antd';
@@ -72,7 +72,7 @@ export default function WechatTab({
 
   return (
     <ConfigProvider theme={{ components: { Tabs: { itemSelectedColor: token.colorText } } }}>
-      <Tabs
+      <ManagementTabs
         defaultActiveKey="settings"
         items={[
           {

@@ -1,6 +1,10 @@
+import MobileSlideAdd from '@/components/MobileSlideAdd';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import ManagementTabs from '@/components/form/ManagementTabs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Dropdown, Modal, Space, Table, Tabs, message } from 'antd';
+import { Alert, Button, Dropdown, Modal, Space, Table, message } from 'antd';
 import {
   AimOutlined,
   ControlOutlined,
@@ -48,6 +52,7 @@ export default function RoutingTab({
   const { t } = useTranslation();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [modal, modalContextHolder] = Modal.useModal();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<RoutingRule | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -221,7 +226,7 @@ export default function RoutingTab({
 
   function confirmDelete(idx: number) {
     const target = originalRuleIndex(rowsRef.current, idx);
-    modal.confirm({
+    confirm({
       title: `${t('delete')} ${t('pages.xray.Routings')} #${idx + 1}?`,
       okText: t('delete'),
       okType: 'danger',
@@ -308,6 +313,7 @@ export default function RoutingTab({
   return (
     <>
       {modalContextHolder}
+      {mobileConfirmation}
       {messageContextHolder}
       {routingScript.trim() !== '' && (
         <Alert
@@ -317,7 +323,7 @@ export default function RoutingTab({
           title={t('pages.xray.routingScriptActive', { section: t('pages.xray.basicTemplate') })}
         />
       )}
-      <Tabs
+      <ManagementTabs
         defaultActiveKey="basic"
         items={[
           {
@@ -343,6 +349,18 @@ export default function RoutingTab({
             ),
             children: (
               <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+                {isMobile ? (
+                  <div className="vela-client-mobile-stack vela-management-tools">
+                    <MobileSlideAdd variant="management" label={t('pages.xray.Routings')}
+                      caption={t('appearance.slideToAdd', { action: t('pages.xray.Routings') })}
+                      onAdd={openAdd} />
+                    <ClientMobileGroup>
+                      <ClientMobileEntry icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>{t('pages.xray.importRules')}</ClientMobileEntry>
+                      <ClientMobileEntry icon={<ExportOutlined />} disabled={!rules.length}
+                        onClick={exportRules}>{t('pages.xray.exportRules')}</ClientMobileEntry>
+                    </ClientMobileGroup>
+                  </div>
+                ) : (
                 <Space wrap>
                   <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={openAdd}>
                     {t('add')} {t('pages.xray.Routings')}
@@ -370,14 +388,12 @@ export default function RoutingTab({
                     <Button icon={<MoreOutlined aria-hidden />}>{t('more')}</Button>
                   </Dropdown>
                 </Space>
+                )}
 
                 <div ref={rulesContainerRef}>
                   {isMobile ? (
                     <RuleCardList
                       rows={rows}
-                      draggedIndex={draggedIndex}
-                      dropTargetIndex={dropTargetIndex}
-                      onHandlePointerDown={onHandlePointerDown}
                       openEdit={openEdit}
                       moveUp={moveUp}
                       moveDown={moveDown}
@@ -427,6 +443,7 @@ export default function RoutingTab({
         onConfirm={onRuleConfirm}
       />
       <PromptModal
+        mobileRootClassName="vela-management-task"
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title={t('pages.xray.importRules')}
@@ -436,6 +453,7 @@ export default function RoutingTab({
         onConfirm={importRules}
       />
       <TextModal
+        mobileRootClassName="vela-management-task"
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         title={t('pages.xray.exportRules')}

@@ -1,7 +1,8 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Input, InputNumber, Space, Switch, Tabs } from 'antd';
+import { Alert, Button, Input, InputNumber, Space, Switch, } from 'antd';
 import { MailOutlined, SendOutlined, SettingOutlined } from '@ant-design/icons';
 import { HttpUtil } from '@/utils';
 import { onNumber } from '@/utils/onNumber';
@@ -52,7 +53,7 @@ export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
   }
 
   return (
-    <Tabs
+    <ManagementTabs
       defaultActiveKey="1"
       items={[
         {

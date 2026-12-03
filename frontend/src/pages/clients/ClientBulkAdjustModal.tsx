@@ -37,6 +37,7 @@ const EMPTY: ClientBulkAdjustFormValues & ExternalLinksFormValues = {
 
 interface ClientBulkAdjustModalProps {
   open: boolean;
+  mobileOverlay?: boolean;
   count: number;
   onOpenChange: (open: boolean) => void;
   onSubmit: (
@@ -51,12 +52,14 @@ interface ClientBulkAdjustModalProps {
 
 export default function ClientBulkAdjustModal({
   open,
+  mobileOverlay,
   count,
   onOpenChange,
   onSubmit,
 }: ClientBulkAdjustModalProps) {
   const { t } = useTranslation();
-  const mobile = useContext(ClientTaskScope);
+  const clientTask = useContext(ClientTaskScope);
+  const mobile = clientTask || mobileOverlay;
   const section = useClientDetail('adjust');
   const [messageApi, messageContextHolder] = message.useMessage();
   const [submitting, setSubmitting] = useState(false);
@@ -207,6 +210,7 @@ export default function ClientBulkAdjustModal({
       {messageContextHolder}
       <ClientTaskModal
         open={open}
+        mobileOverlay={mobileOverlay}
         title={
           mobile && selectedSection
             ? selectedSection.label

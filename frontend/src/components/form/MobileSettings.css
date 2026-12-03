@@ -15,32 +15,36 @@
   background: var(--vi-surface);
 }
 
-.vela-settings-section-links a {
+.vela-management-section-row {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: var(--vela-list-row);
-  padding: 8px 16px;
-  border: 0;
-  background: transparent;
+  gap: 12px;
+  min-block-size: var(--vela-list-row);
+  padding: 8px 14px;
   color: var(--vi-text);
   font-size: var(--vela-list-font);
   line-height: var(--vela-list-line-height);
-  text-align: start;
+  text-decoration: none;
   overflow-wrap: anywhere;
 }
 
-.vela-settings-section-links {
-  padding: 4px;
-  overflow: clip;
+.vela-management-section-row > .anticon {
+  flex: none;
+  color: var(--vi-muted);
+  font-size: 12px;
 }
 
-.vela-settings-section-links a[aria-current='page'] {
+.vela-management-section-row + .vela-management-section-row::before {
+  position: absolute;
+  inset: 0 14px auto;
+  border-block-start: 1px solid var(--vi-border);
+  content: '';
+}
+
+.vela-management-section-row:is(:hover, :active) {
   background: var(--vi-raised);
-  color: var(--vi-selected);
 }
 
 .vela-settings-sections :is(a, button):focus-visible {
@@ -117,12 +121,15 @@
   gap: 8px;
 }
 
-.vela-settings-action-row .ant-btn {
+.vela-settings-action-row button {
   flex: 1 1 106px;
   min-height: var(--vela-action-height);
   height: auto;
   border-radius: 999px;
   font-size: 17px;
+  border: 1px solid var(--vi-border);
+  background: var(--vi-raised);
+  color: var(--vi-text);
   font-weight: 600;
   white-space: normal;
 }
@@ -180,18 +187,6 @@ html body .vela-settings-content .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .an
     background: var(--vi-surface);
     backdrop-filter: none;
   }
-}
-
-.vela-settings-section-links a + a::before {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: 16px;
-  border-block-start: 1px solid var(--vi-border);
-  content: '';
-}
-
-.vela-settings-section-links a:is(:hover, :active) {
-  background: var(--vi-raised);
 }
 
 .vela-settings-content .ant-tabs-nav-wrap {

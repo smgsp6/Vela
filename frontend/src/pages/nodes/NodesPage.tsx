@@ -1,5 +1,7 @@
-import MorePageHeading from '@/components/MorePageHeading';
-import PanelLoading from '@/components/feedback/PanelLoading';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import ManagementMobileDirectory from '@/components/ManagementMobileDirectory';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -70,6 +72,7 @@ export default function NodesPage() {
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
@@ -167,7 +170,7 @@ export default function NodesPage() {
 
   const onDelete = useCallback(
     (node: NodeRecord) => {
-      modal.confirm({
+      confirm({
         title: t('pages.nodes.deleteConfirmTitle', { name: node.name }),
         content: t('pages.nodes.deleteConfirmContent'),
         okText: t('delete'),
@@ -179,7 +182,7 @@ export default function NodesPage() {
         },
       });
     },
-    [modal, t, remove, messageApi],
+    [confirm, t, remove, messageApi],
   );
 
   const onProbe = useCallback(
@@ -206,7 +209,7 @@ export default function NodesPage() {
       restartLocks.current.add(node.id);
       const action = target === 'xray' ? 'restartXray' : 'restartPanel';
       let started = false;
-      modal.confirm({
+      confirm({
         title: t('pages.nodes.restartConfirmTitle', { name: node.name || String(node.id) }),
         content: t(`pages.nodes.${action}Content`),
         okText: t(`pages.nodes.${action}`),
@@ -242,7 +245,7 @@ export default function NodesPage() {
         },
       });
     },
-    [modal, t, restart, messageApi],
+    [confirm, t, restart, messageApi],
   );
 
   const onToggleEnable = useCallback(
@@ -279,7 +282,7 @@ export default function NodesPage() {
   const onUpdateNode = useCallback(
     (node: NodeRecord) => {
       devRef.current = false;
-      modal.confirm({
+      confirm({
         title: t('pages.nodes.updateConfirmTitle', { count: 1 }),
         content: (
           <UpdateChannelChoice
@@ -293,7 +296,7 @@ export default function NodesPage() {
         onOk: () => runUpdate([node.id], devRef.current),
       });
     },
-    [modal, t, runUpdate],
+    [confirm, t, runUpdate],
   );
 
   const onUpdateSelected = useCallback(() => {
@@ -305,7 +308,7 @@ export default function NodesPage() {
       return;
     }
     devRef.current = false;
-    modal.confirm({
+    confirm({
       title: t('pages.nodes.updateConfirmTitle', { count: eligible.length }),
       content: (
         <UpdateChannelChoice
@@ -318,7 +321,7 @@ export default function NodesPage() {
       cancelText: t('cancel'),
       onOk: () => runUpdate(eligible, devRef.current),
     });
-  }, [modal, t, nodes, selectedIds, runUpdate, messageApi]);
+  }, [confirm, t, nodes, selectedIds, runUpdate, messageApi]);
 
   const pageClass = useMemo(() => {
     const classes = ['nodes-page'];
@@ -327,29 +330,57 @@ export default function NodesPage() {
     return classes.join(' ');
   }, [isDark, isUltra]);
 
+  const resourceList = (
+      <NodeList
+        nodes={nodes}
+        loading={loading}
+        isMobile={isMobile}
+        latestVersion={latestVersion}
+        selectedIds={selectedIds}
+        onSelectionChange={setSelectedIds}
+        onAdd={onAdd}
+        onMtls={() => setMtlsOpen(true)}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onProbe={onProbe}
+        onToggleEnable={onToggleEnable}
+        onUpdateNode={onUpdateNode}
+        onUpdateSelected={onUpdateSelected}
+        onRestart={onRestart}
+        restartingIds={restartingIds}
+      />
+  );
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
+      {mobileConfirmation}
       <Layout className={pageClass}>
-        <AppSidebar />
+        {!isMobile && <AppSidebar />}
 
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile && fetched && <MorePageHeading title={t('menu.nodes')} />}
-            <Spin
+            {isMobile ? (
+              <ManagementMobileDirectory title={t('menu.nodes')} add={t('pages.nodes.addNode')} onAdd={onAdd}
+                open={formOpen} loading={!fetched} error={fetchError} retry={() => void refetch()}
+                metrics={[
+                [t('pages.nodes.totalNodes'), totals.total],
+                [t('pages.nodes.onlineNodes'), totals.online],
+                [t('pages.nodes.offlineNodes'), totals.offline],
+                [t('pages.nodes.avgLatency'), totals.avgLatency > 0 ? totals.avgLatency + ' ms' : '—'],
+              ]}>
+                {resourceList}
+              </ManagementMobileDirectory>
+            ) : <Spin
               aria-live="off"
-              spinning={!isMobile && !fetched}
+              spinning={!fetched}
               delay={200}
               description={t('loading')}
               size="large"
             >
               {!fetched ? (
-                isMobile ? (
-                  <PanelLoading />
-                ) : (
-                  <div className="loading-spacer" />
-                )
+                <div className="loading-spacer" />
               ) : fetchError ? (
                 <Result
                   status="error"
@@ -362,10 +393,10 @@ export default function NodesPage() {
                   }
                 />
               ) : (
-                <Row gutter={[isMobile ? 12 : 16, 12]}>
+                <Row gutter={[16, 12]}>
                   <Col span={24}>
                     <Card size="small" hoverable className="summary-card">
-                      <Row gutter={[16, isMobile ? 16 : 12]}>
+                      <Row gutter={[16, 12]}>
                         <Col xs={12} sm={12} md={6}>
                           <Statistic
                             title={t('pages.nodes.totalNodes')}
@@ -403,28 +434,11 @@ export default function NodesPage() {
                   </Col>
 
                   <Col span={24}>
-                    <NodeList
-                      nodes={nodes}
-                      loading={loading}
-                      isMobile={isMobile}
-                      latestVersion={latestVersion}
-                      selectedIds={selectedIds}
-                      onSelectionChange={setSelectedIds}
-                      onAdd={onAdd}
-                      onMtls={() => setMtlsOpen(true)}
-                      onEdit={onEdit}
-                      onDelete={onDelete}
-                      onProbe={onProbe}
-                      onToggleEnable={onToggleEnable}
-                      onUpdateNode={onUpdateNode}
-                      onUpdateSelected={onUpdateSelected}
-                      onRestart={onRestart}
-                      restartingIds={restartingIds}
-                    />
+                    {resourceList}
                   </Col>
                 </Row>
               )}
-            </Spin>
+            </Spin>}
           </Layout.Content>
         </Layout>
 
@@ -439,6 +453,30 @@ export default function NodesPage() {
           onOpenChange={setFormOpen}
         />
 
+        {isMobile ? mtlsOpen && (
+          <MobilePanelSurface mode="screen" title={t('pages.nodes.mtls.title')}
+            className="vela-management-task" onClose={savingTrustCa ? undefined : () => setMtlsOpen(false)}
+            footer={<button type="button" disabled={savingTrustCa || !trustCa.trim()}
+              onClick={() => void onSaveTrustCa()}>{t('pages.nodes.mtls.save')}</button>}>
+            <div className="vela-client-mobile-stack">
+              <ClientMobileGroup>
+                <p className="vela-management-note">{t('pages.nodes.mtls.intro')}</p>
+                <ClientMobileEntry next={false} disabled={copyingCa} onClick={() => void onCopyNodeCa()}>
+                  {t('pages.nodes.mtls.copyCa')}
+                </ClientMobileEntry>
+                <p className="vela-management-note">{t('pages.nodes.mtls.copyCaHint')}</p>
+              </ClientMobileGroup>
+              <ClientMobileGroup>
+                <label className="vela-management-field">
+                  <span>{t('pages.nodes.mtls.trustLabel')}</span>
+                  <textarea value={trustCa} rows={5} onChange={(event) => setTrustCa(event.target.value)}
+                    placeholder={t('pages.nodes.mtls.trustPlaceholder')} spellCheck={false} autoCapitalize="none" />
+                  <small>{t('pages.nodes.mtls.trustHint')}</small>
+                </label>
+              </ClientMobileGroup>
+            </div>
+          </MobilePanelSurface>
+        ) : (
         <Modal
           open={mtlsOpen}
           title={t('pages.nodes.mtls.title')}
@@ -471,6 +509,8 @@ export default function NodesPage() {
             {t('pages.nodes.mtls.save')}
           </Button>
         </Modal>
+        )}
+
       </Layout>
     </ConfigProvider>
   );

@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { Button } from 'antd';
 import { RightOutlined } from '@ant-design/icons';
 import { Link, useLocation } from 'react-router';
 import PanelBackLink, { type PanelBackState } from '@/components/PanelBackLink';
@@ -57,9 +56,9 @@ export default function MobileSettings({
       </header>
       {banner}
       {index ? (
-        <nav className="vela-settings-sections vela-settings-section-links" aria-label={label}>
+        <nav className="vela-management-card vela-settings-sections vela-management-section-links" aria-label={label}>
           {sections.map(({ key, label: sectionLabel, to }) => (
-            <Link key={key} to={to} state={{ panelBackTo: pathname } satisfies PanelBackState}>
+            <Link key={key} className="vela-management-section-row" to={to} state={{ panelBackTo: pathname } satisfies PanelBackState}>
               <span>{sectionLabel}</span>
               <RightOutlined aria-hidden />
             </Link>
@@ -75,9 +74,9 @@ export default function MobileSettings({
           <p>{notice}</p>
           <div className="vela-settings-action-row">
             {!saveDisabled && (
-              <Button type="primary" onClick={onSave}>
+              <button type="button" onClick={onSave}>
                 {saveLabel}
-              </Button>
+              </button>
             )}
             {action}
           </div>

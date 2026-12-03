@@ -1,33 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dropdown, Tag, Tooltip, Switch } from 'antd';
-import {
-  MoreOutlined,
-  EditOutlined,
-  DeleteOutlined,
-  ExportOutlined,
-  ClusterOutlined,
-  ArrowUpOutlined,
-  ArrowDownOutlined,
-  HolderOutlined,
-} from '@ant-design/icons';
+import { Switch } from 'antd';
+import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined, SwapOutlined } from '@ant-design/icons';
 
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
-import {
-  buildRemarkByTag,
-  chipPreview,
-  inboundTagChipPreview,
-  inboundTagsDisplayTitle,
-  isApiRule,
-  ruleCriteriaChips,
-} from './helpers';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { buildRemarkByTag, inboundTagsDisplayTitle, isApiRule, ruleCriteriaChips } from './helpers';
 import type { RuleRow } from './types';
 
 interface RuleCardListProps {
   rows: RuleRow[];
-  draggedIndex: number | null;
-  dropTargetIndex: number | null;
-  onHandlePointerDown: (idx: number, ev: React.PointerEvent) => void;
   openEdit: (idx: number) => void;
   moveUp: (idx: number) => void;
   moveDown: (idx: number) => void;
@@ -35,161 +18,61 @@ interface RuleCardListProps {
   toggleRule: (idx: number, enabled: boolean) => void;
 }
 
-export default function RuleCardList({
-  rows,
-  draggedIndex,
-  dropTargetIndex,
-  onHandlePointerDown,
-  openEdit,
-  moveUp,
-  moveDown,
-  confirmDelete,
-  toggleRule,
-}: RuleCardListProps) {
+export default function RuleCardList({ rows, openEdit, moveUp, moveDown, confirmDelete, toggleRule }: RuleCardListProps) {
   const { t } = useTranslation();
   const { data: inboundOptions } = useInboundOptions();
   const remarkByTag = useMemo(() => buildRemarkByTag(inboundOptions || []), [inboundOptions]);
+  const [activeKey, setActiveKey] = useState<number | null>(null);
+  const index = rows.findIndex((rule) => rule.key === activeKey);
+  const active = rows[index];
+  const title = (rule: RuleRow, position: number) => rule.comment || rule.outboundTag || rule.balancerTag || '#' + (position + 1);
+  if (!rows.length) return <p className="vela-management-note">{t('noData')}</p>;
+
   return (
-    <div className="rule-list">
-      {rows.length === 0 ? (
-        <div className="rule-empty">—</div>
-      ) : (
-        rows.map((rule, index) => (
-          <div
-            key={rule.key}
-            className={`rule-card ${draggedIndex === index ? 'row-dragging' : ''} ${
-              dropTargetIndex === index && draggedIndex != null && index < draggedIndex
-                ? 'drop-before'
-                : ''
-            } ${dropTargetIndex === index && draggedIndex != null && index > draggedIndex ? 'drop-after' : ''} ${
-              rule.enabled === false ? 'rule-disabled' : ''
-            }`}
-            data-row-key={index}
-          >
-            <div className="rule-card-head">
-              <HolderOutlined
-                className="drag-handle"
-                aria-hidden="true"
-                onPointerDown={(ev) => onHandlePointerDown(index, ev)}
-              />
-              <span className="rule-number">#{index + 1}</span>
-              <Dropdown
-                trigger={['click']}
-                menu={{
-                  items: [
-                    {
-                      key: 'edit',
-                      label: (
-                        <>
-                          <EditOutlined aria-hidden /> {t('edit')}
-                        </>
-                      ),
-                      onClick: () => openEdit(index),
-                    },
-                    {
-                      key: 'up',
-                      label: (
-                        <>
-                          <ArrowUpOutlined aria-hidden /> {t('pages.inbounds.form.moveUp')}
-                        </>
-                      ),
-                      disabled: index === 0,
-                      onClick: () => moveUp(index),
-                    },
-                    {
-                      key: 'down',
-                      label: (
-                        <>
-                          <ArrowDownOutlined aria-hidden /> {t('pages.inbounds.form.moveDown')}
-                        </>
-                      ),
-                      disabled: index === rows.length - 1,
-                      onClick: () => moveDown(index),
-                    },
-                    {
-                      key: 'del',
-                      danger: true,
-                      label: (
-                        <>
-                          <DeleteOutlined aria-hidden /> {t('delete')}
-                        </>
-                      ),
-                      onClick: () => confirmDelete(index),
-                    },
-                  ],
-                }}
-              >
-                <Button
-                  shape="circle"
-                  size="small"
-                  icon={<MoreOutlined aria-hidden />}
-                  aria-label={t('more')}
-                />
-              </Dropdown>
-              <Switch
-                size="small"
-                aria-label={t('enable')}
-                checked={rule.enabled !== false}
-                onChange={(checked) => toggleRule(index, checked)}
-                disabled={isApiRule(rule)}
-                style={{ marginLeft: 8 }}
-              />
-            </div>
-
-            <div className="rule-flow">
-              <div className="flow-side">
-                <span className="flow-label">{t('pages.xray.Inbounds')}</span>
-                {rule.inboundTag ? (
-                  <Tooltip title={inboundTagsDisplayTitle(rule.inboundTag, remarkByTag)}>
-                    <Tag color="blue" className="flow-tag">
-                      {inboundTagChipPreview(rule.inboundTag, remarkByTag)}
-                    </Tag>
-                  </Tooltip>
-                ) : (
-                  <span className="criterion-empty">any</span>
-                )}
+    <>
+      <ClientMobileGroup>
+        {rows.map((rule, position) => (
+          <ClientMobileEntry key={rule.key} icon={<SwapOutlined />}
+            detail={[
+              rule.inboundTag ? inboundTagsDisplayTitle(rule.inboundTag, remarkByTag) : '',
+              rule.outboundTag || rule.balancerTag || '',
+              t(rule.enabled === false ? 'disabled' : 'enable'),
+            ].filter(Boolean).join(' · ')}
+            onClick={() => setActiveKey(rule.key)}>{title(rule, position)}</ClientMobileEntry>
+        ))}
+      </ClientMobileGroup>
+      {active && (
+        <MobilePanelSurface mode="screen" title={title(active, index)} className="vela-management-task"
+          onClose={() => setActiveKey(null)}>
+          <div className="vela-client-mobile-stack">
+            <ClientMobileGroup>
+              <div className="vela-management-switch-row">
+                <span>{t('enable')}</span>
+                <Switch checked={active.enabled !== false} disabled={isApiRule(active)} aria-label={t('enable')}
+                  onChange={(checked) => toggleRule(index, checked)} />
               </div>
-              <span className="flow-arrow">→</span>
-              <div className="flow-side flow-side-target">
-                <span className="flow-label">
-                  {rule.balancerTag ? t('pages.xray.rules.balancer') : t('pages.xray.Outbounds')}
-                </span>
-                {rule.outboundTag ? (
-                  <Tag color="green" className="flow-tag">
-                    <ExportOutlined aria-hidden="true" /> {rule.outboundTag}
-                  </Tag>
-                ) : rule.balancerTag ? (
-                  <Tag color="purple" className="flow-tag">
-                    <ClusterOutlined aria-hidden="true" /> {rule.balancerTag}
-                  </Tag>
-                ) : (
-                  <span className="criterion-empty">—</span>
-                )}
-              </div>
-            </div>
-
-            {ruleCriteriaChips(rule).length > 0 && (
-              <div className="rule-criteria">
-                {ruleCriteriaChips(rule).map((chip) => (
-                  <Tooltip key={chip.label} title={`${chip.label}: ${chip.value}`}>
-                    <span className="criterion-chip">
-                      <span className="criterion-chip-label">{chip.label}</span>
-                      <span className="criterion-chip-value">{chipPreview(chip.value)}</span>
-                    </span>
-                  </Tooltip>
-                ))}
-              </div>
-            )}
-            {rule.comment && (
-              <Tooltip title={rule.comment}>
-                <div className="rule-comment">
-                  <span className="rule-comment-text">{rule.comment}</span>
-                </div>
-              </Tooltip>
-            )}
+              <ClientMobileValue label={t('pages.xray.Inbounds')}>
+                {active.inboundTag ? inboundTagsDisplayTitle(active.inboundTag, remarkByTag) : '—'}
+              </ClientMobileValue>
+              <ClientMobileValue label={t(active.balancerTag ? 'pages.xray.rules.balancer' : 'pages.xray.Outbounds')}>
+                {active.outboundTag || active.balancerTag || '—'}
+              </ClientMobileValue>
+              {ruleCriteriaChips(active).map((chip) => <ClientMobileValue key={chip.label} label={chip.label}>{chip.value}</ClientMobileValue>)}
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<EditOutlined />} onClick={() => openEdit(index)}>{t('edit')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<ArrowUpOutlined />} next={false} disabled={index <= 0}
+                onClick={() => { moveUp(index); setActiveKey(rows[index - 1]?.key ?? null); }}>{t('pages.inbounds.form.moveUp')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<ArrowDownOutlined />} next={false} disabled={index >= rows.length - 1}
+                onClick={() => { moveDown(index); setActiveKey(rows[index + 1]?.key ?? null); }}>{t('pages.inbounds.form.moveDown')}</ClientMobileEntry>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<DeleteOutlined />} danger next={false}
+                onClick={() => { confirmDelete(index); setActiveKey(null); }}>{t('delete')}</ClientMobileEntry>
+            </ClientMobileGroup>
           </div>
-        ))
+        </MobilePanelSurface>
       )}
-    </div>
+    </>
   );
 }

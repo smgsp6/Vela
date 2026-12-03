@@ -9,14 +9,15 @@ type ClientTaskModalProps = Omit<ModalProps, 'onCancel' | 'onOk'> & {
   onCancel: () => void;
   onOk?: () => void | Promise<void>;
   detail?: boolean;
+  mobileOverlay?: boolean;
   scrollKey?: string;
 };
 
-export default function ClientTaskModal({ detail, scrollKey, ...props }: ClientTaskModalProps) {
+export default function ClientTaskModal({ detail, mobileOverlay, scrollKey, ...props }: ClientTaskModalProps) {
   const page = useContext(MobilePanelPageContext);
   const clientTask = useContext(ClientTaskScope);
   const { t } = useTranslation();
-  if (!page && !(detail && clientTask)) return <Modal {...props} />;
+  if (!page && !mobileOverlay && !(detail && clientTask)) return <Modal {...props} />;
   if (!props.open) return null;
 
   const submitting = props.confirmLoading || Boolean(props.okButtonProps?.loading);
@@ -39,7 +40,7 @@ export default function ClientTaskModal({ detail, scrollKey, ...props }: ClientT
         )));
 
   return (
-    <MobilePanelPageContext value={!detail}>
+    <MobilePanelPageContext value={!detail && !mobileOverlay}>
       <MobilePanelSurface
         mode="screen"
         title={props.title}
@@ -47,7 +48,7 @@ export default function ClientTaskModal({ detail, scrollKey, ...props }: ClientT
         footer={footer}
         nestedPage={detail}
         scrollKey={scrollKey}
-        className="vela-client-task-surface"
+        className={mobileOverlay ? 'vela-client-task-surface vela-management-task' : 'vela-client-task-surface'}
       >
         <div className="vela-client-task-body">{props.children}</div>
       </MobilePanelSurface>

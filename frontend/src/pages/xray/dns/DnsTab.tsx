@@ -1,3 +1,8 @@
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { message } from 'antd';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import ManagementTabs from '@/components/form/ManagementTabs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -11,8 +16,7 @@ import {
   Space,
   Switch,
   Table,
-  Tabs,
-} from 'antd';
+  } from 'antd';
 import {
   DatabaseOutlined,
   DeleteOutlined,
@@ -35,7 +39,7 @@ import DnsPresetsModal from './DnsPresetsModal';
 import type { XraySettingsValue, SetTemplate } from '@/hooks/useXraySetting';
 import './DnsTab.css';
 
-import { STRATEGIES, DEFAULT_FAKEDNS } from './helpers';
+import { STRATEGIES, DEFAULT_FAKEDNS, addrFor, domainsFor, expectedIPsFor } from './helpers';
 import type { DnsConfig, HostRow, FakednsRow } from './types';
 import { useDnsServerColumns, useFakednsColumns } from './useDnsColumns';
 
@@ -48,10 +52,13 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
+  const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   const [hostsList, setHostsList] = useState<HostRow[]>([]);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [editingServer, setEditingServer] = useState<DnsServerValue | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [mobileServer, setMobileServer] = useState<number | null>(null);
   const [presetsModalOpen, setPresetsModalOpen] = useState(false);
   const serversContainerRef = useRef<HTMLDivElement>(null);
 
@@ -212,7 +219,7 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
     setServerModalOpen(false);
   }
   function clearAllServers() {
-    modal.confirm({
+    confirm({
       title: t('pages.xray.dns.clearAllTitle'),
       content: t('pages.xray.dns.clearAllConfirm'),
       okText: t('delete'),
@@ -503,7 +510,14 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
                 </Button>
               </Space>
               <div ref={serversContainerRef}>
-                <Table
+                {isMobile ? (
+                  <ClientMobileGroup>
+                    {dnsServers.map(({ server, key }) => (
+                      <ClientMobileEntry key={key} onClick={() => setMobileServer(key)}
+                        detail={domainsFor(server)}>{addrFor(server)}</ClientMobileEntry>
+                    ))}
+                  </ClientMobileGroup>
+                ) : <Table
                   columns={dnsColumns}
                   dataSource={dnsServers}
                   rowKey={(r) => r.key}
@@ -515,7 +529,7 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
                   pagination={false}
                   size="small"
                   bordered
-                />
+                />}
               </div>
             </Space>
           ),
@@ -536,14 +550,30 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
               <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={addFakedns}>
                 {t('pages.xray.fakedns.add')}
               </Button>
-              <Table
+              {isMobile ? (
+                <div className="vela-client-mobile-stack">
+                  {fakeDnsList.map(({ key, ipPool, poolSize }) => (
+                    <ClientMobileGroup key={key}>
+                      <label className="vela-management-field">
+                        <span>{t('pages.xray.fakedns.ipPool')}</span>
+                        <input value={ipPool} autoCapitalize="none" onChange={(event) => updateFakednsField(key, 'ipPool', event.target.value)} />
+                      </label>
+                      <label className="vela-management-field">
+                        <span>{t('pages.xray.fakedns.poolSize')}</span>
+                        <InputNumber min={1} value={poolSize} onChange={onNumber((value) => updateFakednsField(key, 'poolSize', value))} />
+                      </label>
+                      <ClientMobileEntry danger next={false} onClick={() => deleteFakedns(key)}>{t('delete')}</ClientMobileEntry>
+                    </ClientMobileGroup>
+                  ))}
+                </div>
+              ) : <Table
                 columns={fakednsColumns}
                 dataSource={fakeDnsList}
                 rowKey={(r) => r.key}
                 pagination={false}
                 size="small"
                 bordered
-              />
+              />}
             </Space>
           ),
       });
@@ -565,8 +595,38 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
 
   return (
     <>
+      {messageContextHolder}
       {modalContextHolder}
-      <Tabs defaultActiveKey="1" items={items} />
+      {mobileConfirmation}
+      <ManagementTabs defaultActiveKey="1" items={items} />
+      {isMobile && mobileServer !== null && dnsServers[mobileServer] && (
+        <MobilePanelSurface mode="screen" title={addrFor(dnsServers[mobileServer].server)}
+          className="vela-management-task" onClose={() => setMobileServer(null)}>
+          <div className="vela-client-mobile-stack">
+            <ClientMobileGroup>
+              <ClientMobileValue label={t('pages.xray.dns.domains')}>{domainsFor(dnsServers[mobileServer].server)}</ClientMobileValue>
+              <ClientMobileValue label={t('pages.xray.dns.expectIPs')}>{expectedIPsFor(dnsServers[mobileServer].server)}</ClientMobileValue>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <ClientMobileEntry onClick={() => openEditServer(mobileServer)}>{t('edit')}</ClientMobileEntry>
+              <ClientMobileEntry next={false} disabled={mobileServer <= 0} onClick={() => {
+                moveServer(mobileServer, mobileServer - 1);
+                setMobileServer(mobileServer - 1);
+              }}>{t('pages.inbounds.form.moveUp')}</ClientMobileEntry>
+              <ClientMobileEntry next={false} disabled={mobileServer >= dnsServers.length - 1} onClick={() => {
+                moveServer(mobileServer, mobileServer + 1);
+                setMobileServer(mobileServer + 1);
+              }}>{t('pages.inbounds.form.moveDown')}</ClientMobileEntry>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <ClientMobileEntry danger next={false} onClick={() => {
+                deleteServer(mobileServer);
+                setMobileServer(null);
+              }}>{t('delete')}</ClientMobileEntry>
+            </ClientMobileGroup>
+          </div>
+        </MobilePanelSurface>
+      )}
       <DnsServerModal
         open={serverModalOpen}
         server={editingServer}

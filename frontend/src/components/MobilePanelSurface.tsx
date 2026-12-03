@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next';
 import { dismissMobileKeyboard, isMobileKeyboardField } from '@/utils/mobileKeyboardViewport';
 import { registerTelegramBackAction, requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import './MobilePanelSurface.css';
+import './ManagementMobile.css';
 
 const focusable = 'a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])';
+const portalStacks = new WeakMap<HTMLElement, { initialInert: boolean; layers: HTMLElement[] }>();
 export const MobilePanelScope = createContext(false);
 export const MobilePanelPageContext = createContext(false);
 export const MobilePanelPageHost = createContext<HTMLElement | null>(null);
@@ -94,16 +96,28 @@ export default function MobilePanelSurface({
     const panel = document.querySelector<HTMLElement>('.vela-panel-surface');
     const previous = document.activeElement;
     const layer = pane.current?.closest<HTMLElement>('.vela-mobile-panel-layer');
-    const underlying = Array.from(document.querySelectorAll<HTMLElement>('.vela-mobile-panel-layer'))
-      .filter((element) => element !== layer && !element.inert).at(-1);
-    const previousInert = panel?.inert ?? false;
-    if (panel) panel.inert = true;
-    if (underlying) underlying.inert = true;
+    const stack = panel && layer ? portalStacks.get(panel) ?? { initialInert: panel.inert, layers: [] } : null;
+    if (panel && layer && stack) {
+      portalStacks.set(panel, stack);
+      const underlying = stack.layers.at(-1);
+      if (underlying) underlying.inert = true;
+      stack.layers.push(layer);
+      panel.inert = true;
+    }
     pane.current?.focus({ preventScroll: true });
     return () => {
-      if (panel) panel.inert = previousInert;
-      if (underlying) underlying.inert = false;
-      if (previous instanceof HTMLElement && previous.isConnected && !isMobileKeyboardField(previous)) {
+      const wasTop = !stack || stack.layers.at(-1) === layer;
+      if (panel && layer && stack) {
+        stack.layers = stack.layers.filter((item) => item !== layer);
+        const top = stack.layers.at(-1);
+        if (top) top.inert = false;
+        else {
+          panel.inert = stack.initialInert;
+          portalStacks.delete(panel);
+        }
+      }
+      if (wasTop && previous instanceof HTMLElement && previous.isConnected &&
+          !previous.closest('[inert]') && !isMobileKeyboardField(previous)) {
         previous.focus({ preventScroll: true });
       }
     };

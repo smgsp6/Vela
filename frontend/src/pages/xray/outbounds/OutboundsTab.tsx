@@ -1,3 +1,8 @@
+import MobileSlideAdd from '@/components/MobileSlideAdd';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import FormSelect from '@/components/form/FormSelect';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import ManagementDialog from '@/components/ManagementDialog';
 import { useCallback, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -127,6 +132,7 @@ export default function OutboundsTab({
   const uid = useId();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   const [testMode, setTestMode] = useState<OutboundTestMode>('tcp');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingOutbound, setEditingOutbound] = useState<Record<string, unknown> | null>(null);
@@ -254,7 +260,7 @@ export default function OutboundsTab({
     const impact = templateSettings
       ? planOutboundDeletion(templateSettings, target)
       : { rules: [], balancers: [], observatory: false, burst: false };
-    modal.confirm({
+    confirm({
       title: `${t('delete')} ${t('pages.xray.Outbounds')} #${idx + 1}?`,
       content: <DeletionImpactList impact={impact} />,
       okText: t('delete'),
@@ -550,8 +556,42 @@ export default function OutboundsTab({
   return (
     <>
       {modalContextHolder}
+      {mobileConfirmation}
       {messageContextHolder}
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        {isMobile ? (
+          <div className="vela-client-mobile-stack vela-management-tools">
+            <MobileSlideAdd variant="management" label={t('pages.xray.Outbounds')}
+              caption={t('appearance.slideToAdd', { action: t('pages.xray.Outbounds') })}
+              onAdd={openAdd} editorOpen={modalOpen} />
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<CloudOutlined />} onClick={openSubManager}>{t('pages.xray.outboundSub.manage')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<CloudOutlined />} onClick={onShowWarp}>WARP</ClientMobileEntry>
+              <ClientMobileEntry icon={<ApiOutlined />} onClick={onShowNord}>NordVPN</ClientMobileEntry>
+              <ClientMobileEntry icon={<ApiOutlined />} onClick={onShowPia}>{t('pages.xray.pia.menu')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>{t('pages.xray.importOutbounds')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<ExportOutlined />} disabled={!outbounds.length} onClick={exportOutbounds}>{t('pages.xray.exportOutbounds')}</ClientMobileEntry>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <div className="vela-management-field">
+                <span>{t('pages.xray.outbound.testModeTooltip')}</span>
+                <FormSelect value={testMode} onChange={setTestMode}
+                  aria-label={t('pages.xray.outbound.testModeTooltip')}
+                  options={[
+                    { value: 'tcp', label: 'TCP' }, { value: 'http', label: 'HTTP' },
+                    { value: 'real', label: t('pages.xray.outbound.modeRealDelay') },
+                  ]} />
+              </div>
+              <ClientMobileEntry icon={<PlayCircleOutlined />} next={false} disabled={testingAll}
+                onClick={() => onTestAll(testMode)}>{t('pages.xray.outbound.testAll')}</ClientMobileEntry>
+              <ClientMobileEntry icon={<RetweetOutlined />} next={false}
+                onClick={() => confirm({ title: t('pages.inbounds.resetTraffic'),
+                  content: t('pages.inbounds.resetAllTrafficContent'), okType: 'danger',
+                  okText: t('reset'), cancelText: t('cancel'), onOk: () => onResetTraffic('-alltags-'),
+                })}>{t('pages.inbounds.resetTraffic')}</ClientMobileEntry>
+            </ClientMobileGroup>
+          </div>
+        ) : (
         <Row gutter={[12, 12]} align="middle" justify="space-between">
           <Col xs={24} sm={12}>
             <Space size="small" wrap>
@@ -624,7 +664,7 @@ export default function OutboundsTab({
                 icon={<PlayCircleOutlined aria-hidden />}
                 onClick={() => onTestAll(testMode)}
               >
-                {!isMobile && t('pages.xray.outbound.testAll')}
+                {t('pages.xray.outbound.testAll')}
               </Button>
               <Popconfirm
                 placement="topRight"
@@ -641,6 +681,7 @@ export default function OutboundsTab({
             </Space>
           </Col>
         </Row>
+        )}
 
         {isMobile ? (
           <OutboundCardList
@@ -682,6 +723,7 @@ export default function OutboundsTab({
         />
         <PromptModal
           open={importOpen}
+          mobileRootClassName="vela-management-task"
           onClose={() => setImportOpen(false)}
           title={t('pages.xray.importOutbounds')}
           okText={t('pages.xray.importOutbounds')}
@@ -691,6 +733,7 @@ export default function OutboundsTab({
         />
         <TextModal
           open={exportOpen}
+          mobileRootClassName="vela-management-task"
           onClose={() => setExportOpen(false)}
           title={t('pages.xray.exportOutbounds')}
           content={exportContent}
@@ -711,7 +754,7 @@ export default function OutboundsTab({
         )}
       </Space>
 
-      <Modal
+      <ManagementDialog
         title={t('pages.xray.outboundSub.title')}
         open={subDrawerOpen}
         onCancel={() => setSubDrawerOpen(false)}
@@ -909,6 +952,35 @@ export default function OutboundsTab({
             </div>
             {subs.length === 0 ? (
               <div style={{ color: '#888' }}>{t('pages.xray.outboundSub.empty')}</div>
+            ) : isMobile ? (
+              <div className="vela-client-mobile-stack">
+                {subs.map((sub, index) => (
+                  <ClientMobileGroup key={sub.id} title={sub.remark || t('pages.xray.outboundSub.auto')}>
+                    <div className="vela-management-switch-row">
+                      <span>{t('pages.xray.outboundSub.colEnabled')}</span>
+                      <Switch checked={!!sub.enabled} loading={busyId === sub.id}
+                        aria-label={t('pages.xray.outboundSub.colEnabled')} onChange={() => void toggleEnabled(sub)} />
+                    </div>
+                    <ClientMobileValue label={t('pages.xray.Outbounds')}>{sub.outboundCount ?? 0}</ClientMobileValue>
+                    <ClientMobileValue label={t('status')}>{sub.lastError || t('pages.xray.outboundSub.statusOk')}</ClientMobileValue>
+                    <ClientMobileValue label={t('pages.xray.outboundSub.colLastFetch')}>
+                      {sub.lastUpdated ? new Date(sub.lastUpdated * 1000).toLocaleString() : t('pages.xray.outboundSub.never')}
+                    </ClientMobileValue>
+                    {sub.tagPrefix && <ClientMobileValue label={t('pages.xray.outboundSub.tagPrefix')}>{sub.tagPrefix}</ClientMobileValue>}
+                    <ClientMobileEntry icon={<EditOutlined />} next={false} onClick={() => openEditSub(sub)}>{t('edit')}</ClientMobileEntry>
+                    <ClientMobileEntry icon={<ReloadOutlined />} next={false} disabled={refreshingId === sub.id}
+                      onClick={() => void refreshOne(sub.id)}>{t('pages.xray.outboundSub.refreshNow')}</ClientMobileEntry>
+                    <ClientMobileEntry icon={<ArrowUpOutlined />} next={false} disabled={index === 0 || busyId === sub.id}
+                      onClick={() => void moveSub(sub.id, 'up')}>{t('pages.inbounds.form.moveUp')}</ClientMobileEntry>
+                    <ClientMobileEntry icon={<ArrowDownOutlined />} next={false} disabled={index === subs.length - 1 || busyId === sub.id}
+                      onClick={() => void moveSub(sub.id, 'down')}>{t('pages.inbounds.form.moveDown')}</ClientMobileEntry>
+                    <ClientMobileEntry icon={<DeleteOutlined />} danger next={false} onClick={() => confirm({
+                      title: t('pages.xray.outboundSub.deleteConfirm'), okText: t('delete'), cancelText: t('cancel'),
+                      okType: 'danger', onOk: () => deleteOne(sub.id),
+                    })}>{t('delete')}</ClientMobileEntry>
+                  </ClientMobileGroup>
+                ))}
+              </div>
             ) : (
               <Table
                 size="small"
@@ -1044,7 +1116,7 @@ export default function OutboundsTab({
             </div>
           </div>
         </Space>
-      </Modal>
+      </ManagementDialog>
     </>
   );
 }

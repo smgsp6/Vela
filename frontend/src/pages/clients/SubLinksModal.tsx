@@ -17,6 +17,7 @@ interface SubSettings {
 
 interface SubLinksModalProps {
   open: boolean;
+  mobileOverlay?: boolean;
   emails: string[];
   clients: ClientRecord[];
   subSettings?: SubSettings;
@@ -33,13 +34,15 @@ interface Row {
 
 export default function SubLinksModal({
   open,
+  mobileOverlay,
   emails,
   clients,
   subSettings,
   onOpenChange,
 }: SubLinksModalProps) {
   const { t } = useTranslation();
-  const mobile = useContext(ClientTaskScope);
+  const clientTask = useContext(ClientTaskScope);
+  const mobile = clientTask || mobileOverlay;
   const [messageApi, messageContextHolder] = message.useMessage();
 
   const enabled = !!subSettings?.enable && !!subSettings?.subURI;
@@ -153,6 +156,7 @@ export default function SubLinksModal({
       {messageContextHolder}
       <ClientTaskModal
         open={open}
+        mobileOverlay={mobileOverlay}
         title={t('pages.clients.subLinksTitle', { count: rows.length })}
         width={780}
         footer={mobile ? (

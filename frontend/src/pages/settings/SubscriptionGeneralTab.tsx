@@ -1,5 +1,6 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
-import { Alert, Button, Input, InputNumber, Switch, Tabs } from 'antd';
+import { Alert, Button, Input, InputNumber, Switch, } from 'antd';
 import {
   BranchesOutlined,
   CompassOutlined,
@@ -44,7 +45,7 @@ export default function SubscriptionGeneralTab({
     searchParams.get('subscriptionTab') === 'happ' ? HAPP_SETTINGS_TAB : PANEL_SETTINGS_TAB;
 
   return (
-    <Tabs
+    <ManagementTabs
       defaultActiveKey={initialTab}
       items={[
         {

@@ -1,5 +1,5 @@
-import MorePageHeading from '@/components/MorePageHeading';
-import PanelLoading from '@/components/feedback/PanelLoading';
+import ManagementMobileDirectory from '@/components/ManagementMobileDirectory';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,6 +34,7 @@ export default function HostsPage() {
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
@@ -101,7 +102,7 @@ export default function HostsPage() {
 
   const onDelete = useCallback(
     (host: HostRecord) => {
-      modal.confirm({
+      confirm({
         title: t('pages.hosts.deleteConfirmTitle', { name: host.remark }),
         okText: t('delete'),
         okType: 'danger',
@@ -109,10 +110,11 @@ export default function HostsPage() {
         onOk: async () => {
           const msg = await remove(host.groupId);
           if (msg?.success) messageApi.success(t('pages.hosts.toasts.delete'));
+          else if (isMobile) throw new Error('Host delete failed');
         },
       });
     },
-    [modal, t, remove, messageApi],
+    [confirm, t, remove, messageApi, isMobile],
   );
 
   const onToggleEnable = useCallback(
@@ -146,7 +148,7 @@ export default function HostsPage() {
 
   const onBulkDelete = useCallback(() => {
     if (selectedGroupIds.length === 0) return;
-    modal.confirm({
+    confirm({
       title: t('pages.hosts.bulkDeleteConfirm', { count: selectedGroupIds.length }),
       okText: t('delete'),
       okType: 'danger',
@@ -159,7 +161,7 @@ export default function HostsPage() {
         }
       },
     });
-  }, [selectedGroupIds, modal, t, bulkDel, messageApi]);
+  }, [selectedGroupIds, confirm, t, bulkDel, messageApi]);
 
   const summary = useMemo(() => {
     const total = hosts.length;
@@ -174,22 +176,48 @@ export default function HostsPage() {
     return classes.join(' ');
   }, [isDark, isUltra]);
 
+  const resourceList = (
+      <HostList
+        hosts={visibleHosts}
+        inboundOptions={inboundOptions}
+        loading={loading}
+        isMobile={isMobile}
+        selectedGroupIds={selectedGroupIds}
+        onSelectionChange={setSelectedGroupIds}
+        onAdd={onAdd}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onToggleEnable={onToggleEnable}
+        onMove={onMove}
+        onReorder={onReorder}
+        reordering={pendingOrder !== null}
+        onBulkEnable={onBulkEnable}
+        onBulkDelete={onBulkDelete}
+      />
+  );
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
+      {mobileConfirmation}
       <Layout className={pageClass}>
-        <AppSidebar />
+        {!isMobile && <AppSidebar />}
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile && fetched && <MorePageHeading title={t('menu.hosts')} />}
-            <Spin aria-live="off" spinning={!isMobile && !fetched} delay={200} size="large">
+            {isMobile ? (
+              <ManagementMobileDirectory title={t('menu.hosts')} add={t('pages.hosts.addHost')} onAdd={onAdd}
+                open={formOpen} loading={!fetched} error={fetchError} retry={() => void refetch()}
+                metrics={[
+                [t('pages.hosts.summary.total'), summary.total],
+                [t('pages.hosts.summary.enabled'), summary.enabled],
+                [t('pages.hosts.summary.disabled'), summary.disabled],
+              ]}>
+                {resourceList}
+              </ManagementMobileDirectory>
+            ) : <Spin aria-live="off" spinning={!fetched} delay={200} size="large">
               {!fetched ? (
-                isMobile ? (
-                  <PanelLoading />
-                ) : (
-                  <div className="loading-spacer" />
-                )
+                <div className="loading-spacer" />
               ) : fetchError ? (
                 <Result
                   status="error"
@@ -202,7 +230,7 @@ export default function HostsPage() {
                   }
                 />
               ) : (
-                <Row gutter={[isMobile ? 12 : 16, 12]}>
+                <Row gutter={[16, 12]}>
                   <Col span={24}>
                     <Card size="small" hoverable className="summary-card">
                       <Row gutter={[16, 12]}>
@@ -242,27 +270,11 @@ export default function HostsPage() {
                   </Col>
 
                   <Col span={24}>
-                    <HostList
-                      hosts={visibleHosts}
-                      inboundOptions={inboundOptions}
-                      loading={loading}
-                      isMobile={isMobile}
-                      selectedGroupIds={selectedGroupIds}
-                      onSelectionChange={setSelectedGroupIds}
-                      onAdd={onAdd}
-                      onEdit={onEdit}
-                      onDelete={onDelete}
-                      onToggleEnable={onToggleEnable}
-                      onMove={onMove}
-                      onReorder={onReorder}
-                      reordering={pendingOrder !== null}
-                      onBulkEnable={onBulkEnable}
-                      onBulkDelete={onBulkDelete}
-                    />
+                    {resourceList}
                   </Col>
                 </Row>
               )}
-            </Spin>
+            </Spin>}
           </Layout.Content>
         </Layout>
 

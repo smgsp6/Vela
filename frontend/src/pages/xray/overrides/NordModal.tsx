@@ -1,7 +1,9 @@
+import ManagementDialog from '@/components/ManagementDialog';
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Form, Input, message, Modal, Tabs } from 'antd';
+import { Button, Divider, Form, Input, message, } from 'antd';
 import { LoginOutlined, SaveOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
@@ -358,7 +360,7 @@ export default function NordModal({
   return (
     <>
       {messageContextHolder}
-      <Modal
+      <ManagementDialog
         open={open}
         title="NordVPN NordLynx"
         footer={null}
@@ -368,7 +370,7 @@ export default function NordModal({
       >
         <FormProvider {...methods}>
           {nordData == null ? (
-            <Tabs
+            <ManagementTabs
               defaultActiveKey="token"
               items={[
                 {
@@ -604,7 +606,7 @@ export default function NordModal({
             </>
           )}
         </FormProvider>
-      </Modal>
+      </ManagementDialog>
     </>
   );
 }

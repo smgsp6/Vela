@@ -1,7 +1,10 @@
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import ManagementDialog from '@/components/ManagementDialog';
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Empty, Form, Input, Modal, Spin, Switch, Tabs, Tag, message } from 'antd';
+import { Button, Empty, Form, Input, Modal, Spin, Switch, Tag, message } from 'antd';
 import { ApiOutlined } from '@ant-design/icons';
 import { ClipboardManager, HttpUtil, IntlUtil } from '@/utils';
 import type { AllSetting } from '@/models/setting';
@@ -44,6 +47,7 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
 
   const [apiTokens, setApiTokens] = useState<ApiTokenRow[]>([]);
   const [apiTokensLoading, setApiTokensLoading] = useState(true);
@@ -109,7 +113,7 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
   }
 
   function confirmDeleteToken(row: ApiTokenRow) {
-    modal.confirm({
+    confirm({
       title: `${t('delete')} "${row.name}"?`,
       content:
         t('pages.settings.security.apiTokenDeleteWarning') ||
@@ -169,7 +173,8 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
     <>
       {messageContextHolder}
       {modalContextHolder}
-      <Tabs
+      {mobileConfirmation}
+      <ManagementTabs
         defaultActiveKey="3"
         items={[
           {
@@ -241,7 +246,7 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
         ]}
       />
 
-      <Modal
+      <ManagementDialog
         open={createOpen}
         title={t('pages.settings.security.apiTokenNew') || 'New API token'}
         confirmLoading={creating}
@@ -283,9 +288,9 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
             />
           </Form.Item>
         </Form>
-      </Modal>
+      </ManagementDialog>
 
-      <Modal
+      <ManagementDialog
         open={!!createdToken}
         title={t('pages.settings.security.apiTokenCreatedTitle') || 'Token created'}
         okText={t('done')}
@@ -307,7 +312,7 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
             {t('copy')}
           </Button>
         </div>
-      </Modal>
+      </ManagementDialog>
     </>
   );
 }

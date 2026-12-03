@@ -1,6 +1,7 @@
+import ManagementDialog from '@/components/ManagementDialog';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Collapse, Divider, Form, Input, message, Modal, Tag } from 'antd';
+import { Alert, Button, Collapse, Divider, Form, Input, message, Tag } from 'antd';
 import { ApiOutlined, SyncOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
@@ -370,7 +371,7 @@ export default function WarpModal({
   return (
     <>
       {messageContextHolder}
-      <Modal open={open} title="Cloudflare WARP" footer={null} onCancel={onClose}>
+      <ManagementDialog open={open} title="Cloudflare WARP" footer={null} onCancel={onClose}>
         <FormProvider {...methods}>
           {!hasWarp ? (
             <Button
@@ -602,7 +603,7 @@ export default function WarpModal({
             {t('pages.xray.warp.addMasqueOutbound')}
           </Button>
         </FormProvider>
-      </Modal>
+      </ManagementDialog>
     </>
   );
 }

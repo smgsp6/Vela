@@ -1,6 +1,8 @@
+import ManagementDialog from '@/components/ManagementDialog';
+import ManagementTabs from '@/components/form/ManagementTabs';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Input, Modal, Space, Tabs, Typography } from 'antd';
+import { Alert, Input, Space, Typography } from 'antd';
 
 import JsonEditor from '@/components/form/JsonEditor';
 import type { HappRoutingProfile } from '@/schemas/happRouting';
@@ -118,7 +120,7 @@ export default function HappRoutingEditorModal({
   };
 
   return (
-    <Modal
+    <ManagementDialog
       title={t('pages.settings.subHappModalTitle')}
       open
       onCancel={onCancel}
@@ -134,7 +136,7 @@ export default function HappRoutingEditorModal({
           <Alert type="info" showIcon title={t('pages.settings.subHappEditorNew')} />
         ) : null}
         {loaded.success ? (
-          <Tabs
+          <ManagementTabs
             activeKey={activeTab}
             onChange={switchTab}
             destroyOnHidden
@@ -199,6 +201,6 @@ export default function HappRoutingEditorModal({
           />
         ) : null}
       </Space>
-    </Modal>
+    </ManagementDialog>
   );
 }

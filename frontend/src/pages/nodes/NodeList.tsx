@@ -1,9 +1,10 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Dropdown, Modal, Space, Switch, Table, Tag, Tooltip } from 'antd';
+import { Button, Card, Dropdown, Space, Switch, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   ApartmentOutlined,
+  CheckOutlined,
   ClusterOutlined,
   CloudDownloadOutlined,
   DeleteOutlined,
@@ -15,12 +16,13 @@ import {
   MoreOutlined,
   PlusOutlined,
   ReloadOutlined,
-  RightOutlined,
   SafetyCertificateOutlined,
   TeamOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons';
 
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import NodeHistoryPanel from './NodeHistoryPanel';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
 import { isPanelUpdateAvailable } from '@/lib/panel-version';
@@ -174,8 +176,10 @@ export default function NodeList({
   const relativeTime = useRelativeTime();
 
   const [showAddress, setShowAddress] = useState(false);
-  const [statsNode, setStatsNode] = useState<NodeRow | null>(null);
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+  const [mobileKey, setMobileKey] = useState<NodeRow['key'] | null>(null);
+  const [mobileHistory, setMobileHistory] = useState(false);
+  const [mobileBatch, setMobileBatch] = useState(false);
+  const [revealMobileAddress, setRevealMobileAddress] = useState(false);
 
   const restartItems = useCallback(
     (node: NodeRecord) =>
@@ -232,15 +236,6 @@ export default function NodeList({
     }
     return ordered;
   }, [nodes]);
-
-  function toggleExpanded(id: number) {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
 
   const columns = useMemo<ColumnsType<NodeRow>>(
     () => [
@@ -584,6 +579,123 @@ export default function NodeList({
     [dataSource, columns, loading, selectedIds, onSelectionChange, t],
   );
 
+  if (isMobile) {
+    const record = dataSource.find((node) => node.key === mobileKey);
+    const eligible = dataSource.filter((node) => !node.transitive && isUpdateEligible(node));
+    const selected = selectedIds.filter((id) => eligible.some((node) => node.id === id));
+    const issue = record && statusIssue(record);
+    return (
+      <div className="vela-client-mobile-stack">
+        <ClientMobileGroup>
+          <ClientMobileEntry icon={<SafetyCertificateOutlined />} onClick={onMtls}>{t('pages.nodes.mtls.title')}</ClientMobileEntry>
+          {eligible.length > 0 && (
+            <ClientMobileEntry icon={<CloudDownloadOutlined />} onClick={() => setMobileBatch(true)}>
+              {t('pages.nodes.updatePanel')}
+            </ClientMobileEntry>
+          )}
+        </ClientMobileGroup>
+        {dataSource.length ? (
+          <ClientMobileGroup>
+            {dataSource.map((node) => (
+              <ClientMobileEntry key={node.key} icon={node.transitive ? <ApartmentOutlined /> : <StatusDot status={node.status} />}
+                detail={node.transitive ? t('pages.nodes.subNode') : <StatusLabel status={node.status} xrayState={node.xrayState} />}
+                onClick={() => { setMobileKey(node.key); setRevealMobileAddress(false); }}>
+                {node.name || String(node.key)}
+              </ClientMobileEntry>
+            ))}
+          </ClientMobileGroup>
+        ) : <p className="vela-management-note">{t('noData')}</p>}
+        {record && (
+          <MobilePanelSurface mode="screen" title={record.name || String(record.key)}
+            className="vela-management-task" onClose={() => mobileHistory ? setMobileHistory(false) : setMobileKey(null)}
+            scrollKey={mobileHistory ? 'history' : 'detail'}>
+            {mobileHistory ? <NodeHistoryPanel node={record} /> : (
+              <div className="vela-client-mobile-stack">
+                <ClientMobileGroup>
+                  {!record.transitive && (
+                    <div className="vela-management-switch-row">
+                      <span>{t('pages.nodes.enable')}</span>
+                      <Switch checked={!!record.enable} aria-label={t('pages.nodes.enable')}
+                        onChange={(next) => onToggleEnable(record, next)} />
+                    </div>
+                  )}
+                  <ClientMobileValue label={t('pages.nodes.status')}>
+                    <StatusLabel status={record.status} xrayState={record.xrayState} />
+                    {issue?.tip && <p className="vela-management-note">{issue.tip}</p>}
+                  </ClientMobileValue>
+                  {record.remark && <ClientMobileValue label={t('pages.nodes.remark')}>{record.remark}</ClientMobileValue>}
+                  <ClientMobileEntry next={false} icon={revealMobileAddress ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+                    detail={revealMobileAddress ? record.url : undefined}
+                    onClick={() => setRevealMobileAddress((visible) => !visible)}>
+                    {t('pages.index.toggleIpVisibility')}
+                  </ClientMobileEntry>
+                  <ClientMobileValue label={t('pages.nodes.cpu')}>{formatPct(record.cpuPct, !record.unavailableMetrics?.includes('cpu'))}</ClientMobileValue>
+                  <ClientMobileValue label={t('pages.nodes.mem')}>{formatPct(record.memPct)}</ClientMobileValue>
+                  <ClientMobileValue label={t('pages.nodes.xrayVersion')}>{record.xrayVersion || '—'}</ClientMobileValue>
+                  <ClientMobileValue label={t('pages.nodes.panelVersion')}>{record.panelVersion || '—'}</ClientMobileValue>
+                  <ClientMobileValue label={t('pages.nodes.uptime')}>{formatUptime(record.uptimeSecs, !record.unavailableMetrics?.includes('uptime'))}</ClientMobileValue>
+                  <ClientMobileValue label={t('pages.nodes.latency')}>{record.latencyMs ? record.latencyMs + ' ms' : '—'}</ClientMobileValue>
+                  <ClientMobileValue label={t('clients')}>
+                    {[String(record.clientCount || 0),
+                      record.activeCount ? record.activeCount + ' ' + t('subscription.active') : '',
+                      record.disabledCount ? record.disabledCount + ' ' + t('disabled') : '',
+                      record.depletedCount ? record.depletedCount + ' ' + t('depleted') : '',
+                      record.onlineCount ? record.onlineCount + ' ' + t('online') : '',
+                    ].filter(Boolean).join(' · ')}
+                  </ClientMobileValue>
+                  <ClientMobileValue label={t('pages.nodes.lastHeartbeat')}>{relativeTime(record.lastHeartbeat)}</ClientMobileValue>
+                </ClientMobileGroup>
+                {!record.transitive && (
+                  <>
+                    <ClientMobileGroup>
+                      <ClientMobileEntry icon={<InfoCircleOutlined />} onClick={() => setMobileHistory(true)}>
+                        {t('pages.index.systemHistoryTitle')}
+                      </ClientMobileEntry>
+                      <ClientMobileEntry icon={<ThunderboltOutlined />} next={false} onClick={() => onProbe(record)}>{t('pages.nodes.probe')}</ClientMobileEntry>
+                      <ClientMobileEntry icon={<EditOutlined />} onClick={() => onEdit(record)}>{t('edit')}</ClientMobileEntry>
+                      {isUpdateEligible(record) && (
+                        <ClientMobileEntry icon={<CloudDownloadOutlined />} next={false} onClick={() => onUpdateNode(record)}>
+                          {t('pages.nodes.updatePanel')}
+                        </ClientMobileEntry>
+                      )}
+                      {restartItems(record).map((item) => (
+                        <ClientMobileEntry key={item.key} icon={item.icon} disabled={item.disabled}
+                          onClick={item.onClick} next={false}>{item.label}</ClientMobileEntry>
+                      ))}
+                    </ClientMobileGroup>
+                    <ClientMobileGroup>
+                      <ClientMobileEntry icon={<DeleteOutlined />} danger next={false} onClick={() => onDelete(record)}>{t('delete')}</ClientMobileEntry>
+                    </ClientMobileGroup>
+                  </>
+                )}
+              </div>
+            )}
+          </MobilePanelSurface>
+        )}
+        {mobileBatch && (
+          <MobilePanelSurface mode="screen" title={t('pages.nodes.updatePanel')}
+            className="vela-management-task" onClose={() => { setMobileBatch(false); onSelectionChange([]); }}
+            footer={<button type="button" disabled={!selected.length} onClick={onUpdateSelected}>
+              {t('pages.nodes.updateSelected', { count: selected.length })}
+            </button>}>
+            <ClientMobileGroup>
+              {eligible.map((node) => {
+                const pressed = selected.includes(node.id);
+                return (
+                  <ClientMobileEntry key={node.id} next={false} pressed={pressed}
+                    endIcon={pressed ? <CheckOutlined /> : undefined}
+                    onClick={() => onSelectionChange(pressed ? selected.filter((id) => id !== node.id) : [...selected, node.id])}>
+                    {node.name || String(node.id)}
+                  </ClientMobileEntry>
+                );
+              })}
+            </ClientMobileGroup>
+          </MobilePanelSurface>
+        )}
+      </div>
+    );
+  }
+
   return (
     <Card size="small" hoverable>
       <div className="toolbar">
@@ -600,272 +712,7 @@ export default function NodeList({
         )}
       </div>
 
-      {isMobile ? (
-        <>
-          <div className="node-cards">
-            {dataSource.length === 0 ? (
-              <div className="card-empty">
-                <ClusterOutlined aria-hidden style={{ fontSize: 28, opacity: 0.5 }} />
-                <div>{t('noData')}</div>
-              </div>
-            ) : (
-              dataSource.map((record) =>
-                record.transitive ? (
-                  <div
-                    key={String(record.key)}
-                    className="node-card"
-                    style={{ paddingInlineStart: 16, opacity: 0.85 }}
-                  >
-                    <div className="card-head">
-                      <ApartmentOutlined aria-hidden style={{ opacity: 0.6 }} />
-                      <StatusDot status={record.status} />
-                      <span className="node-name">{record.name}</span>
-                      <div className="card-actions">
-                        <Tag icon={<ApartmentOutlined aria-hidden />} style={{ margin: 0 }}>
-                          {t('pages.nodes.subNode')}
-                        </Tag>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div key={record.id} className="node-card">
-                    {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- mouse click-to-expand mirrors the keyboard-accessible chevron disclosure button */}
-                    <div
-                      className="card-head"
-                      onClick={(e) => {
-                        if (!(e.target as HTMLElement).closest('.card-actions'))
-                          toggleExpanded(record.id);
-                      }}
-                    >
-                      <RightOutlined
-                        className={`card-expand${expandedIds.has(record.id) ? ' is-expanded' : ''}`}
-                        role="button"
-                        tabIndex={0}
-                        aria-expanded={expandedIds.has(record.id)}
-                        aria-label={record.name}
-                        onKeyDown={activateOnKey(() => toggleExpanded(record.id))}
-                      />
-                      <StatusDot status={record.status} />
-                      <span className="node-name">{record.name}</span>
-                      <div className="card-actions">
-                        <Tooltip title={t('info')}>
-                          <Button
-                            type="text"
-                            className="row-action-trigger"
-                            icon={<InfoCircleOutlined aria-hidden />}
-                            aria-label={t('info')}
-                            onClick={() => setStatsNode(record)}
-                          />
-                        </Tooltip>
-                        <Switch
-                          checked={!!record.enable}
-                          size="small"
-                          aria-label={t('pages.nodes.enable')}
-                          onChange={(v) => onToggleEnable(record, v)}
-                        />
-                        <Dropdown
-                          trigger={['click']}
-                          placement="bottomRight"
-                          menu={{
-                            items: [
-                              ...restartItems(record),
-                              {
-                                key: 'probe',
-                                label: (
-                                  <>
-                                    <ThunderboltOutlined aria-hidden /> {t('pages.nodes.probe')}
-                                  </>
-                                ),
-                                onClick: () => onProbe(record),
-                              },
-                              ...(isUpdateEligible(record)
-                                ? [
-                                    {
-                                      key: 'update',
-                                      label: (
-                                        <>
-                                          <CloudDownloadOutlined aria-hidden />{' '}
-                                          {t('pages.nodes.updatePanel')}
-                                        </>
-                                      ),
-                                      onClick: () => onUpdateNode(record),
-                                    },
-                                  ]
-                                : []),
-                              {
-                                key: 'edit',
-                                label: (
-                                  <>
-                                    <EditOutlined aria-hidden /> {t('edit')}
-                                  </>
-                                ),
-                                onClick: () => onEdit(record),
-                              },
-                              {
-                                key: 'delete',
-                                danger: true,
-                                label: (
-                                  <>
-                                    <DeleteOutlined aria-hidden /> {t('delete')}
-                                  </>
-                                ),
-                                onClick: () => onDelete(record),
-                              },
-                            ],
-                          }}
-                        >
-                          <Button
-                            type="text"
-                            size="small"
-                            className="row-action-trigger"
-                            icon={<MoreOutlined aria-hidden />}
-                            aria-label={t('more')}
-                          />
-                        </Dropdown>
-                      </div>
-                    </div>
-
-                    {expandedIds.has(record.id) && (
-                      <div className="card-history">
-                        <NodeHistoryPanel node={record} />
-                      </div>
-                    )}
-                  </div>
-                ),
-              )
-            )}
-          </div>
-
-          <Modal
-            open={!!statsNode}
-            footer={null}
-            width={360}
-            centered
-            title={statsNode?.name || ''}
-            onCancel={() => setStatsNode(null)}
-          >
-            {statsNode && (
-              <div className="card-stats">
-                {statsNode.remark && (
-                  <div className="stat-row">
-                    <span className="stat-label">{t('pages.nodes.name')}</span>
-                    <span>{statsNode.remark}</span>
-                  </div>
-                )}
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.address')}</span>
-                  <span className={showAddress ? 'address-visible' : 'address-hidden'}>
-                    {statsNode.url}
-                  </span>
-                  <Tooltip title={t('pages.index.toggleIpVisibility')}>
-                    {showAddress ? (
-                      <EyeOutlined
-                        className="ip-toggle-icon"
-                        role="button"
-                        tabIndex={0}
-                        aria-label={t('pages.index.toggleIpVisibility')}
-                        onClick={() => setShowAddress(false)}
-                        onKeyDown={activateOnKey(() => setShowAddress(false))}
-                      />
-                    ) : (
-                      <EyeInvisibleOutlined
-                        className="ip-toggle-icon"
-                        role="button"
-                        tabIndex={0}
-                        aria-label={t('pages.index.toggleIpVisibility')}
-                        onClick={() => setShowAddress(true)}
-                        onKeyDown={activateOnKey(() => setShowAddress(true))}
-                      />
-                    )}
-                  </Tooltip>
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.status')}</span>
-                  <StatusDot status={statsNode.status} />
-                  <StatusLabel status={statsNode.status} xrayState={statsNode.xrayState} />
-                  {(() => {
-                    const { tip, iconColor } = statusIssue(statsNode);
-                    return tip ? (
-                      <Tooltip title={tip}>
-                        <ExclamationCircleOutlined style={{ color: iconColor }} aria-label={tip} />
-                      </Tooltip>
-                    ) : null;
-                  })()}
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.cpu')}</span>
-                  <Tag>
-                    {formatPct(statsNode.cpuPct, !statsNode.unavailableMetrics?.includes('cpu'))}
-                  </Tag>
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.mem')}</span>
-                  <Tag>{formatPct(statsNode.memPct)}</Tag>
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.xrayVersion')}</span>
-                  <Tag>{statsNode.xrayVersion || '-'}</Tag>
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">
-                    {t('pages.nodes.panelVersion') || 'Panel version'}
-                  </span>
-                  <Tag>{statsNode.panelVersion || '-'}</Tag>
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.uptime')}</span>
-                  <Tag>
-                    {formatUptime(
-                      statsNode.uptimeSecs,
-                      !statsNode.unavailableMetrics?.includes('uptime'),
-                    )}
-                  </Tag>
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.latency')}</span>
-                  <Tag>
-                    {statsNode.latencyMs && statsNode.latencyMs > 0
-                      ? `${statsNode.latencyMs} ms`
-                      : '-'}
-                  </Tag>
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('clients')}</span>
-                  <Tag>
-                    <TeamOutlined aria-hidden /> {statsNode.clientCount || 0}
-                  </Tag>
-                  {statsNode.activeCount ? (
-                    <Tag color="green">
-                      {statsNode.activeCount} {t('subscription.active')}
-                    </Tag>
-                  ) : null}
-                  {statsNode.disabledCount ? (
-                    <Tag>
-                      {statsNode.disabledCount} {t('disabled')}
-                    </Tag>
-                  ) : null}
-                  {statsNode.depletedCount ? (
-                    <Tag color="error">
-                      {statsNode.depletedCount} {t('depleted')}
-                    </Tag>
-                  ) : null}
-                  {statsNode.onlineCount ? (
-                    <Tag color="blue">
-                      {statsNode.onlineCount} {t('online')}
-                    </Tag>
-                  ) : null}
-                </div>
-                <div className="stat-row">
-                  <span className="stat-label">{t('pages.nodes.lastHeartbeat')}</span>
-                  <Tag>{relativeTime(statsNode.lastHeartbeat)}</Tag>
-                </div>
-              </div>
-            )}
-          </Modal>
-        </>
-      ) : (
-        nodeTable
-      )}
+      {nodeTable}
     </Card>
   );
 }

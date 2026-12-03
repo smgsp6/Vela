@@ -1,0 +1,73 @@
+.vela-group-mobile-directory {
+  display: grid;
+  gap: var(--vela-list-spacing);
+  min-inline-size: 0;
+  padding-block: 8px 12px;
+}
+
+.vela-group-mobile-directory > .vela-slide-add {
+  margin-block-end: 0;
+}
+
+.vela-group-mobile-directory .vela-settings-header {
+  margin: 0;
+}
+
+.vela-group-mobile-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vela-group-mobile-totals dt,
+.vela-group-mobile-note,
+.vela-group-mobile-field small {
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.vela-group-mobile-totals dd {
+  margin: 4px 0 0;
+  font-size: 17px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.vela-group-mobile-note {
+  margin: 0;
+  padding: 8px 14px;
+}
+
+.vela-group-mobile-note[role='alert'] {
+  color: var(--vi-danger);
+}
+
+.vela-group-mobile-field {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 12px 14px;
+  font-size: var(--vela-list-font);
+}
+
+.vela-group-mobile-field input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--vi-input-border);
+  border-radius: var(--vela-field-radius);
+  background: var(--vi-raised);
+  color: var(--vi-text);
+  font: inherit;
+}
+
+.vela-group-mobile-field input:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}

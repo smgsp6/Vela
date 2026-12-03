@@ -46,6 +46,9 @@ try {
     let happEnabled = false;
     let happAttempts = 0;
     let deferredShareLinks;
+    let groupRows = [{ id: 1, name: '合成分组', clientCount: 1, trafficUsed: 8192, up: 2048, down: 6144, hostGroupIds: [] }];
+    let groupAddAttempts = 0;
+    let certificateAttempts = 0;
     const inboundResponse = Promise.withResolvers();
     const clientResponse = Promise.withResolvers();
     await context.route('**/*', async (route) => {
@@ -71,6 +74,38 @@ try {
         obj = [{ ...inbound, down: 2048, up: 1024, total: 0, expiryTime: 0, listen: '' }];
       } else if (key === 'inbounds/options') {
         obj = [inbound, wireguard, amnezia, tuic];
+      } else if (key === 'clients/groups') {
+        obj = groupRows;
+      } else if (key === 'clients/list') {
+        obj = records.map((record) => ({ ...record, group: record.id === 1 ? '合成分组' : '' }));
+      } else if (key === 'clients/groups/bulkAdd') {
+        assert.deepEqual(request.postDataJSON(), { emails: ['fixture-bao'], group: '合成分组' });
+        success = ++groupAddAttempts > 1;
+        obj = { affected: 1 };
+      } else if (key === 'clients/groups/bulkRemove') {
+        assert.deepEqual(request.postDataJSON(), { emails: ['fixture-alex'] });
+        obj = { affected: 1 };
+      } else if (key.startsWith('clients/groups/') && key.endsWith('/hosts')) {
+        assert.deepEqual(request.postDataJSON(), { hostGroupIds: ['fixture-host'] });
+        obj = {};
+      } else if (key === 'clients/groups/resetTraffic') {
+        assert.deepEqual(request.postDataJSON(), { name: '合成分组' });
+        obj = {};
+      } else if (key === 'clients/groups/delete') {
+        assert.deepEqual(request.postDataJSON(), { name: '合成分组' });
+        groupRows = [];
+        obj = { affected: 1 };
+      } else if (key === 'nodes/list') {
+        obj = [{ id: 7, name: '合成节点', enable: true, status: 'online', latencyMs: 18,
+          scheme: 'https', address: 'fixture.example.invalid', port: 443, tlsVerifyMode: 'verify' }];
+      } else if (key === 'server/nodeCertificates') {
+        if (request.method() === 'POST') {
+          assert.deepEqual(request.postDataJSON(), { domain: 'edge.example.invalid', zoneId: 'synthetic-zone', token: 'synthetic-token' });
+          success = ++certificateAttempts > 1;
+          obj = {};
+        } else {
+          obj = [{ domain: 'edge.example.invalid', state: 'ready' }];
+        }
       } else if (key === 'hosts/list') {
         obj = [{ groupId: 'fixture-host', remark: '合成主机规则', inboundIds: [1], hosts: ['fixture.example.invalid'] }];
       } else if (key === 'hosts/raw') {
@@ -846,31 +881,112 @@ try {
     await surface.locator('[data-client-subscription-qr="standard"]').waitFor();
     assert.equal(happAttempts, 3);
 
-    await page.goto(origin + '/panel/groups');
-    await page.getByRole('button', { name: '添加分组', exact: true }).click();
-    const createGroup = page.getByRole('dialog', { name: '添加分组' });
-    const groupName = createGroup.getByPlaceholder(/customer-a/);
-    await groupName.waitFor();
-    assert.equal(await groupName.evaluate((element) => element === document.activeElement), false);
-    await groupName.fill('合成草稿');
-    await page.evaluate(() => window.setPreviewViewport(460, 20));
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
-    await createGroup.getByRole('combobox').tap();
-    const groupPicker = createGroup.locator('.vela-form-picker:visible');
-    await groupPicker.waitFor();
-    assert.equal(await groupPicker.getByRole('searchbox').count(), 0);
-    await page.evaluate(() => window.setPreviewViewport(844));
-    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    const hostOption = groupPicker.getByRole('button', { name: '合成主机规则', exact: true });
-    await hostOption.tap();
-    assert.equal(await hostOption.getAttribute('aria-pressed'), 'true');
-    await groupPicker.getByRole('button', { name: '完成', exact: true }).tap();
-    await page.evaluate(() => window.setPreviewViewport(844));
-    await groupPicker.waitFor({ state: 'hidden' });
-    assert.equal(await groupName.inputValue(), '合成草稿');
-    await createGroup.getByText('合成主机规则', { exact: true }).waitFor();
-    await capture('group-host-choice');
-    await auditKeyboardFields(createGroup, 'groups/create');
+    {
+      await page.goto(origin + '/panel/groups');
+      await page.locator('.vela-group-mobile-directory .vela-slide-add').press('Enter');
+      const createGroup = page.getByRole('dialog', { name: '添加分组' });
+      const groupName = createGroup.getByPlaceholder(/customer-a/);
+      await groupName.waitFor();
+      assert.equal(await groupName.evaluate((element) => element === document.activeElement), false);
+      await groupName.fill('合成草稿');
+      await page.evaluate(() => window.setPreviewViewport(460, 20));
+      await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+      await createGroup.getByRole('combobox').tap();
+      const groupPicker = createGroup.locator('.vela-form-picker:visible');
+      await groupPicker.waitFor();
+      assert.equal(await groupPicker.getByRole('searchbox').count(), 0);
+      await page.evaluate(() => window.setPreviewViewport(844));
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+      const hostOption = groupPicker.getByRole('button', { name: '合成主机规则', exact: true });
+      await hostOption.tap();
+      assert.equal(await hostOption.getAttribute('aria-pressed'), 'true');
+      await groupPicker.getByRole('button', { name: '完成', exact: true }).tap();
+      await page.evaluate(() => window.setPreviewViewport(844));
+      await groupPicker.waitFor({ state: 'hidden' });
+      assert.equal(await groupName.inputValue(), '合成草稿');
+      await createGroup.getByText('合成主机规则', { exact: true }).waitFor();
+      await capture('group-host-choice');
+      await auditKeyboardFields(createGroup, 'groups/create');
+
+      await page.goto(origin + '/panel/groups');
+      const groupDirectory = page.locator('.vela-group-mobile-directory');
+      await groupDirectory.locator('button').filter({ hasText: '合成分组' }).waitFor();
+      await capture('groups-directory');
+      const groupLink = () => groupDirectory.getByRole('button', { name: /合成分组/ });
+      const visibleGroupFlow = () => page.locator('.vela-management-task:not([inert])');
+      await groupLink().click();
+      const profile = visibleGroupFlow();
+      await profile.getByRole('button', { name: '主机规则' }).waitFor();
+      assert.equal(await profile.getByRole('button').count() >= 9, true);
+      assert.equal(await profile.locator('table, .ant-dropdown, .ant-modal').count(), 0);
+      await capture('groups-record');
+      await profile.getByRole('button', { name: '主机规则' }).click();
+      const hostsForm = visibleGroupFlow();
+      await hostsForm.getByRole('combobox').click();
+      await hostsForm.getByRole('button', { name: '合成主机规则', exact: true }).click();
+      await hostsForm.getByRole('button', { name: '完成', exact: true }).click();
+      await hostsForm.getByRole('button', { name: '保存', exact: true }).click();
+      await visibleGroupFlow().getByRole('heading', { name: '合成分组', exact: true }).waitFor();
+      await profile.getByRole('button', { name: /添加用户/ }).click();
+      const memberForm = visibleGroupFlow();
+      await memberForm.getByRole('button', { name: /fixture-bao/ }).waitFor();
+      assert.equal(await auditKeyboardFields(memberForm, 'groups/members/add'), 1);
+      await memberForm.getByRole('searchbox').fill('bao');
+      await memberForm.getByRole('button', { name: /fixture-bao/ }).click();
+      await capture('groups-member-selection');
+      await memberForm.getByRole('button', { name: '添加', exact: true }).click();
+      await memberForm.getByRole('alert').waitFor();
+      assert.equal(await memberForm.getByRole('button', { name: /fixture-bao/ }).getAttribute('aria-pressed'), 'true');
+      await memberForm.getByRole('button', { name: '添加', exact: true }).click();
+      await profile.getByRole('heading', { name: '合成分组', exact: true }).waitFor();
+
+      await profile.getByRole('button', { name: /移除用户/ }).click();
+      await visibleGroupFlow().getByRole('button', { name: /fixture-alex/ }).click();
+      await visibleGroupFlow().getByRole('button', { name: '移除', exact: true }).click();
+      await profile.getByRole('heading', { name: '合成分组', exact: true }).waitFor();
+
+      await profile.getByRole('button', { name: /编辑分组/ }).click();
+      const renamedField = visibleGroupFlow().getByRole('textbox');
+      await renamedField.fill('合成分组');
+      await visibleGroupFlow().getByRole('button', { name: '保存', exact: true }).click();
+      await profile.getByRole('heading', { name: '合成分组', exact: true }).waitFor();
+
+      await profile.getByRole('button', { name: '重置流量' }).click();
+      const confirmation = page.getByRole('dialog', { name: /重置分组/ });
+      await confirmation.getByRole('button', { name: '取消', exact: true }).click();
+      await confirmation.waitFor({ state: 'hidden' });
+      await profile.getByRole('button', { name: '重置流量' }).click();
+      await capture('groups-reset-confirmation');
+      await confirmation.getByRole('button', { name: '重置', exact: true }).click();
+      await confirmation.waitFor({ state: 'hidden' });
+      assert.equal(posts.includes('clients/groups/resetTraffic'), true);
+
+      await profile.getByRole('button', { name: /删除分组.*保留用户/ }).click();
+      const deleteGroup = page.getByRole('dialog', { name: /删除分组/ });
+      await deleteGroup.getByRole('button', { name: '删除', exact: true }).click();
+      await deleteGroup.waitFor({ state: 'hidden' });
+      await groupLink().waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('.vela-panel-surface').evaluate((element) => element.inert), false);
+      assert.equal(posts.includes('clients/groups/delete'), true);
+      await capture('groups-empty');
+      console.log(theme + ' groups: entry, membership retry, rules, edit, confirmation, reset and return passed');
+
+      for (const [path, recordName, captureName] of [
+        ['/nodes', '合成节点', 'node'], ['/hosts', '合成主机规则', 'host'],
+      ]) {
+        await page.goto(origin + '/panel' + path);
+        const directory = page.locator('.vela-management-resource');
+        await directory.getByRole('button', { name: new RegExp(recordName) }).waitFor();
+        await capture('management-' + captureName + '-directory');
+        await directory.getByRole('button', { name: new RegExp(recordName) }).click();
+        const record = page.getByRole('dialog', { name: recordName });
+        await record.waitFor();
+        assert.equal(await record.locator('table, .ant-modal, .ant-dropdown').count(), 0);
+        await capture('management-' + captureName + '-record');
+        await record.getByRole('button', { name: '关闭', exact: true }).click();
+        await record.waitFor({ state: 'hidden' });
+      }
+    }
 
     for (const [path, description, editorButton, scopeSelector] of [
       ['/nodes', 'node/create', '添加节点', '.vela-mobile-editor'],
@@ -883,7 +999,13 @@ try {
       await page.goto(origin + '/panel' + path);
       if (path === '/routing') await page.getByRole('tab', { name: '路由规则', exact: true }).tap();
       if (path === '/xray#dns') await page.getByRole('tab', { name: 'DNS', exact: true }).tap();
-      await page.getByRole('button', { name: editorButton }).first().tap();
+      if (path === '/nodes' || path === '/hosts') {
+        await page.locator('.vela-management-resource .vela-slide-add').press('Enter');
+      } else if (path === '/outbound' || path === '/routing') {
+        await page.locator('.vela-settings-content .vela-slide-add').press('Enter');
+      } else {
+        await page.getByRole('button', { name: editorButton }).first().tap();
+      }
       const editor = page.locator(scopeSelector + ':visible');
       await editor.waitFor();
       const sections = await editor.locator('.vela-mobile-editor-sections button').all();
@@ -897,12 +1019,43 @@ try {
         checked = await auditKeyboardFields(editor, description);
       }
       assert.ok(checked > 0, description);
+      await capture('management-' + description.replaceAll('/', '-') + '-editor');
     }
 
     await page.goto(origin + '/panel/certificates');
-    const certificateForm = page.locator('.certificate-page form');
+    await page.locator('.vela-management-resource .vela-slide-add').press('Enter');
+    const certificateForm = page.locator('.vela-management-task form');
     await certificateForm.waitFor();
     assert.equal(await auditKeyboardFields(certificateForm, 'certificates/request'), 3);
+    const certificateRequest = page.locator('.vela-management-task');
+    const certificateFields = certificateForm.locator('input');
+    await certificateFields.nth(0).fill('edge.example.invalid');
+    await certificateFields.nth(1).fill('synthetic-zone');
+    await certificateFields.nth(2).fill('synthetic-token');
+    await capture('management-certificate-request');
+    const requestCertificate = certificateRequest.locator('footer button');
+    await requestCertificate.click();
+    await certificateRequest.getByRole('alert').waitFor();
+    assert.equal(await certificateFields.nth(0).inputValue(), 'edge.example.invalid');
+    assert.equal(await certificateFields.nth(2).inputValue(), '');
+    await certificateFields.nth(2).fill('synthetic-token');
+    await requestCertificate.click();
+    await certificateRequest.getByRole('status').waitFor();
+    assert.equal(certificateAttempts, 2);
+    await certificateRequest.getByRole('button', { name: '关闭', exact: true }).click();
+    await page.getByText('edge.example.invalid', { exact: true }).waitFor();
+    await capture('management-certificates');
+
+    for (const [directory, section] of [['settings', 'general'], ['xray', 'basic']]) {
+      await page.goto(origin + '/panel/more');
+      await page.locator(`.vela-management-directory [href$="/panel/${directory}"]`).click();
+      await page.locator(`.vela-management-section-links [href$="/panel/${directory}#${section}"]`).click();
+      await page.waitForURL((url) => url.hash === '#' + section);
+      await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+      await page.waitForURL((url) => url.pathname === '/panel/' + directory && !url.hash);
+      await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+      await page.waitForURL((url) => url.pathname === '/panel/more');
+    }
 
     for (const section of ['general', 'security', 'telegram', 'email', 'discord', 'wechat',
       'subscription', 'subscription-formats', 'subscription-balancers']) {
@@ -910,6 +1063,8 @@ try {
       const settings = page.locator('.vela-settings-content');
       await settings.waitFor();
       await auditKeyboardTabs(settings, 'settings/' + section);
+      await settings.getByRole('tablist').first().getByRole('tab').first().tap();
+      await capture('management-settings-' + section);
     }
 
     for (const section of ['basic', 'outbound', 'routing', 'balancer', 'dns', 'advanced']) {
@@ -917,6 +1072,9 @@ try {
       const xray = page.locator('.vela-settings-content');
       await xray.waitFor();
       await auditKeyboardTabs(xray, 'xray/' + section);
+      const firstTab = xray.getByRole('tablist').first().getByRole('tab').first();
+      if (await firstTab.count()) await firstTab.tap();
+      await capture('management-xray-' + section);
     }
     await page.goto(origin + '/panel/api-docs');
     const docs = page.locator('.api-docs-page');

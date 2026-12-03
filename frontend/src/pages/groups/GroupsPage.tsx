@@ -1,5 +1,3 @@
-import MorePageHeading from '@/components/MorePageHeading';
-import PanelLoading from '@/components/feedback/PanelLoading';
 import { lazy, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -59,6 +57,9 @@ import {
   type GroupSummary,
 } from '@/schemas/client';
 import { parseMsg } from '@/utils/zodValidate';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import { GroupMobileDirectory, GroupMobileFields, GroupMobileMembers, GroupMobileScreen } from './GroupMobile';
 import HostGroupSelect from './HostGroupSelect';
 
 const ClientRecordListSchema = z
@@ -105,6 +106,7 @@ export default function GroupsPage() {
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
@@ -171,6 +173,9 @@ export default function GroupsPage() {
     },
   });
 
+  const [mobileRecordName, setMobileRecordName] = useState<string | null>(null);
+  const mobileRecord = groups.find((group) => group.name === mobileRecordName);
+  const [mobileHosts, setMobileHosts] = useState<string[]>([]);
   const [createOpen, setCreateOpen] = useState(false);
   const [createName, setCreateName] = useState('');
   const [createHostGroupIds, setCreateHostGroupIds] = useState<string[]>([]);
@@ -271,11 +276,12 @@ export default function GroupsPage() {
         messageApi.success(t('pages.groups.hostRulesSaved', { name: next }));
       }
       setEditOpen(false);
+      if (isMobile) setMobileRecordName(next);
     }
   }
 
   function onDelete(g: GroupSummary) {
-    modal.confirm({
+    confirm({
       title: t('pages.groups.deleteConfirmTitle', { name: g.name }),
       content: t('pages.groups.deleteConfirmContent', { count: g.clientCount }),
       okText: t('delete'),
@@ -286,7 +292,8 @@ export default function GroupsPage() {
         if (msg?.success) {
           const affected = (msg.obj as { affected?: number } | undefined)?.affected ?? 0;
           messageApi.success(t('pages.groups.deleteSuccess', { count: affected }));
-        }
+          setMobileRecordName(null);
+        } else if (isMobile) throw new Error('Group delete failed');
       },
     });
   }
@@ -328,6 +335,7 @@ export default function GroupsPage() {
 
   function openHostRulesFor(g: GroupSummary) {
     setHostRulesGroup(g);
+    if (isMobile) setMobileHosts(g.hostGroupIds ?? []);
     setHostRulesOpen(true);
   }
 
@@ -355,7 +363,7 @@ export default function GroupsPage() {
       messageApi.info(t('pages.groups.emptyForAction'));
       return;
     }
-    modal.confirm({
+    confirm({
       title: t('pages.groups.deleteClientsConfirmTitle', { name: g.name }),
       content: t('pages.groups.deleteClientsConfirmContent', { count: g.clientCount }),
       okText: t('delete'),
@@ -379,7 +387,7 @@ export default function GroupsPage() {
                 : t('pages.groups.deleteClientsMixed', { ok, failed }),
             );
           }
-        }
+        } else if (isMobile) throw new Error('Client delete failed');
       },
     });
   }
@@ -389,7 +397,7 @@ export default function GroupsPage() {
       messageApi.info(t('pages.groups.emptyForAction'));
       return;
     }
-    modal.confirm({
+    confirm({
       title: t('pages.groups.resetConfirmTitle', { name: g.name }),
       content: t('pages.groups.resetConfirmContent'),
       okText: t('reset'),
@@ -399,12 +407,12 @@ export default function GroupsPage() {
         const msg = await groupResetMut.mutateAsync({ name: g.name });
         if (msg?.success) {
           messageApi.success(t('pages.groups.resetSuccess', { name: g.name }));
-        }
+        } else if (isMobile) throw new Error('Group traffic reset failed');
       },
     });
   }
 
-  function rowActions(row: GroupSummary): MenuProps['items'] {
+  function groupActions(row: GroupSummary) {
     return [
       {
         key: 'subLinks',
@@ -445,7 +453,7 @@ export default function GroupsPage() {
         label: t('pages.groups.editGroup'),
         onClick: () => openEdit(row),
       },
-      { type: 'divider' },
+      { type: 'divider' as const },
       {
         key: 'removeClients',
         icon: <UsergroupDeleteOutlined aria-hidden />,
@@ -470,6 +478,10 @@ export default function GroupsPage() {
         onClick: () => onDelete(row),
       },
     ];
+  }
+
+  function rowActions(row: GroupSummary): MenuProps['items'] {
+    return groupActions(row);
   }
 
   const columns: TableColumnsType<GroupSummary> = [
@@ -579,24 +591,27 @@ export default function GroupsPage() {
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
+      {mobileConfirmation}
       <Layout className={pageClass}>
-        <AppSidebar />
+        {!isMobile && <AppSidebar />}
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile && fetched && <MorePageHeading title={t('menu.groups')} />}
-            <Spin
+            {isMobile ? (
+              <GroupMobileDirectory groups={groups}
+                counts={{ groups: totalGroups, clients: totalClients }}
+                traffic={{ download: totalDownload, upload: totalUpload, total: totalTraffic }}
+                loading={!fetched} error={fetchError} retry={() => void groupsQuery.refetch()}
+                onCreate={openCreate} onSelect={(group) => setMobileRecordName(group.name)}
+                slideOpen={createOpen} />
+            ) : <Spin
               aria-live="off"
-              spinning={!isMobile && !fetched}
+              spinning={!fetched}
               delay={200}
               description={t('loading')}
               size="large"
             >
               {!fetched ? (
-                isMobile ? (
-                  <PanelLoading />
-                ) : (
-                  <div className="loading-spacer" />
-                )
+                <div className="loading-spacer" />
               ) : fetchError ? (
                 <Result
                   status="error"
@@ -609,10 +624,10 @@ export default function GroupsPage() {
                   }
                 />
               ) : (
-                <Row gutter={[isMobile ? 12 : 16, 12]}>
+                <Row gutter={[16, 12]}>
                   <Col span={24}>
                     <Card size="small" hoverable className="summary-card">
-                      <Row gutter={[16, isMobile ? 16 : 12]}>
+                      <Row gutter={[16, 12]}>
                         <Col xs={12} sm={12} md={6}>
                           <Statistic
                             title={t('pages.groups.totalGroups')}
@@ -672,43 +687,6 @@ export default function GroupsPage() {
                         </div>
                       }
                     >
-                      {isMobile ? (
-                        groups.length ? (
-                          <div className="vela-mobile-records">
-                            {groups.map((group) => (
-                              <article className="vela-mobile-record" key={group.name}>
-                                <div className="vela-mobile-record-heading">
-                                  <strong>{group.name}</strong>
-                                  <Dropdown trigger={['click']} menu={{ items: rowActions(group) }}>
-                                    <Button
-                                      className="row-action-trigger"
-                                      aria-label={t('more')}
-                                      type="text"
-                                      icon={<MoreOutlined aria-hidden />}
-                                    />
-                                  </Dropdown>
-                                </div>
-                                <dl>
-                                  <div>
-                                    <dt>{t('pages.groups.clientCount')}</dt>
-                                    <dd>{group.clientCount || 0}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{t('pages.groups.upload')}</dt>
-                                    <dd>{SizeFormatter.sizeFormat(group.up || 0)}</dd>
-                                  </div>
-                                  <div>
-                                    <dt>{t('pages.groups.download')}</dt>
-                                    <dd>{SizeFormatter.sizeFormat(group.down || 0)}</dd>
-                                  </div>
-                                </dl>
-                              </article>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="card-empty">{t('noData')}</div>
-                        )
-                      ) : (
                         <Table<GroupSummary>
                           dataSource={groups}
                           columns={columns}
@@ -728,15 +706,59 @@ export default function GroupsPage() {
                             ),
                           }}
                         />
-                      )}
                     </Card>
                   </Col>
                 </Row>
               )}
-            </Spin>
+            </Spin>}
           </Layout.Content>
         </Layout>
 
+        {isMobile ? (
+          <>
+            {mobileRecord && (
+              <GroupMobileScreen title={mobileRecord.name} onClose={() => setMobileRecordName(null)}>
+                <ClientMobileGroup>
+                  {groupActions(mobileRecord).filter((item) => !item.type && !item.danger).map((item) => (
+                    <ClientMobileEntry key={item.key} icon={item.icon} disabled={item.disabled}
+                      next={item.key !== 'reset'} onClick={() => item.onClick?.()}>{item.label}</ClientMobileEntry>
+                  ))}
+                </ClientMobileGroup>
+                <ClientMobileGroup>
+                  {groupActions(mobileRecord).filter((item) => !item.type && item.danger).map((item) => (
+                    <ClientMobileEntry key={item.key} icon={item.icon} disabled={item.disabled}
+                      danger next={item.key === 'removeClients'} onClick={() => item.onClick?.()}>{item.label}</ClientMobileEntry>
+                  ))}
+                </ClientMobileGroup>
+              </GroupMobileScreen>
+            )}
+            {createOpen && (
+              <GroupMobileScreen title={t('pages.groups.addGroup')} onClose={() => setCreateOpen(false)}
+                action={t('create')} save={() => void confirmCreate()} disabled={!createName.trim()} busy={createMut.isPending}>
+                <GroupMobileFields name={createName} onNameChange={setCreateName}
+                  hosts={createHostGroupIds} onHostsChange={setCreateHostGroupIds} />
+              </GroupMobileScreen>
+            )}
+            {editOpen && editTarget && (
+              <GroupMobileScreen title={t('pages.groups.editGroupTitle', { name: editTarget.name })}
+                onClose={() => setEditOpen(false)} save={() => void confirmEdit()}
+                disabled={!editName.trim()} busy={editMut.isPending}>
+                <GroupMobileFields name={editName} onNameChange={setEditName}
+                  hosts={editHostGroupIds} onHostsChange={setEditHostGroupIds} />
+              </GroupMobileScreen>
+            )}
+            {hostRulesOpen && hostRulesGroup && (
+              <GroupMobileScreen title={t('pages.groups.hostRules')} onClose={() => setHostRulesOpen(false)}
+                save={() => {
+                  void saveHostRules(hostRulesGroup.name, mobileHosts).then((saved) => {
+                    if (saved) setHostRulesOpen(false);
+                  });
+                }} busy={groupHostsMut.isPending}>
+                <GroupMobileFields hosts={mobileHosts} onHostsChange={setMobileHosts} />
+              </GroupMobileScreen>
+            )}
+          </>
+        ) : <>
         <Modal
           open={createOpen}
           title={t('pages.groups.addGroup')}
@@ -800,9 +822,12 @@ export default function GroupsPage() {
           />
         </LazyMount>
 
+        </>}
+
         <LazyMount when={subLinksOpen}>
           <SubLinksModal
             open={subLinksOpen}
+            mobileOverlay={isMobile}
             emails={groupEmails}
             clients={allClients}
             subSettings={subSettings}
@@ -813,6 +838,7 @@ export default function GroupsPage() {
         <LazyMount when={adjustOpen}>
           <ClientBulkAdjustModal
             open={adjustOpen}
+            mobileOverlay={isMobile}
             count={groupEmails.length}
             onOpenChange={setAdjustOpen}
             onSubmit={async (addDays, addBytes, flow, limitHwid, adTag) => {
@@ -832,6 +858,28 @@ export default function GroupsPage() {
           />
         </LazyMount>
 
+        {isMobile ? (
+          groupForAction && (addClientsOpen || removeClientsOpen) && (
+            <GroupMobileMembers
+              key={groupForAction.name + (removeClientsOpen ? '/remove' : '/add')}
+              groupName={groupForAction.name}
+              records={allClients.filter((client) => removeClientsOpen
+                ? client.group === groupForAction.name : client.group !== groupForAction.name)}
+              loading={allClientsQuery.isFetching}
+              remove={removeClientsOpen}
+              onClose={() => removeClientsOpen ? setRemoveClientsOpen(false) : setAddClientsOpen(false)}
+              onSubmit={async (emails) => {
+                const removing = removeClientsOpen;
+                const result = await (removing ? bulkRemoveFromGroup(emails) : bulkAddToGroup(emails, groupForAction.name));
+                if (!result?.success) return null;
+                const updated = result.obj as { affected?: number } | undefined;
+                messageApi.success(t(removing ? 'pages.groups.removeFromGroupResult' : 'pages.groups.addToGroupResult',
+                  { name: groupForAction.name, count: updated?.affected ?? emails.length }));
+                return updated ?? {};
+              }}
+            />
+          )
+        ) : <>
         <LazyMount when={addClientsOpen}>
           <GroupAddClientsModal
             open={addClientsOpen}
@@ -863,6 +911,7 @@ export default function GroupsPage() {
             }}
           />
         </LazyMount>
+        </>}
       </Layout>
     </ConfigProvider>
   );

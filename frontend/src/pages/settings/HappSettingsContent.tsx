@@ -1,7 +1,8 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Input, Space, Switch, Tabs, message } from 'antd';
+import { Button, Input, Space, Switch, message } from 'antd';
 import {
   BranchesOutlined,
   BuildOutlined,
@@ -74,7 +75,7 @@ export default function HappSettingsContent({
         />
       </SettingListItem>
 
-      <Tabs
+      <ManagementTabs
         type="card"
         size="small"
         items={[

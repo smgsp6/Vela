@@ -1,7 +1,8 @@
+import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, Input, InputNumber, Switch, Tabs } from 'antd';
+import { Card, Input, InputNumber, Switch, } from 'antd';
 import {
   FileTextOutlined,
   NodeIndexOutlined,
@@ -154,7 +155,7 @@ export default function SubscriptionFormatsTab({
   }
 
   return (
-    <Tabs
+    <ManagementTabs
       defaultActiveKey="1"
       items={[
         {

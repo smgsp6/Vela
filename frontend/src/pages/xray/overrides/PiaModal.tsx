@@ -1,7 +1,8 @@
+import ManagementDialog from '@/components/ManagementDialog';
 import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Form, Input, message, Modal } from 'antd';
+import { Button, Divider, Form, Input, message } from 'antd';
 import { LoginOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
@@ -319,7 +320,7 @@ export default function PiaModal({
   return (
     <>
       {messageContextHolder}
-      <Modal open={open} title="Private Internet Access WireGuard" footer={null} onCancel={onClose}>
+      <ManagementDialog open={open} title="Private Internet Access WireGuard" footer={null} onCancel={onClose}>
         <FormProvider {...methods}>
           {piaData == null ? (
             <Form
@@ -474,7 +475,7 @@ export default function PiaModal({
             </>
           )}
         </FormProvider>
-      </Modal>
+      </ManagementDialog>
     </>
   );
 }

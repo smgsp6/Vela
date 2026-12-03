@@ -1,3 +1,4 @@
+import MorePageHeading from '@/components/MorePageHeading';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Col, ConfigProvider, Layout, Row, Tabs, Typography } from 'antd';
@@ -86,6 +87,7 @@ export default function ApiDocsPage() {
   const { isDark, isUltra } = useTheme();
   const antdThemeConfig = useMemo(() => buildAntdThemeConfig(isDark, 'api-docs'), [isDark]);
   const { t } = useTranslation();
+  const { isMobile } = useMediaQuery();
 
   const pageClass = useMemo(() => {
     const classes = ['api-docs-page'];
@@ -97,10 +99,11 @@ export default function ApiDocsPage() {
   return (
     <ConfigProvider theme={antdThemeConfig}>
       <Layout className={pageClass}>
-        <AppSidebar />
+        {!isMobile && <AppSidebar />}
 
         <Layout className="content-shell">
           <Layout.Content className="content-area">
+            {isMobile && <MorePageHeading title={t('menu.apiDocs')} />}
             <Tabs
               items={[
                 {
