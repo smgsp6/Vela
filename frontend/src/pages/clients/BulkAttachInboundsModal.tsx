@@ -88,7 +88,7 @@ export default function BulkAttachInboundsModal({
       <ClientTaskModal
         open={open}
         title={t('pages.clients.attachToInboundsTitle', { count })}
-        okText={t('pages.inbounds.attachClients')}
+        okText={t(mobile ? 'pages.clients.attach' : 'pages.inbounds.attachClients')}
         cancelText={t('cancel')}
         okButtonProps={{ disabled: targetIds.length === 0, loading: submitting }}
         onCancel={() => onOpenChange(false)}

@@ -173,7 +173,11 @@ try {
       }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
-    const capture = (name) => page.screenshot({ path: output + '/' + theme + '-' + name + '.png', animations: 'disabled' });
+    const capture = (name) => page.screenshot({
+      path: output + '/' + theme + '-' + name + '.png',
+      animations: 'disabled',
+      style: '.ant-message { visibility: hidden !important; }',
+    });
     const assertMobilePage = async (target) => {
       await target.waitFor();
       assert.equal(await target.locator('table, .ant-collapse, .ant-tabs, .ant-popover, .ant-segmented').count(), 0);
@@ -355,6 +359,7 @@ try {
         await choices.getByRole('button', { name: '合成 AmneziaWG' }).click();
         assert.equal(await choices.getByRole('button', { name: '合成 AmneziaWG' }).getAttribute('aria-pressed'), 'true');
         assert.equal(await choices.getByRole('button', { name: '合成 TUIC' }).count(), 0);
+        assert.equal(await surface.getByRole('button', { name, exact: true }).isEnabled(), true);
         await capture(task);
       }
       if (task === 'bulk-group') {
