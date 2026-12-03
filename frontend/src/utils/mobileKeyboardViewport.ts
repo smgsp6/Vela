@@ -6,7 +6,6 @@ const CONTROL = '.ant-picker, .ant-input-affix-wrapper, .ant-input-number, .ant-
 const OVERLAY = '.ant-drawer, .ant-modal-wrap, .command-palette-backdrop, .vela-mobile-panel-layer';
 const SURFACE_SCROLL =
   '.vela-mobile-panel-scroll, .vela-inbound-settings-scroll, .vela-mobile-editor-scroll, .content-area, .ant-modal-body, .ant-drawer-body, .command-palette-body, .login-app';
-const REVEAL_DELAY = 120;
 
 export function isMobileKeyboardField(element: Element | null): boolean {
   return element instanceof HTMLElement && element.matches(EDITABLE) && !element.matches(':disabled, [readonly]');
@@ -35,8 +34,6 @@ export function installMobileKeyboardViewport(): void {
   let restingHeight = visual?.height ?? window.innerHeight;
   let layoutWidth = root.clientWidth;
   let frame = 0;
-  let revealTimer = 0;
-  let revealField: HTMLElement | null = null;
   let previousField: HTMLElement | null = null;
   let keyboard = false;
   let viewportTop = -1;
@@ -45,12 +42,6 @@ export function installMobileKeyboardViewport(): void {
   let panelKeyboardTarget: HTMLElement | null = null;
   let restingScroll: { element: HTMLElement; top: number } | null = null;
   let manuallyScrolled = false;
-
-  function clearReveal() {
-    window.clearTimeout(revealTimer);
-    revealTimer = 0;
-    revealField = null;
-  }
 
   function focusedField() {
     const active = document.activeElement;
@@ -119,7 +110,6 @@ export function installMobileKeyboardViewport(): void {
         restingScroll = null;
         manuallyScrolled = false;
       }
-      clearReveal();
       if (Math.abs(scale - 1) < 0.01 && (!field || height > restingHeight)) restingHeight = height;
       return;
     }
@@ -151,21 +141,9 @@ export function installMobileKeyboardViewport(): void {
     }
     if (!wasOpen) root.setAttribute('data-vela-keyboard', '');
 
-    // Only reveal a field that is outside the settled scroll viewport.
-    if (focusChanged || !wasOpen) {
-      clearReveal();
-      manuallyScrolled = false;
-    }
-    if (!manuallyScrolled && (viewportChanged || focusChanged || !wasOpen)) revealField = field;
-    if (revealField && (viewportChanged || !revealTimer)) {
-      window.clearTimeout(revealTimer);
-      revealTimer = window.setTimeout(() => {
-        const pending = revealField;
-        revealTimer = 0;
-        revealField = null;
-        if (pending) reveal(pending);
-      }, REVEAL_DELAY);
-    }
+    // Apply the minimum scroll with the new viewport bounds, before the same paint.
+    if (focusChanged || !wasOpen) manuallyScrolled = false;
+    if (field && !manuallyScrolled && (viewportChanged || focusChanged || !wasOpen)) reveal(field);
   }
 
   function schedule() {
@@ -182,7 +160,6 @@ export function installMobileKeyboardViewport(): void {
     if (!keyboard) return;
     manuallyScrolled = true;
     restingScroll = null;
-    clearReveal();
   }
   visual?.addEventListener('resize', schedule);
   visual?.addEventListener('scroll', schedule);

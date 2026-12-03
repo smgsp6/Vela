@@ -37,6 +37,7 @@ import { ClipboardManager, HttpUtil, SizeFormatter } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
 import { useAllSettings } from '@/api/queries/useAllSettings';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { themeModeKey, useTheme } from '@/hooks/useTheme';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
 import type { ClientRecord, InboundOption } from '@/schemas/client';
@@ -92,6 +93,7 @@ export default function CommandPalette() {
   const [messageApi, messageContextHolder] = message.useMessage();
   const navigate = useNavigate();
   const { mode, isDark, isUltra, cycleTheme: advanceTheme, antdThemeConfig } = useTheme();
+  const { isMobile } = useMediaQuery();
   const { isOpen, close } = useCommandPalette();
   const { allSetting } = useAllSettings();
   const { data: inbounds = [] } = useInboundOptions();
@@ -154,10 +156,10 @@ export default function CommandPalette() {
   }
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
+    if (!isOpen || isMobile) return;
+    const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 50);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, isMobile]);
 
   useEffect(() => {
     if (!isOpen) {

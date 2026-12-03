@@ -50,13 +50,13 @@ export default function PromptModal({
   }
 
   useEffect(() => {
-    if (!open || useMobileDialog) return;
+    if (!open || isMobile) return;
     const id = setTimeout(() => {
       if (type === 'textarea') textareaRef.current?.focus();
       else inputRef.current?.focus();
     }, 50);
     return () => clearTimeout(id);
-  }, [open, type, useMobileDialog]);
+  }, [open, type, isMobile]);
 
   function onKeydown(e: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) {
     if (e.nativeEvent.isComposing) return;

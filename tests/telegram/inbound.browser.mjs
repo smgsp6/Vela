@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { auditKeyboardFields } from './keyboard-audit.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 
@@ -1393,6 +1394,7 @@ try {
         const section = await openSection(key);
         const bounds = await section.boundingBox();
         assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 390, name + '/' + key);
+        await auditKeyboardFields(section, `inbound/${name}/${key}`);
         if (key === 'stream') {
           const linkKeys = await streamLinks.evaluateAll((links) => links.map((link) => link.dataset.streamLink));
           assert.ok(linkKeys.includes('sockopt'), name);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { auditKeyboardFields, auditKeyboardTabs } from './keyboard-audit.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 
@@ -74,6 +75,22 @@ try {
         obj = [{ groupId: 'fixture-host', remark: '合成主机规则', inboundIds: [1], hosts: ['fixture.example.invalid'] }];
       } else if (key === 'hosts/raw') {
         obj = [{ id: 11, remark: '合成覆盖规则', inboundId: 2, address: 'fixture.example.invalid' }];
+      } else if (key === 'setting/all') {
+        obj = { tgBotEnable: true, smtpEnable: true, discordBotEnable: true, wechatEnable: true, wechatReportEnable: true };
+      } else if (key === 'xray/' || key === 'xray') {
+        obj = JSON.stringify({
+          xraySetting: { log: {}, inbounds: [], outbounds: [], routing: { rules: [] }, dns: { servers: [], hosts: {} } },
+          inboundTags: [],
+        });
+      } else if (key === 'openapi.json') {
+        return route.fulfill({ json: {
+          openapi: '3.0.3', info: { title: 'Synthetic keyboard API', version: '1' },
+          paths: {
+            '/preview': { get: { summary: 'Synthetic read-only query', parameters: [
+              { name: 'keyword', in: 'query', schema: { type: 'string' } },
+            ], responses: { 200: { description: 'OK' } } } },
+          },
+        } });
       } else if (key === 'setting/defaultSettings') {
         obj = { pageSize: 25, subEnable: true, subURI: 'https://subscription.example.invalid/',
           subJsonEnable: true, subJsonURI: 'https://subscription.example.invalid/json/', happLinkEnable: happEnabled };
@@ -500,20 +517,26 @@ try {
     await capture('edit-expiry');
     const reverseTag = surface.getByPlaceholder(/Reverse tag/);
     await reverseTag.scrollIntoViewIfNeeded();
+    await reverseTag.evaluate((field) => {
+      const body = field.closest('.vela-mobile-panel-scroll');
+      body.scrollTop += field.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + 12;
+    });
     const heading = surface.locator('.vela-mobile-panel-heading');
     const formScroll = surface.locator('.vela-mobile-panel-scroll');
     const startY = (await heading.boundingBox()).y;
     const startScroll = await formScroll.evaluate((body) => body.scrollTop);
     await reverseTag.evaluate((field) => field.focus({ preventScroll: true }));
     for (const [height, offset] of [[445, 12], [430, 27], [414, 43]]) {
-      await page.evaluate(([height, offset]) => window.setPreviewViewport(height, offset), [height, offset]);
-      await page.waitForFunction(() => {
+      const visibleOnFrame = await page.evaluate(async ([height, offset]) => {
+        window.setPreviewViewport(height, offset);
+        await new Promise(requestAnimationFrame);
         const field = document.activeElement;
         const body = field?.closest('.vela-mobile-panel-scroll')?.getBoundingClientRect();
         if (!body || !document.documentElement.hasAttribute('data-vela-keyboard')) return false;
         const box = field.getBoundingClientRect();
         return box.top >= body.top && box.bottom <= body.bottom;
-      });
+      }, [height, offset]);
+      assert.equal(visibleOnFrame, true, 'reverse tag clears the keyboard on the viewport update frame');
       assert.ok(Math.abs((await heading.boundingBox()).y - startY) <= 1);
     }
     await reverseTag.fill('fixture-reverse-draft');
@@ -552,6 +575,7 @@ try {
       await item.click();
       await page.waitForURL((url) => url.searchParams.has('section'));
       await surface.locator('form').waitFor();
+      await auditKeyboardFields(surface, 'client/' + new URL(page.url()).searchParams.get('section'));
       await back();
       await page.waitForURL((url) => !url.searchParams.has('section'));
     }
@@ -846,6 +870,77 @@ try {
     assert.equal(await groupName.inputValue(), '合成草稿');
     await createGroup.getByText('合成主机规则', { exact: true }).waitFor();
     await capture('group-host-choice');
+    await auditKeyboardFields(createGroup, 'groups/create');
+
+    for (const [path, description, editorButton, scopeSelector] of [
+      ['/nodes', 'node/create', '添加节点', '.vela-mobile-editor'],
+      ['/hosts', 'host/create', '添加主机', '.vela-mobile-editor'],
+      ['/outbound', 'outbound/create', /添加.*出站/, '.vela-mobile-editor'],
+      ['/routing', 'routing/create', /添加.*规则/, '.vela-mobile-editor'],
+      ['/xray#balancer', 'xray/balancer/create', '负载均衡', '.vela-mobile-editor'],
+      ['/xray#dns', 'xray/dns/create', /添加.*服务器/, '.vela-mobile-editor'],
+    ]) {
+      await page.goto(origin + '/panel' + path);
+      if (path === '/routing') await page.getByRole('tab', { name: '路由规则', exact: true }).tap();
+      if (path === '/xray#dns') await page.getByRole('tab', { name: 'DNS', exact: true }).tap();
+      await page.getByRole('button', { name: editorButton }).first().tap();
+      const editor = page.locator(scopeSelector + ':visible');
+      await editor.waitFor();
+      const sections = await editor.locator('.vela-mobile-editor-sections button').all();
+      let checked = 0;
+      if (sections.length) {
+        for (const section of sections) {
+          await section.tap();
+          checked += await auditKeyboardFields(editor, description + '/' + (await section.innerText()).trim());
+        }
+      } else {
+        checked = await auditKeyboardFields(editor, description);
+      }
+      assert.ok(checked > 0, description);
+    }
+
+    await page.goto(origin + '/panel/certificates');
+    const certificateForm = page.locator('.certificate-page form');
+    await certificateForm.waitFor();
+    assert.equal(await auditKeyboardFields(certificateForm, 'certificates/request'), 3);
+
+    for (const section of ['general', 'security', 'telegram', 'email', 'discord', 'wechat',
+      'subscription', 'subscription-formats', 'subscription-balancers']) {
+      await page.goto(origin + '/panel/settings#' + section);
+      const settings = page.locator('.vela-settings-content');
+      await settings.waitFor();
+      await auditKeyboardTabs(settings, 'settings/' + section);
+    }
+
+    for (const section of ['basic', 'outbound', 'routing', 'balancer', 'dns', 'advanced']) {
+      await page.goto(origin + '/panel/xray#' + section);
+      const xray = page.locator('.vela-settings-content');
+      await xray.waitFor();
+      await auditKeyboardTabs(xray, 'xray/' + section);
+    }
+    await page.goto(origin + '/panel/api-docs');
+    const docs = page.locator('.api-docs-page');
+    await docs.getByRole('button', { name: /Synthetic read-only query/ }).first().tap();
+    await docs.locator('.parameters input:visible').first().waitFor();
+    assert.ok(await auditKeyboardFields(docs, 'api-docs/query') > 0);
+
+    for (const path of ['/', '/inbounds', '/clients', '/groups', '/nodes', '/certificates',
+      '/hosts', '/outbound', '/routing', '/settings', '/xray', '/api-docs', '/more']) {
+      await page.goto(origin + '/panel' + path);
+      await page.locator('.vela-brand-header[data-panel]').waitFor();
+      await page.keyboard.press('Control+k');
+      const palette = page.locator('.command-palette-modal');
+      await palette.waitFor();
+      assert.equal(await palette.locator('input').evaluate((field) => field === document.activeElement), false);
+      assert.equal(await auditKeyboardFields(palette, 'global-search' + path), 1);
+      await page.keyboard.press('Escape');
+      await palette.waitFor({ state: 'hidden' });
+    }
+
+    await page.goto(origin + '/login.html');
+    const login = page.locator('.vela-telegram-entry');
+    await login.waitFor();
+    assert.equal(await auditKeyboardFields(login, 'telegram-entry'), 0);
     assert.deepEqual(errors, []);
     await context.close();
   }
