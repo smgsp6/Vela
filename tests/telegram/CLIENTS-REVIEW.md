@@ -66,4 +66,4 @@
 
 深浅 Chromium 使用 390 × 844 CSS px、合成数据和模拟键盘高度。回归覆盖慢请求、关联入站搜索、中文输入、键盘开合、勾选、原位返回、草稿和提交重试。测试分支回退点为 `bff2b3f3fd2f74f18b63227ce60ff53442572c86`。正式发布为 App 32，iPhone Telegram 与第三方键盘待验。
 
-候选 `ab4a632187ffd9cc21383b8d4ed72bea8c09abaa` 已通过本地深浅入站、用户回归，另抽查了添加节点和添加主机中的入站选择。用 App 32 构建复现了顶部滑道先出现，以及「关联入站」点击即聚焦搜索输入。[GitHub 回归与合成截图](https://github.com/smgsp6/Vela/actions/runs/47020086164)
+候选 `11abac4e46421633d9dfdc81a36dd4a2e361e088` 已通过本地深浅入站、用户回归，另抽查了添加节点和添加主机中的入站选择。用 App 32 构建复现了顶部滑道先出现，以及「关联入站」点击即聚焦搜索输入。[GitHub 回归与合成截图](https://github.com/smgsp6/Vela/actions/runs/47020670243)
