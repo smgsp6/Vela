@@ -379,8 +379,9 @@ try {
     }));
     const liveCard = trafficCards.first().locator('.vela-client-mobile-traffic');
     const rates = liveCard.locator('.vela-client-mobile-rate');
-    await liveCard.getByText('12.77 KB/s', { exact: true }).waitFor();
-    assert.equal(await rates.last().textContent(), '7.05 KB/s');
+    await rates.first().filter({ hasText: '12.77 KB/s' }).waitFor();
+    assert.match(await rates.first().textContent(), /^↓\s*12\.77 KB\/s$/);
+    assert.match(await rates.last().textContent(), /^↑\s*7\.05 KB\/s$/);
     assert.ok(await liveCard.evaluate((node) => {
       const [down, up] = node.children;
       const inside = (column) => [...column.querySelectorAll('dd, bdi')].every((part) =>
@@ -389,7 +390,12 @@ try {
       return inside(down) && inside(up) &&
         Math.abs(down.getBoundingClientRect().width - up.getBoundingClientRect().width) <= 1 &&
         Math.abs(line(down, 'dd') - line(up, 'dd')) <= 1 &&
-        Math.abs(line(down, '.vela-client-mobile-rate') - line(up, '.vela-client-mobile-rate')) <= 1;
+        Math.abs(line(down, '.vela-client-mobile-rate') - line(up, '.vela-client-mobile-rate')) <= 1 &&
+        [down, up].every((column) => {
+          const arrows = [...column.querySelectorAll('.traffic-amount > span')]
+            .map((arrow) => arrow.getBoundingClientRect().left);
+          return arrows.length === 2 && Math.abs(arrows[0] - arrows[1]) <= 1;
+        });
     }));
     await capture('client-live-traffic');
     liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [], onlineClients: [] } }));

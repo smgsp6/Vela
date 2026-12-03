@@ -11,12 +11,16 @@ export function InboundTrafficPair({
       <div className="vela-inbound-summary-metric">
         <dt>{t('appearance.download')}</dt>
         <dd><TrafficAmount direction="download">{SizeFormatter.sizeFormat(down)}</TrafficAmount></dd>
-        {speed && <dd className="vela-inbound-summary-rate">{SizeFormatter.speedFormat(speed.down)}</dd>}
+        {speed && <dd className="vela-inbound-summary-rate">
+          <TrafficAmount direction="download">{SizeFormatter.speedFormat(speed.down)}</TrafficAmount>
+        </dd>}
       </div>
       <div className="vela-inbound-summary-metric">
         <dt>{t('appearance.upload')}</dt>
         <dd><TrafficAmount direction="upload">{SizeFormatter.sizeFormat(up)}</TrafficAmount></dd>
-        {speed && <dd className="vela-inbound-summary-rate">{SizeFormatter.speedFormat(speed.up)}</dd>}
+        {speed && <dd className="vela-inbound-summary-rate">
+          <TrafficAmount direction="upload">{SizeFormatter.speedFormat(speed.up)}</TrafficAmount>
+        </dd>}
       </div>
     </dl>
   );

@@ -438,6 +438,17 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   font-weight: 400;
 }
 
+.vela-inbound-stats .traffic-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.vela-inbound-stats .traffic-amount > span {
+  flex: 0 0 14px;
+  font-size: 15px;
+}
+
 .vela-inbound-stats .stat-row {
   display: flex;
   min-block-size: var(--vela-list-row);

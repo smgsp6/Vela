@@ -96,14 +96,18 @@ export function ClientMobileTraffic({
         <dd>
           <TrafficAmount direction="download">{SizeFormatter.sizeFormat(download)}</TrafficAmount>
         </dd>
-        {speed && <dd className="vela-client-mobile-rate">{SizeFormatter.speedFormat(speed.down)}</dd>}
+        {speed && <dd className="vela-client-mobile-rate">
+          <TrafficAmount direction="download">{SizeFormatter.speedFormat(speed.down)}</TrafficAmount>
+        </dd>}
       </div>
       <div>
         <dt>{t('pages.clients.upload')}</dt>
         <dd>
           <TrafficAmount direction="upload">{SizeFormatter.sizeFormat(upload)}</TrafficAmount>
         </dd>
-        {speed && <dd className="vela-client-mobile-rate">{SizeFormatter.speedFormat(speed.up)}</dd>}
+        {speed && <dd className="vela-client-mobile-rate">
+          <TrafficAmount direction="upload">{SizeFormatter.speedFormat(speed.up)}</TrafficAmount>
+        </dd>}
       </div>
     </dl>
   );
