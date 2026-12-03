@@ -272,10 +272,10 @@ try {
     const picker = surface.locator('.vela-form-picker:visible');
     const back = () => surface.getByRole('button', { name: '返回', exact: true }).click();
     const touch = await context.newCDPSession(page);
-    const swipe = async (target, direction = 1) => {
+    const swipe = async (target, direction = 1, viewportY) => {
       const box = await target.boundingBox();
       assert.ok(box);
-      const y = Math.round(box.y + 215);
+      const y = Math.round(viewportY ?? box.y + 215);
       const start = direction > 0 ? 16 : 385;
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start, y }] });
       for (const offset of [44, 94, 189]) {
@@ -1326,7 +1326,12 @@ try {
       const link = managementNav.locator(`[href$="/panel${path}"]`);
       await link.click();
       await page.waitForURL((url) => url.pathname === '/panel' + path);
-      await page.locator('.vela-managed-footer').getByRole('button', { name: '返回' }).click();
+      const footer = page.locator('.vela-managed-footer');
+      await footer.getByRole('button', { name: '返回' }).waitFor();
+      const content = page.locator('.vela-panel-surface .content-area:visible');
+      const y = (await footer.boundingBox()).y - 85;
+      assert.ok(await content.evaluate((area, pointY) => area.contains(document.elementFromPoint(16, pointY)), y), path);
+      await swipe(content, 1, y);
       await page.waitForURL((url) => url.pathname === '/panel/more');
     }
 
@@ -1379,6 +1384,17 @@ try {
     await page.waitForURL((url) => url.pathname === '/panel/more');
     assert.equal(await managementSlider.isEnabled(), true);
     console.log(theme + ' management: card geometry, appearance, route coverage, back restoration, search and slide passed');
+
+    const visibleContent = page.locator('.vela-panel-surface .content-area:visible');
+    for (const [path, direction] of [
+      ['/clients', 1], ['/inbounds', 1], ['/', 1],
+      ['/inbounds', -1], ['/clients', -1], ['/more', -1],
+    ]) {
+      await visibleContent.waitFor();
+      await swipe(visibleContent, direction, 640);
+      await page.waitForURL((url) => url.pathname === '/panel' + path ||
+        (path === '/' && url.pathname === '/panel'));
+    }
 
     for (const path of ['/', '/inbounds', '/clients', '/groups', '/nodes', '/certificates',
       '/hosts', '/outbound', '/routing', '/settings', '/xray', '/bbr', '/api-docs', '/more']) {

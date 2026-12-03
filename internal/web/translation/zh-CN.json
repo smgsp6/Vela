@@ -46,6 +46,8 @@
     "xrayReload": "入站使用证书文件并关闭「一次性加载」时，Xray 会自动检查更新。先核对正在使用的证书，再决定是否重启。"
   },
   "velaNotifications": {
+    "loginAddress": "登录 IP {address}",
+    "loginAddressUnavailable": "未获取到登录 IP",
     "settings": "通知管理",
     "inbox": "收件箱",
     "detail": "通知详情",

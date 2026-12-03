@@ -46,6 +46,8 @@
     "xrayReload": "Xray checks the renewed file when one-time loading is off. Verify the live certificate before restarting Xray."
   },
   "velaNotifications": {
+    "loginAddress": "Sign-in IP {address}",
+    "loginAddressUnavailable": "Sign-in IP unavailable",
     "settings": "Notification settings",
     "inbox": "Inbox",
     "detail": "Notification",

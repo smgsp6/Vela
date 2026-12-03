@@ -255,10 +255,14 @@ body.dark .ant-dropdown-menu-item-divider {
     background: var(--vi-page);
   }
 
-  .vela-panel-surface > .ant-layout {
+  .vela-panel-surface > :is(.ant-layout, .vela-management-layout) {
     box-sizing: border-box;
     height: 100%;
     min-height: 0;
+  }
+
+  .vela-panel-surface > .vela-management-layout {
+    display: flex;
   }
 
   .vela-panel-surface .content-shell {

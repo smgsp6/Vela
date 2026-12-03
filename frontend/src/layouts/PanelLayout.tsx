@@ -33,14 +33,21 @@ export default function PanelLayout() {
   const inboundTask = useMatch(INBOUND_TASK_ROUTE);
   const clientTask = useMatch(CLIENT_TASK_ROUTE);
   const phoneSubpage = Boolean(inboundEdit || inboundNew || inboundTask || clientTask);
-  const backToMore = useCallback(() => {
+  const goBack = useCallback(() => {
     if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
+    const button = document.querySelector<HTMLButtonElement>(
+      '.vela-panel-surface .vela-managed-page > .vela-managed-footer > .vela-mobile-panel-back',
+    );
+    if (button) {
+      button.click();
+      return;
+    }
     const parent = /^\/notifications\/\d+$/.test(pathname) ? '/notifications' :
       hash && (pathname === '/settings' || pathname === '/xray') ? pathname : '/more';
     if ((state as PanelBackState | null)?.panelBackTo === parent) void navigate(-1);
     else void navigate(parent, { replace: true });
   }, [hash, navigate, pathname, state]);
-  const pullLabel = useMobilePanelGestures(pathname, navigate, backToMore);
+  const pullLabel = useMobilePanelGestures(pathname, navigate, goBack);
 
   useEffect(() => {
     markTelegramReady();
@@ -51,8 +58,8 @@ export default function PanelLayout() {
 
   useEffect(() => {
     if (!isMobile || phoneSubpage || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
-    return registerTelegramBackAction(backToMore);
-  }, [backToMore, phoneSubpage, isMobile, pathname]);
+    return registerTelegramBackAction(goBack);
+  }, [goBack, phoneSubpage, isMobile, pathname]);
 
   useEffect(() => {
     if (!window.matchMedia('(max-width: 768px)').matches) return;

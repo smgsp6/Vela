@@ -46,6 +46,8 @@
     "xrayReload": "入站使用憑證檔案並關閉「一次性載入」時，Xray 會自動檢查更新。請先核對正在使用的憑證，再決定是否重新啟動。"
   },
   "velaNotifications": {
+    "loginAddress": "登入 IP {address}",
+    "loginAddressUnavailable": "未取得登入 IP",
     "settings": "通知管理",
     "inbox": "收件匣",
     "detail": "通知詳情",

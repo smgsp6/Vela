@@ -22,7 +22,7 @@ type Gesture = {
   distance: number;
 };
 
-export function useMobilePanelGestures(pathname: string, navigate: NavigateFunction, backToMore: () => void): string {
+export function useMobilePanelGestures(pathname: string, navigate: NavigateFunction, goBack: () => void): string {
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState({ pathname, label: '' });
 
@@ -59,17 +59,17 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
           !(target instanceof Element) || document.documentElement.hasAttribute('data-vela-keyboard') ||
           document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open, .vela-mobile-panel-layer:is([data-mode="sheet"], [data-mode="confirm"])')) return;
 
-      const managementTask = target.closest<HTMLElement>('.vela-management-task[data-mode="screen"]:not([inert])');
+      const screen = target.closest<HTMLElement>('.vela-mobile-panel-layer[data-mode="screen"]:not([inert])');
       const lock = target.closest(gestureLocks);
-      if (lock && lock !== managementTask?.querySelector(':scope > [role="dialog"]')) return;
-      const content = target.closest<HTMLElement>(gestureSurfaces) ??
-        managementTask?.querySelector<HTMLElement>('.vela-mobile-panel-scroll');
-      if (managementTask && !content?.contains(target)) return;
+      if (lock && lock !== screen?.querySelector(':scope > [role="dialog"]')) return;
+      const content = screen
+        ? target.closest<HTMLElement>('.vela-mobile-panel-scroll')
+        : target.closest<HTMLElement>(gestureSurfaces);
       if (!content) return;
       for (let node: Element | null = target; node && node !== content; node = node.parentElement) {
         if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return;
       }
-      const page = managementTask ?? content.closest('.vela-inbound-settings, .vela-mobile-panel-page');
+      const page = screen ?? content.closest('.vela-inbound-settings, .vela-mobile-panel-page');
       const button = (page ?? content).querySelector<HTMLButtonElement>(
         page ? inboundBack : '.vela-inbound-batch-back, .vela-client-batch-back',
       );
@@ -81,7 +81,7 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
         y: touch.clientY,
         atTop: !page && !target.closest('button, a') && content.scrollTop <= 1,
         scroll: content.scrollTop,
-        back: button ? () => button.click() : MOBILE_PANEL_TABS.includes(pathname) ? undefined : backToMore,
+        back: button ? () => button.click() : MOBILE_PANEL_TABS.includes(pathname) ? undefined : goBack,
         distance: 0,
       };
     }
@@ -204,7 +204,7 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
       window.removeEventListener('touchcancel', cancel, true);
       window.removeEventListener('blur', cancel);
     };
-  }, [pathname, navigate, queryClient, backToMore]);
+  }, [pathname, navigate, queryClient, goBack]);
 
   return feedback.pathname === pathname ? feedback.label : '';
 }

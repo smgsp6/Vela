@@ -436,6 +436,8 @@ def fresh_panel(options):
         settings = {**paths, "VELA_TELEGRAM_BOT_TOKEN": token, "VELA_TELEGRAM_ADMIN_IDS": admins}
         if options.access == "reverse-proxy":
             settings["VELA_ACME_HTTP01_LOCAL_PROXY"] = "1"
+        else:
+            settings["VELA_TRUST_CLOUDFLARE_TUNNEL"] = "1"
         write_file(PANEL_CONFIG / "panel.env", "".join(f"{key}={value}\n" for key, value in settings.items()).encode())
         command("/usr/sbin/runuser", "-u", "vela", "--", "/usr/bin/env",
                 *(f"{key}={value}" for key, value in paths.items()), str(binary),

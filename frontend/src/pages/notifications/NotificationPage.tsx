@@ -61,6 +61,9 @@ function Inbox() {
   const { t } = useTranslation();
   const format = useNoticeTime();
   const client = useQueryClient();
+  const { state } = useLocation();
+  const backTo = (state as PanelBackState | null)?.panelBackTo === '/notifications/settings'
+    ? '/notifications/settings' : '/more';
   const inbox = useInfiniteQuery({
     queryKey: [...noticeKey, 'inbox'],
     initialPageParam: undefined as number | undefined,
@@ -76,7 +79,7 @@ function Inbox() {
   const items = inbox.data?.pages.flatMap((page) => page.items) ?? [];
   const unread = inbox.data?.pages[0]?.unread ?? 0;
   const error = inbox.isError && items.length === 0;
-  return <ManagementMobilePage title={t('velaNotifications.inbox')}>
+  return <ManagementMobilePage title={t('velaNotifications.inbox')} backTo={backTo}>
     {inbox.isPending && <PanelLoading />}
     {error && <LoadError retry={() => void inbox.refetch()} />}
     {!inbox.isPending && !error && <>
@@ -138,7 +141,11 @@ function Detail({ id }: { id: string }) {
       <div className="vela-notice-copy">
         <h2>{t(`velaNotifications.events.${item.kind.replace('.', '_')}`)}</h2>
         <span>{item.subject}</span>
-        {item.detail && <p>{item.detail}</p>}
+        {item.kind === 'login.success' || item.kind === 'login.failed' ? (
+          <p>{item.detail
+            ? t('velaNotifications.loginAddress', { address: item.detail })
+            : t('velaNotifications.loginAddressUnavailable')}</p>
+        ) : item.detail && <p>{item.detail}</p>}
         <time dateTime={item.createdAt}>{format.format(new Date(item.createdAt))} · {t('velaNotifications.beijing')}</time>
       </div>
     </article>}
@@ -184,7 +191,7 @@ function Settings() {
           </div>
         </div>
         <Link className="vela-notice-setting vela-notice-inbox-link" to="/notifications"
-          state={{ panelBackTo: '/more' }}><span className="vela-notice-type">
+          state={{ panelBackTo: '/notifications/settings' } satisfies PanelBackState}><span className="vela-notice-type">
             <NoticeIcon kind="telegram" />{t('velaNotifications.inbox')}
           </span><RightOutlined aria-hidden /></Link>
       </ClientMobileGroup>
