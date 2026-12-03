@@ -849,11 +849,14 @@ try {
     await surface.getByRole('spinbutton', { name: '时长 (天)' }).waitFor();
     await firstUse.tap();
     await surface.getByLabel('过期时间', { exact: true }).waitFor();
-    const firstUseWidth = await firstUse.evaluate((button) => ({
-      row: button.closest('.ant-form-item-row').getBoundingClientRect().width,
-      card: button.closest('.vela-client-basic-card').getBoundingClientRect().width,
-    }));
-    assert.ok(firstUseWidth.card - firstUseWidth.row < 32);
+    for (const toggle of [firstUse, surface.getByRole('switch', { name: '启用', exact: true })]) {
+      assert.ok(await toggle.evaluate((button) => {
+        const row = button.closest('.vela-client-basic-toggle').getBoundingClientRect();
+        const card = button.closest('.vela-client-basic-card').getBoundingClientRect();
+        const control = button.getBoundingClientRect();
+        return card.width - row.width < 32 && control.right <= card.right - 12;
+      }));
+    }
     const linkedInbounds = surface.locator('.vela-client-basic-assignment');
     const openInbounds = () => linkedInbounds.getByRole('button', { name: /关联入站/ }).tap();
     const choices = surface.locator('.vela-client-inbound-choices');

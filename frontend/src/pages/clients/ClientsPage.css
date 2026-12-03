@@ -863,18 +863,26 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
   padding-block: 0;
 }
 
-.vela-client-basic-page .vela-client-basic-switch .ant-form-item-row {
-  flex-flow: row nowrap;
+.vela-client-basic-toggle {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   min-block-size: 52px;
 }
 
-.vela-client-basic-page .vela-client-basic-switch .ant-form-item-label,
-.vela-client-basic-page .vela-client-basic-switch .ant-form-item-control {
-  flex: 0 1 auto;
-  padding: 0;
+.vela-client-basic-toggle > label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-block-size: 44px;
+  min-inline-size: 0;
+  color: var(--vi-text);
+  font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
+}
+
+.vela-client-basic-toggle > .ant-switch {
+  flex: none;
 }
 
 .vela-client-basic-assignment {

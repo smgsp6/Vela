@@ -965,12 +965,22 @@ export default function ClientFormModal({
     </Form.Item>
   );
   const enabledField = (
-    <Form.Item className={isMobile ? 'vela-client-basic-switch' : undefined}
-      label={isMobile ? t('enable') : undefined} htmlFor={isMobile ? `${uid}-enabled` : undefined}>
-      <Switch id={`${uid}-enabled`} aria-label={t('enable')} checked={enable}
-        onChange={(v) => methods.setValue('enable', v)} />
-      {!isMobile && <span style={{ marginLeft: 8 }}>{t('enable')}</span>}
+    <Form.Item className={isMobile ? 'vela-client-basic-switch' : undefined}>
+      <div className={isMobile ? 'vela-client-basic-toggle' : undefined}>
+        {isMobile && <label htmlFor={`${uid}-enabled`}>{t('enable')}</label>}
+        <Switch id={`${uid}-enabled`} aria-label={t('enable')} checked={enable}
+          onChange={(v) => methods.setValue('enable', v)} />
+        {!isMobile && <span style={{ marginLeft: 8 }}>{t('enable')}</span>}
+      </div>
     </Form.Item>
+  );
+  const delayedStartControl = (
+    <Switch id={`${uid}-delayed-start`} aria-label={t('pages.clients.delayedStart')} checked={delayedStart}
+      onChange={(next) => {
+        methods.setValue('delayedStart', next);
+        if (next) methods.setValue('expiryDate', 0);
+        else methods.setValue('delayedDays', 0);
+      }} />
   );
   const basicCard = isMobile ? 'vela-client-basic-card' : undefined;
   const associatedInboundNames = inboundOptions.filter(({ value }) => inboundIds.includes(value))
@@ -1162,19 +1172,16 @@ export default function ClientFormModal({
                 )}
               </Col>
               <Col xs={24} md={6}>
-                <Form.Item className={isMobile ? 'vela-client-basic-switch' : undefined}
-                  label={t('pages.clients.delayedStart')} htmlFor={`${uid}-delayed-start`}>
-                  <Switch
-                    id={`${uid}-delayed-start`}
-                    aria-label={t('pages.clients.delayedStart')}
-                    checked={delayedStart}
-                    onChange={(v) => {
-                      methods.setValue('delayedStart', v);
-                      if (v) methods.setValue('expiryDate', 0);
-                      else methods.setValue('delayedDays', 0);
-                    }}
-                  />
-                </Form.Item>
+                {isMobile ? <Form.Item className="vela-client-basic-switch">
+                  <div className="vela-client-basic-toggle">
+                    <label htmlFor={`${uid}-delayed-start`}>{t('pages.clients.delayedStart')}</label>
+                    {delayedStartControl}
+                  </div>
+                </Form.Item> : (
+                  <Form.Item label={t('pages.clients.delayedStart')} htmlFor={`${uid}-delayed-start`}>
+                    {delayedStartControl}
+                  </Form.Item>
+                )}
               </Col>
             </Row>
 
