@@ -1,7 +1,7 @@
 import FormSelect from '@/components/form/FormSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input, InputNumber, Select, Switch, Tabs } from 'antd';
+import { Input, InputNumber, Switch, Tabs } from 'antd';
 import {
   ApartmentOutlined,
   BellOutlined,
@@ -414,7 +414,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
               </SettingListItem>
 
               <SettingListItem paddings="small" title={t('pages.settings.language')}>
-                <Select
+                <FormSelect
                   value={lang}
                   onChange={onLangChange}
                   style={{ width: '100%' }}
@@ -554,7 +554,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                 title={t('pages.settings.datepicker')}
                 description={t('pages.settings.datepickerDescription')}
               >
-                <Select
+                <FormSelect
                   value={allSetting.datepicker || 'gregorian'}
                   onChange={(v) => updateSetting({ datepicker: v as 'gregorian' | 'jalalian' })}
                   style={{ width: '100%' }}

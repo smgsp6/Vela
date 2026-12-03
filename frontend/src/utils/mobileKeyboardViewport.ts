@@ -4,10 +4,16 @@ const EDITABLE =
   ':is(textarea, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"]), [contenteditable="true"])';
 const CONTROL = '.ant-picker, .ant-input-affix-wrapper, .ant-input-number, .ant-select, .vela-native-json-editor';
 const OVERLAY = '.ant-drawer, .ant-modal-wrap, .command-palette-backdrop, .vela-mobile-panel-layer';
+const SURFACE_SCROLL =
+  '.vela-mobile-panel-scroll, .vela-inbound-settings-scroll, .vela-mobile-editor-scroll, .content-area, .ant-modal-body, .ant-drawer-body, .command-palette-body, .login-app';
 const REVEAL_DELAY = 120;
 
 export function isMobileKeyboardField(element: Element | null): boolean {
   return element instanceof HTMLElement && element.matches(EDITABLE) && !element.matches(':disabled, [readonly]');
+}
+
+export function findMobileFormScroll(element: Element | null) {
+  return element?.closest<HTMLElement>(SURFACE_SCROLL) ?? null;
 }
 
 export function dismissMobileKeyboard(): boolean {
@@ -37,6 +43,8 @@ export function installMobileKeyboardViewport(): void {
   let viewportHeight = -1;
   let overlayKeyboard = false;
   let panelKeyboardTarget: HTMLElement | null = null;
+  let restingScroll: { element: HTMLElement; top: number } | null = null;
+  let manuallyScrolled = false;
 
   function clearReveal() {
     window.clearTimeout(revealTimer);
@@ -107,6 +115,9 @@ export function installMobileKeyboardViewport(): void {
         overlayKeyboard = false;
         panelKeyboardTarget?.removeAttribute('data-vela-keyboard-target');
         panelKeyboardTarget = null;
+        if (restingScroll?.element.isConnected) restingScroll.element.scrollTop = restingScroll.top;
+        restingScroll = null;
+        manuallyScrolled = false;
       }
       clearReveal();
       if (Math.abs(scale - 1) < 0.01 && (!field || height > restingHeight)) restingHeight = height;
@@ -117,8 +128,8 @@ export function installMobileKeyboardViewport(): void {
     const roundedHeight = Math.round(height);
     const viewportChanged = top !== viewportTop || roundedHeight !== viewportHeight;
     if (field) {
-      root.toggleAttribute('data-vela-keyboard-anchored', !!field.closest('[data-vela-search-anchor]'));
       const inOverlay = !!field.closest(OVERLAY);
+      root.toggleAttribute('data-vela-keyboard-anchored', !inOverlay && !!field.closest('.vela-panel-surface'));
       if (inOverlay !== overlayKeyboard) {
         overlayKeyboard = inOverlay;
         root.toggleAttribute('data-vela-keyboard-overlay', inOverlay);
@@ -140,12 +151,12 @@ export function installMobileKeyboardViewport(): void {
     }
     if (!wasOpen) root.setAttribute('data-vela-keyboard', '');
 
-    // Queue a single reveal per focus or keyboard opening. While queued, wait
-    // for the viewport to settle. Later pans and manual scrolling keep their position.
+    // Only reveal a field that is outside the settled scroll viewport.
     if (focusChanged || !wasOpen) {
       clearReveal();
-      revealField = field;
+      manuallyScrolled = false;
     }
+    if (!manuallyScrolled && (viewportChanged || focusChanged || !wasOpen)) revealField = field;
     if (revealField && (viewportChanged || !revealTimer)) {
       window.clearTimeout(revealTimer);
       revealTimer = window.setTimeout(() => {
@@ -160,14 +171,23 @@ export function installMobileKeyboardViewport(): void {
   function schedule() {
     if (!frame) frame = window.requestAnimationFrame(update);
   }
+  function onFocus() {
+    if (!keyboard) {
+      const element = findMobileFormScroll(focusedField());
+      restingScroll = element ? { element, top: element.scrollTop } : null;
+    }
+    schedule();
+  }
   function onManualScroll() {
     if (!keyboard) return;
+    manuallyScrolled = true;
+    restingScroll = null;
     clearReveal();
   }
   visual?.addEventListener('resize', schedule);
   visual?.addEventListener('scroll', schedule);
   window.addEventListener('resize', schedule);
-  document.addEventListener('focusin', schedule);
+  document.addEventListener('focusin', onFocus);
   document.addEventListener('focusout', schedule);
   document.addEventListener('touchmove', onManualScroll, { passive: true });
   document.addEventListener('wheel', onManualScroll, { passive: true });

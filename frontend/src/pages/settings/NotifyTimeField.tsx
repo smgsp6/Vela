@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Input, InputNumber, Select, Space } from 'antd';
+import { Input, InputNumber, Space } from 'antd';
 import { onNumber } from '@/utils/onNumber';
 
 // The schedule is parsed by internal/util/cronspec: @every, the @macros, and
@@ -99,7 +100,7 @@ export function NotifyTimeField({
 
   return (
     <Space orientation="vertical" size="small" style={{ width: '100%' }}>
-      <Select<Mode>
+      <FormSelect<Mode>
         style={{ width: '100%' }}
         value={state.mode}
         options={modeOptions}
@@ -116,7 +117,7 @@ export function NotifyTimeField({
             onChange={onNumber((v) => update({ num: Math.max(1, v) }))}
             aria-label={t('pages.settings.notifyTime.interval')}
           />
-          <Select<Unit>
+          <FormSelect<Unit>
             style={{ width: '50%' }}
             value={state.unit}
             options={unitOptions}

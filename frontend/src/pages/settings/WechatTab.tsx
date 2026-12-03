@@ -1,10 +1,10 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Button,
   ConfigProvider,
-  Select,
   Space,
   Switch,
   Tabs,
@@ -99,7 +99,7 @@ export default function WechatTab({
                   title={t('pages.settings.wechatMode')}
                   description={t('pages.settings.wechatModeDesc')}
                 >
-                  <Select<WechatMode>
+                  <FormSelect<WechatMode>
                     value={allSetting.wechatMode}
                     onChange={(value) => updateSetting({ wechatMode: value })}
                     style={{ width: '100%' }}
@@ -154,7 +154,7 @@ export default function WechatTab({
                   </SettingListItem>
                 )}
                 <SettingListItem paddings="small" title={t('pages.settings.wechatLanguage')}>
-                  <Select
+                  <FormSelect
                     value={allSetting.wechatLang}
                     onChange={(value) => updateSetting({ wechatLang: value })}
                     options={languageOptions}

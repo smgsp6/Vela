@@ -1168,8 +1168,9 @@ try {
     await selectAction('附加用户到…');
     await openTask('attach');
     await taskSurface.getByRole('combobox', { name: '目标入站' }).click();
-    const picker = page.locator('.vela-form-picker');
-    assert.equal(await picker.getAttribute('data-mode'), 'page');
+    const picker = taskSurface.locator('.vela-form-picker');
+    await picker.waitFor();
+    assert.equal(await page.locator('.vela-inbound-page-host > .vela-form-picker').count(), 0);
     assert.equal(await picker.getByRole('dialog').count(), 0);
     await picker.getByRole('button', { name: /备用线路/ }).click();
     await picker.getByRole('button', { name: '完成', exact: true }).click();

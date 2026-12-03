@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { InputNumber, Select, Switch } from 'antd';
+import { InputNumber, Switch } from 'antd';
 import { useFormContext, useWatch } from 'react-hook-form';
 
 import { FormField } from '@/components/form/rhf';
@@ -41,7 +42,7 @@ export default function MuxForm({ protocol, network, flow = '' }: MuxFormProps) 
             label={t('pages.settings.subFormats.xudpUdp443')}
             name={['mux', 'xudpProxyUDP443']}
           >
-            <Select
+            <FormSelect
               options={['reject', 'allow', 'skip'].map((v) => ({
                 value: v,
                 label: v,

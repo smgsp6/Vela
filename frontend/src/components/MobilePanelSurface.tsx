@@ -176,7 +176,7 @@ export default function MobilePanelSurface({
                 <button
                   type="button"
                   className="vela-mobile-panel-keyboard-done"
-                  onMouseDown={(event) => event.preventDefault()}
+                  onPointerDown={(event) => event.preventDefault()}
                   onClick={dismissKeyboard}
                 >
                   {t('done')}

@@ -13,7 +13,6 @@ import {
   InputNumber,
   Modal,
   Row,
-  Select,
   Switch,
   message,
 } from 'antd';
@@ -277,7 +276,7 @@ export default function NodeFormModal({
                   if (value === 'http') methods.setValue('tlsVerifyMode', 'skip');
                 }}
               >
-                <Select
+                <FormSelect
                   options={[
                     { value: 'https', label: 'https' },
                     { value: 'http', label: 'http' },
@@ -339,7 +338,7 @@ export default function NodeFormModal({
             name="tlsVerifyMode"
             tooltip={t('pages.nodes.tlsVerifyModeHint')}
           >
-            <Select
+            <FormSelect
               disabled={scheme === 'http'}
               options={[
                 { value: 'verify', label: t('pages.nodes.tlsVerify') },
@@ -425,7 +424,7 @@ export default function NodeFormModal({
             name="inboundSyncMode"
             tooltip={t('pages.nodes.inboundSyncModeHint')}
           >
-            <Select
+            <FormSelect
               options={[
                 { value: 'all', label: t('pages.nodes.allInbounds') },
                 { value: 'selected', label: t('pages.nodes.selectedInbounds') },

@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Input, InputNumber, Select } from 'antd';
+import { Button, Form, Input, InputNumber } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useFieldArray, useFormContext } from 'react-hook-form';
 
@@ -17,7 +18,7 @@ export default function DnsFields() {
         label={t('pages.xray.outboundForm.rewriteNetwork')}
         name={['settings', 'rewriteNetwork']}
       >
-        <Select
+        <FormSelect
           allowClear
           placeholder={t('pages.xray.outboundForm.unchanged')}
           options={[
@@ -66,7 +67,7 @@ export default function DnsFields() {
             label={t('pages.xray.outboundForm.action')}
             name={['settings', 'rules', index, 'action']}
           >
-            <Select options={DNSRuleActions.map((a) => ({ value: a, label: a }))} />
+            <FormSelect options={DNSRuleActions.map((a) => ({ value: a, label: a }))} />
           </FormField>
           <FormField label="QType" name={['settings', 'rules', index, 'qType']}>
             <Input placeholder="1,3,23-24" />

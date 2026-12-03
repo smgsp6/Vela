@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Input, InputNumber, Select, Space, Switch, Tabs } from 'antd';
+import { Alert, Button, Input, InputNumber, Space, Switch, Tabs } from 'antd';
 import { MailOutlined, SendOutlined, SettingOutlined } from '@ant-design/icons';
 import { HttpUtil } from '@/utils';
 import { onNumber } from '@/utils/onNumber';
@@ -173,7 +174,7 @@ export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
                 title={t('pages.settings.smtpEncryption')}
                 description={t('pages.settings.smtpEncryptionDesc')}
               >
-                <Select
+                <FormSelect
                   value={allSetting.smtpEncryptionType}
                   onChange={(v) => updateSetting({ smtpEncryptionType: v })}
                   options={[

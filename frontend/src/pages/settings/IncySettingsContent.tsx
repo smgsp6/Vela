@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Input, Select, Switch, Tabs } from 'antd';
+import { Input, Switch, Tabs } from 'antd';
 import {
   AppstoreOutlined,
   BranchesOutlined,
@@ -77,7 +78,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncySortOrder')}
                   description={t('pages.settings.subIncySortOrderDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncySortOrder}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncySortOrder: v })}
@@ -211,7 +212,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyHideUrl')}
                   description={t('pages.settings.subIncyHideUrlDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyHideUrl}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyHideUrl: v })}
@@ -224,7 +225,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyHideCheck')}
                   description={t('pages.settings.subIncyHideCheckDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyHideCheck}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyHideCheck: v })}
@@ -237,7 +238,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyNoLimit')}
                   description={t('pages.settings.subIncyNoLimitDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyNoLimitEnabled}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyNoLimitEnabled: v })}
@@ -250,7 +251,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyPerAppEnable')}
                   description={t('pages.settings.subIncyPerAppEnableDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyPerAppEnable}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyPerAppEnable: v })}
@@ -263,7 +264,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyPerAppMode')}
                   description={t('pages.settings.subIncyPerAppModeDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyPerAppMode}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyPerAppMode: v })}
@@ -306,7 +307,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyFragmentationEnable')}
                   description={t('pages.settings.subIncyFragmentationEnableDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyFragmentationEnable}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyFragmentationEnable: v })}
@@ -343,7 +344,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyFragmentPackets')}
                   description={t('pages.settings.subIncyFragmentPacketsDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyFragmentPackets}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyFragmentPackets: v })}
@@ -362,7 +363,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyNoisesEnable')}
                   description={t('pages.settings.subIncyNoisesEnableDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyNoisesEnable}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyNoisesEnable: v })}
@@ -375,7 +376,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyNoisesType')}
                   description={t('pages.settings.subIncyNoisesTypeDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyNoisesType}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyNoisesType: v })}
@@ -417,7 +418,7 @@ export default function IncySettingsContent({
                   title={t('pages.settings.subIncyResolveEnable')}
                   description={t('pages.settings.subIncyResolveEnableDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subIncyResolveEnable}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subIncyResolveEnable: v })}

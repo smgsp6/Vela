@@ -1,6 +1,6 @@
 import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Input, Select, Switch } from 'antd';
+import { Input, Switch } from 'antd';
 
 import { selectTagRender } from '@/components/form';
 import { FormField } from '@/components/form/rhf';
@@ -15,7 +15,7 @@ export default function TlsForm() {
         <Input placeholder={t('pages.xray.outboundForm.serverNamePlaceholder')} />
       </FormField>
       <FormField label="uTLS" name={['streamSettings', 'tlsSettings', 'fingerprint']}>
-        <Select
+        <FormSelect
           allowClear
           placeholder={t('none')}
           options={[{ value: '', label: t('none') }, ...UTLS_OPTIONS]}

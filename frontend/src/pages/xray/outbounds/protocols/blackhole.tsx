@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Input, Select } from 'antd';
+import { Input } from 'antd';
 import { useFormContext, useWatch } from 'react-hook-form';
 
 import { FormField } from '@/components/form/rhf';
@@ -11,7 +12,7 @@ export default function BlackholeFields() {
   return (
     <>
       <FormField label={t('pages.xray.outboundForm.responseType')} name={['settings', 'type']}>
-        <Select
+        <FormSelect
           options={[
             { value: '', label: '(empty)' },
             { value: 'none', label: 'none' },

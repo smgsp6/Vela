@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Input, Select, Space, Switch, Tabs, message } from 'antd';
+import { Button, Input, Space, Switch, Tabs, message } from 'antd';
 import {
   BranchesOutlined,
   BuildOutlined,
@@ -103,7 +104,7 @@ export default function HappSettingsContent({
                   description={t('pages.settings.subHappPresetsDesc')}
                 >
                   <Space orientation="horizontal" wrap style={{ width: '100%' }}>
-                    <Select
+                    <FormSelect
                       aria-label={t('pages.settings.subHappPresets')}
                       value={selectedPreset}
                       style={{ minWidth: 170 }}
@@ -206,7 +207,7 @@ export default function HappSettingsContent({
                   title={t('pages.settings.subHappSubInfoColor')}
                   description={t('pages.settings.subHappSubInfoColorDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subHappSubInfoColor || 'blue'}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subHappSubInfoColor: v })}
@@ -338,7 +339,7 @@ export default function HappSettingsContent({
                   title={t('pages.settings.subHappTunMode')}
                   description={t('pages.settings.subHappTunModeDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subHappTunMode}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subHappTunMode: v })}
@@ -357,7 +358,7 @@ export default function HappSettingsContent({
                   title={t('pages.settings.subHappTunType')}
                   description={t('pages.settings.subHappTunTypeDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subHappTunType || 'default'}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subHappTunType: v })}
@@ -398,7 +399,7 @@ export default function HappSettingsContent({
                   title={t('pages.settings.subHappPingType')}
                   description={t('pages.settings.subHappPingTypeDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subHappPingType || 'proxy'}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subHappPingType: v })}
@@ -416,7 +417,7 @@ export default function HappSettingsContent({
                   title={t('pages.settings.subHappLocalProxyAuth')}
                   description={t('pages.settings.subHappLocalProxyAuthDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subHappLocalProxyAuth ?? 'auto'}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subHappLocalProxyAuth: v })}
@@ -444,7 +445,7 @@ export default function HappSettingsContent({
                   title={t('pages.settings.subHappAutoConnectType')}
                   description={t('pages.settings.subHappAutoConnectTypeDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subHappAutoConnectType || 'lowestdelay'}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subHappAutoConnectType: v })}
@@ -464,7 +465,7 @@ export default function HappSettingsContent({
                   title={t('pages.settings.subHappPerAppMode')}
                   description={t('pages.settings.subHappPerAppModeDesc')}
                 >
-                  <Select
+                  <FormSelect
                     value={allSetting.subHappPerAppMode || 'off'}
                     style={{ width: '100%' }}
                     onChange={(v) => updateSetting({ subHappPerAppMode: v })}

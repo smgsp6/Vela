@@ -253,38 +253,6 @@
   margin-block-start: 8px;
 }
 
-.vela-inbound-page-host .vela-form-picker .vela-form-picker-options {
-  overflow: hidden;
-  border: 1px solid var(--vi-border);
-  border-radius: 18px;
-  background: var(--vi-surface);
-}
-
-.vela-inbound-page-host .vela-form-picker input + .vela-form-picker-options {
-  margin-block-start: 12px;
-}
-
-.vela-inbound-page-host .vela-form-picker .vela-form-picker-options button {
-  min-block-size: var(--vela-list-row);
-  font-size: 17px;
-  border: 0 !important;
-}
-
-.vela-inbound-page-host .vela-form-picker .vela-form-picker-options button + button {
-  border-block-start: 1px solid var(--vi-border) !important;
-}
-
-.vela-inbound-page-host .vela-form-picker .vela-form-picker-options button[aria-pressed='true'] {
-  color: var(--vi-text);
-}
-
-.vela-inbound-page-host .vela-form-picker .vela-mobile-panel-footer button {
-  flex: none;
-  border: 0;
-  background: transparent;
-  color: var(--vi-text);
-}
-
 .vela-inbound-subpage .vela-mobile-panel-page .vela-mobile-panel-heading {
   grid-template-columns: 44px minmax(0, 1fr) auto;
   column-gap: 2px;
@@ -509,7 +477,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 
 @media (max-width: 768px) {
   :is(.inbounds-page, .vela-inbound-subpage, .vela-inbound-dialog),
-  body:has(.vela-inbound-subpage) :is(.vela-form-picker, .ant-select-dropdown) {
+  body:has(.vela-inbound-subpage) .ant-select-dropdown {
     --vi-selected: var(--vi-text);
   }
 }

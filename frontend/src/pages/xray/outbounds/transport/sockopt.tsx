@@ -1,7 +1,7 @@
 import FormSelect from '@/components/form/FormSelect';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Form, Input, InputNumber, Select, Switch, Typography } from 'antd';
+import { Form, Input, InputNumber, Switch, Typography } from 'antd';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 
 import { FormField } from '@/components/form/rhf';
@@ -86,7 +86,7 @@ export default function SockoptForm({
               label={t('pages.xray.wireguard.domainStrategy')}
               name={['streamSettings', 'sockopt', 'domainStrategy']}
             >
-              <Select
+              <FormSelect
                 options={Object.values(DOMAIN_STRATEGY_OPTION).map((v) => ({
                   value: v,
                   label: v,
@@ -98,7 +98,7 @@ export default function SockoptForm({
             label={t('pages.inbounds.form.addressPortStrategy')}
             name={['streamSettings', 'sockopt', 'addressPortStrategy']}
           >
-            <Select options={ADDRESS_PORT_STRATEGY_OPTIONS} />
+            <FormSelect options={ADDRESS_PORT_STRATEGY_OPTIONS} />
           </FormField>
           <FormField
             label={t('pages.xray.outboundForm.keepAliveInterval')}
@@ -140,7 +140,7 @@ export default function SockoptForm({
             <Input />
           </FormField>
           <FormField label="TProxy" name={['streamSettings', 'sockopt', 'tproxy']}>
-            <Select
+            <FormSelect
               options={[
                 { value: 'off', label: 'off' },
                 { value: 'redirect', label: 'redirect' },
@@ -152,7 +152,7 @@ export default function SockoptForm({
             label={t('pages.inbounds.form.tcpCongestion')}
             name={['streamSettings', 'sockopt', 'tcpcongestion']}
           >
-            <Select
+            <FormSelect
               options={Object.values(TCP_CONGESTION_OPTION).map((v) => ({
                 value: v,
                 label: v,

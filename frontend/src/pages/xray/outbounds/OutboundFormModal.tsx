@@ -1,8 +1,9 @@
+import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Input, InputNumber, Modal, Radio, Select, Space, Tabs, message } from 'antd';
+import { Button, Form, Input, InputNumber, Modal, Radio, Space, Tabs, message } from 'antd';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { FinalMaskField, SniffingField } from '@/lib/xray/forms/fields';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
@@ -392,7 +393,7 @@ export default function OutboundFormModal({
             name="protocol"
             rules={{ validate: rhfZodValidate(OutboundFormBaseSchema.shape.tag) }}
           >
-            <Select id="protocol" options={PROTOCOL_OPTIONS} />
+            <FormSelect id="protocol" options={PROTOCOL_OPTIONS} />
           </FormField>
 
           <Controller
@@ -441,7 +442,7 @@ export default function OutboundFormModal({
               name="targetStrategy"
               tooltip={t('pages.xray.outboundForm.targetStrategyHint')}
             >
-              <Select allowClear placeholder="AsIs" options={TARGET_STRATEGY_OPTIONS} />
+              <FormSelect allowClear placeholder="AsIs" options={TARGET_STRATEGY_OPTIONS} />
             </FormField>
           )}
 
@@ -480,7 +481,7 @@ export default function OutboundFormModal({
           {streamAllowed && network && (
             <>
               <Form.Item label={t('transmission')} htmlFor={`${uid}-network`}>
-                <Select
+                <FormSelect
                   id={`${uid}-network`}
                   value={network}
                   onChange={onNetworkChange}
@@ -516,7 +517,7 @@ export default function OutboundFormModal({
 
           {tlsFlowAllowed && (
             <FormField label={t('pages.clients.flow')} name={['settings', 'flow']}>
-              <Select
+              <FormSelect
                 allowClear
                 placeholder={t('none')}
                 options={[{ value: '', label: t('none') }, ...FLOW_OPTIONS]}

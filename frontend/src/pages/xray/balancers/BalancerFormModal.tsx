@@ -1,9 +1,10 @@
+import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Tag } from 'antd';
+import { Alert, Button, Form, Input, InputNumber, Modal, Space, Switch, Tag } from 'antd';
 import { MinusOutlined, PlusOutlined } from '@ant-design/icons';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { Path } from 'react-hook-form';
@@ -239,10 +240,10 @@ export default function BalancerFormModal({
         }}
       />
       <FormField name="strategy" label={t('pages.xray.balancer.balancerStrategy')}>
-        <Select options={STRATEGIES} />
+        <FormSelect options={STRATEGIES} />
       </FormField>
       <FormField name="selector" label={t('pages.xray.balancer.selector')} required>
-        <Select
+        <FormSelect
           mode="tags"
           tagRender={selectTagRender}
           tokenSeparators={[',']}
@@ -255,7 +256,7 @@ export default function BalancerFormModal({
         extra={t('pages.xray.balancer.fallbackBalancerHint')}
         transform={{ output: (v) => v ?? '' }}
       >
-        <Select allowClear options={fallbackOptions} />
+        <FormSelect allowClear options={fallbackOptions} />
       </FormField>
       {isFallbackBalancer && !wouldCreateCycle && (
         <Alert

@@ -1,4 +1,5 @@
-import { Alert, Button, Input, InputNumber, Select, Switch, Tabs } from 'antd';
+import FormSelect from '@/components/form/FormSelect';
+import { Alert, Button, Input, InputNumber, Switch, Tabs } from 'antd';
 import {
   BranchesOutlined,
   CompassOutlined,
@@ -111,7 +112,7 @@ export default function SubscriptionGeneralTab({
                 title={t('pages.settings.subHostSortMode')}
                 description={t('pages.settings.subHostSortModeDesc')}
               >
-                <Select
+                <FormSelect
                   id="sub-host-sort-mode"
                   aria-label={t('pages.settings.subHostSortMode')}
                   value={allSetting.subHostSortMode}
@@ -357,7 +358,7 @@ export default function SubscriptionGeneralTab({
                 title={t('pages.settings.subProfileMode')}
                 description={t('pages.settings.subProfileModeDesc')}
               >
-                <Select<SubProfileMode>
+                <FormSelect<SubProfileMode>
                   id="sub-profile-mode"
                   aria-label={t('pages.settings.subProfileMode')}
                   value={allSetting.subProfileMode}

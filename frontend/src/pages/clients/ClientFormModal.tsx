@@ -571,7 +571,7 @@ export default function ClientFormModal({
 
   // Host options cover selected inbounds only; bound disabled hosts stay
   // visible with a suffix so open+save never silently drops them.
-  const { hosts: rawHostRules } = useRawHostsQuery();
+  const { hosts: rawHostRules, loading: hostRulesLoading } = useRawHostsQuery();
   const clientHostRuleIds = useWatch({ control: methods.control, name: 'clientHostRuleIds' });
   const hostRuleOptions = useMemo(() => {
     const selected = new Set(inboundIds || []);
@@ -1127,6 +1127,8 @@ export default function ClientFormModal({
                   value={clientHostRuleIds || []}
                   onChange={(v) => methods.setValue('clientHostRuleIds', v)}
                   options={hostRuleOptions}
+                  disabled={isMobile && hostRuleOptions.length === 0}
+                  loading={isMobile && hostRulesLoading}
                   placeholder={t('pages.clients.hostRuleOverridePlaceholder')}
                   placement="topLeft"
                   listHeight={220}

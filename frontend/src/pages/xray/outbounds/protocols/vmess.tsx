@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Input, Select } from 'antd';
+import { Input } from 'antd';
 
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import { VmessOutboundFormSettingsSchema } from '@/schemas/forms/outbound-form';
@@ -22,7 +23,7 @@ export default function VmessFields() {
         name={['settings', 'security']}
         rules={{ validate: rhfZodValidate(VmessOutboundFormSettingsSchema.shape.security) }}
       >
-        <Select options={SECURITY_OPTIONS} />
+        <FormSelect options={SECURITY_OPTIONS} />
       </FormField>
     </>
   );

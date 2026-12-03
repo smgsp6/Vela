@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { AutoComplete, Input, InputNumber, Select, Switch } from 'antd';
+import { AutoComplete, Input, InputNumber, Switch } from 'antd';
 import { useFormContext, useWatch } from 'react-hook-form';
 
 import { XhttpDownloadForm } from '@/lib/xray/forms/transport/XhttpDownloadForm';
@@ -78,7 +79,7 @@ export default function XhttpForm({ onXmuxToggle }: XhttpFormProps) {
         label={t('pages.inbounds.info.mode')}
         name={['streamSettings', 'xhttpSettings', 'mode']}
       >
-        <Select
+        <FormSelect
           options={MODE_OPTIONS.map((option) => ({
             ...option,
             disabled:
@@ -130,7 +131,7 @@ export default function XhttpForm({ onXmuxToggle }: XhttpFormProps) {
             label={t('pages.inbounds.form.paddingPlacement')}
             name={['streamSettings', 'xhttpSettings', 'xPaddingPlacement']}
           >
-            <Select
+            <FormSelect
               options={[
                 { value: '', label: 'Default (queryInHeader)' },
                 { value: 'queryInHeader', label: 'queryInHeader' },
@@ -144,7 +145,7 @@ export default function XhttpForm({ onXmuxToggle }: XhttpFormProps) {
             label={t('pages.inbounds.form.paddingMethod')}
             name={['streamSettings', 'xhttpSettings', 'xPaddingMethod']}
           >
-            <Select
+            <FormSelect
               options={[
                 { value: '', label: 'Default (repeat-x)' },
                 { value: 'repeat-x', label: 'repeat-x' },
@@ -159,7 +160,7 @@ export default function XhttpForm({ onXmuxToggle }: XhttpFormProps) {
         label={t('pages.inbounds.form.uplinkHttpMethod')}
         name={['streamSettings', 'xhttpSettings', 'uplinkHTTPMethod']}
       >
-        <Select placeholder="Default (POST)" options={xhttpUplinkMethods(mode)} />
+        <FormSelect placeholder="Default (POST)" options={xhttpUplinkMethods(mode)} />
       </FormField>
       <XhttpDownloadForm mode={mode} />
 
@@ -172,7 +173,7 @@ export default function XhttpForm({ onXmuxToggle }: XhttpFormProps) {
         label={t('pages.inbounds.form.sessionPlacement')}
         name={['streamSettings', 'xhttpSettings', 'sessionIDPlacement']}
       >
-        <Select
+        <FormSelect
           placeholder="Default (path)"
           options={[
             { value: '', label: 'Default (path)' },
@@ -217,7 +218,7 @@ export default function XhttpForm({ onXmuxToggle }: XhttpFormProps) {
         label={t('pages.inbounds.form.sequencePlacement')}
         name={['streamSettings', 'xhttpSettings', 'seqPlacement']}
       >
-        <Select
+        <FormSelect
           placeholder="Default (path)"
           options={[
             { value: '', label: 'Default (path)' },
@@ -256,7 +257,7 @@ export default function XhttpForm({ onXmuxToggle }: XhttpFormProps) {
             label={t('pages.inbounds.form.uplinkDataPlacement')}
             name={['streamSettings', 'xhttpSettings', 'uplinkDataPlacement']}
           >
-            <Select
+            <FormSelect
               options={[
                 { value: '', label: 'Default (auto)' },
                 { value: 'auto', label: 'auto' },

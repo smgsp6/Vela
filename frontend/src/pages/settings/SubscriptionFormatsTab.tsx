@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Card, Input, InputNumber, Select, Switch, Tabs } from 'antd';
+import { Card, Input, InputNumber, Switch, Tabs } from 'antd';
 import {
   FileTextOutlined,
   NodeIndexOutlined,
@@ -387,7 +388,7 @@ export default function SubscriptionFormatsTab({
                     paddings="small"
                     title={t('pages.settings.subFormats.xudpUdp443')}
                   >
-                    <Select
+                    <FormSelect
                       value={muxObj.xudpProxyUDP443}
                       style={{ width: '100%' }}
                       onChange={(v) => setMuxField('xudpProxyUDP443', v)}
@@ -417,7 +418,7 @@ export default function SubscriptionFormatsTab({
               {directEnabled && (
                 <div className="format-settings">
                   <SettingListItem paddings="small" title={<>{t('pages.settings.direct')} IPs</>}>
-                    <Select
+                    <FormSelect
                       mode="tags"
                       tagRender={selectTagRender}
                       value={ruleValues('direct', 'ip')}
@@ -434,7 +435,7 @@ export default function SubscriptionFormatsTab({
                       </>
                     }
                   >
-                    <Select
+                    <FormSelect
                       mode="tags"
                       tagRender={selectTagRender}
                       value={ruleValues('direct', 'domain')}
@@ -468,7 +469,7 @@ export default function SubscriptionFormatsTab({
               {blockEnabled && (
                 <div className="format-settings">
                   <SettingListItem paddings="small" title={t('pages.xray.blockdomains')}>
-                    <Select
+                    <FormSelect
                       mode="tags"
                       tagRender={selectTagRender}
                       value={ruleValues('block', 'domain')}
@@ -478,7 +479,7 @@ export default function SubscriptionFormatsTab({
                     />
                   </SettingListItem>
                   <SettingListItem paddings="small" title={t('pages.xray.blockips')}>
-                    <Select
+                    <FormSelect
                       mode="tags"
                       tagRender={selectTagRender}
                       value={ruleValues('block', 'ip')}

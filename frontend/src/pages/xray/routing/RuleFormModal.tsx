@@ -3,7 +3,7 @@ import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Input, Modal, Select, Space, Switch } from 'antd';
+import { Button, Form, Input, Modal, Space, Switch } from 'antd';
 import { PlusOutlined, MinusOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { selectTagRender } from '@/components/form';
@@ -212,7 +212,7 @@ export default function RuleFormModal({
       </FormField>
 
       <FormField name="network" label={t('pages.inbounds.network')}>
-        <Select options={NETWORKS.map((n) => ({ value: n, label: n || '(any)' }))} />
+        <FormSelect options={NETWORKS.map((n) => ({ value: n, label: n || '(any)' }))} />
       </FormField>
 
       <FormField name="protocol" label={t('pages.inbounds.protocol')}>
@@ -288,7 +288,7 @@ export default function RuleFormModal({
           output: (value) => (Array.isArray(value) ? value.join(',') : ''),
         }}
       >
-        <Select
+        <FormSelect
           mode="tags"
           tagRender={selectTagRender}
           tokenSeparators={[',']}
@@ -327,7 +327,7 @@ export default function RuleFormModal({
       </FormField>
 
       <FormField name="outboundTag" label={t('pages.xray.ruleForm.outboundTag')}>
-        <Select options={outboundTags.map((tag) => ({ value: tag, label: tag || '(none)' }))} />
+        <FormSelect options={outboundTags.map((tag) => ({ value: tag, label: tag || '(none)' }))} />
       </FormField>
 
       <FormField
@@ -335,7 +335,7 @@ export default function RuleFormModal({
         label={t('pages.xray.ruleForm.balancerTag')}
         tooltip={t('pages.xray.ruleForm.balancerTagTooltip')}
       >
-        <Select options={balancerTags.map((tag) => ({ value: tag, label: tag || '(none)' }))} />
+        <FormSelect options={balancerTags.map((tag) => ({ value: tag, label: tag || '(none)' }))} />
       </FormField>
     </>
   );

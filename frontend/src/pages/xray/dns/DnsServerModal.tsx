@@ -1,8 +1,9 @@
+import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Form, Input, InputNumber, Modal, Select, Space, Switch } from 'antd';
+import { Button, Divider, Form, Input, InputNumber, Modal, Space, Switch } from 'antd';
 import { MinusOutlined, PlusOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
@@ -195,7 +196,7 @@ export default function DnsServerModal({
         <Input />
       </FormField>
       <FormField label={t('pages.xray.dns.strategy')} name="queryStrategy">
-        <Select
+        <FormSelect
           style={{ width: '100%' }}
           options={STRATEGIES.map((s) => ({ value: s, label: s }))}
         />

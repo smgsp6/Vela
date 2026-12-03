@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Empty, Form, Input, Modal, Select, Spin, Switch, Tabs, Tag, message } from 'antd';
+import { Button, Empty, Form, Input, Modal, Spin, Switch, Tabs, Tag, message } from 'antd';
 import { ApiOutlined } from '@ant-design/icons';
 import { ClipboardManager, HttpUtil, IntlUtil } from '@/utils';
 import type { AllSetting } from '@/models/setting';
@@ -271,7 +272,7 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
             extra={scopeMeta[createScope].description}
             required
           >
-            <Select
+            <FormSelect
               aria-label={t('pages.settings.security.apiTokenScope')}
               value={createScope}
               options={(Object.keys(scopeMeta) as ApiTokenScope[]).map((scope) => ({

@@ -72,6 +72,8 @@ try {
         obj = [inbound, wireguard, amnezia, tuic];
       } else if (key === 'hosts/list') {
         obj = [{ groupId: 'fixture-host', remark: '合成主机规则', inboundIds: [1], hosts: ['fixture.example.invalid'] }];
+      } else if (key === 'hosts/raw') {
+        obj = [{ id: 11, remark: '合成覆盖规则', inboundId: 2, address: 'fixture.example.invalid' }];
       } else if (key === 'setting/defaultSettings') {
         obj = { pageSize: 25, subEnable: true, subURI: 'https://subscription.example.invalid/',
           subJsonEnable: true, subJsonURI: 'https://subscription.example.invalid/json/', happLinkEnable: happEnabled };
@@ -169,7 +171,7 @@ try {
       console.log(theme, task || 'list');
     };
     const surface = page.locator('.vela-client-subpage .vela-mobile-panel-page:visible');
-    const picker = page.locator('.vela-client-page-host > .vela-form-picker:visible');
+    const picker = surface.locator('.vela-form-picker:visible');
     const back = () => surface.getByRole('button', { name: '返回', exact: true }).click();
     const touch = await context.newCDPSession(page);
     const swipe = async (target, direction = 1) => {
@@ -496,7 +498,49 @@ try {
     await capture('edit-basics');
     await expires.scrollIntoViewIfNeeded();
     await capture('edit-expiry');
-    await surface.locator('[id^="client-renewal-mode-"]').click();
+    const reverseTag = surface.getByPlaceholder(/Reverse tag/);
+    await reverseTag.scrollIntoViewIfNeeded();
+    const heading = surface.locator('.vela-mobile-panel-heading');
+    const formScroll = surface.locator('.vela-mobile-panel-scroll');
+    const startY = (await heading.boundingBox()).y;
+    const startScroll = await formScroll.evaluate((body) => body.scrollTop);
+    await reverseTag.evaluate((field) => field.focus({ preventScroll: true }));
+    for (const [height, offset] of [[445, 12], [430, 27], [414, 43]]) {
+      await page.evaluate(([height, offset]) => window.setPreviewViewport(height, offset), [height, offset]);
+      await page.waitForFunction(() => {
+        const field = document.activeElement;
+        const body = field?.closest('.vela-mobile-panel-scroll')?.getBoundingClientRect();
+        if (!body || !document.documentElement.hasAttribute('data-vela-keyboard')) return false;
+        const box = field.getBoundingClientRect();
+        return box.top >= body.top && box.bottom <= body.bottom;
+      });
+      assert.ok(Math.abs((await heading.boundingBox()).y - startY) <= 1);
+    }
+    await reverseTag.fill('fixture-reverse-draft');
+    await capture('edit-reverse-tag-keyboard');
+    await back();
+    assert.equal(new URL(page.url()).searchParams.get('section'), 'basic');
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    assert.equal(await reverseTag.inputValue(), 'fixture-reverse-draft');
+    assert.ok(Math.abs(await formScroll.evaluate((body) => body.scrollTop) - startScroll) <= 1);
+    const override = surface.locator('button[id$="-host-rule-override"]');
+    await override.tap();
+    const hostChoice = picker.getByRole('button', { name: /合成覆盖规则/ });
+    await hostChoice.tap();
+    await picker.getByRole('button', { name: '完成', exact: true }).tap();
+    assert.match(await override.innerText(), /合成覆盖规则/);
+
+    const modeChoice = surface.locator('[id^="client-renewal-mode-"]');
+    await modeChoice.click();
+    const currentMode = picker.getByRole('button', { name: '不续期', exact: true });
+    await currentMode.waitFor();
+    assert.equal(await picker.getByRole('searchbox').count(), 0);
+    assert.equal(await currentMode.evaluate((button) => getComputedStyle(button).color),
+      theme === 'dark' ? 'rgb(245, 242, 237)' : 'rgb(51, 45, 44)');
+    assert.equal(await currentMode.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.vela-client-page-host > .vela-form-picker').count(), 0);
+    await capture('edit-renewal-choices');
     await picker.getByRole('button', { name: '日历周', exact: true }).click();
     const renewalPreview = surface.locator('[data-client-renewal]');
     await assertMobilePage(renewalPreview);
@@ -659,6 +703,9 @@ try {
     await categories.filter({ hasText: '基本' }).click();
     await email.fill('fixture-created');
     await email.blur();
+    const emptyOverride = surface.locator('button[id$="-host-rule-override"]');
+    assert.equal(await emptyOverride.isDisabled(), true);
+    assert.match(await emptyOverride.innerText(), /默认/);
     const inboundChoice = surface.locator('button[id$="-inbounds"]');
     await inboundChoice.scrollIntoViewIfNeeded();
     const parentScroll = await inboundChoice.evaluate((element) => element.closest('.vela-mobile-panel-scroll').scrollTop);
@@ -666,6 +713,11 @@ try {
     await picker.waitFor();
     assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLInputElement), false);
     assert.equal(await page.locator('.ant-select-dropdown:visible').count(), 0);
+    assert.equal(await picker.evaluate((panel) => {
+      const input = panel.querySelector('input[type="search"]').getBoundingClientRect();
+      const card = panel.getBoundingClientRect();
+      return input.left >= card.left && input.right <= card.right && card.right <= window.innerWidth;
+    }), true);
     await capture('inbound-picker');
     const inboundSearch = picker.getByRole('searchbox');
     await inboundSearch.fill('合成');
@@ -676,20 +728,21 @@ try {
     await touch.send('Input.imeSetComposition', { text: 'hecheng', selectionStart: 7, selectionEnd: 7 });
     await touch.send('Input.insertText', { text: '合成' });
     assert.equal(await inboundSearch.inputValue(), '合成');
-    const searchScroll = await picker.locator('.vela-mobile-panel-scroll').evaluate((body) => body.scrollTop);
-    for (const height of [435, 480, 450]) {
+    const editScroll = surface.locator('.vela-mobile-panel-scroll');
+    const searchScroll = await editScroll.evaluate((body) => body.scrollTop);
+    for (const [height, offset] of [[435, 41], [470, 6], [450, 26]]) {
       await inboundSearch.fill('合成');
-      await page.evaluate(async (height) => {
-        window.setPreviewViewport(height, 26);
+      await page.evaluate(async ([height, offset]) => {
+        window.setPreviewViewport(height, offset);
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      }, height);
-      assert.equal(await picker.locator('.vela-mobile-panel-scroll').evaluate((body) => body.scrollTop), searchScroll);
+      }, [height, offset]);
+      assert.equal(await editScroll.evaluate((body) => body.scrollTop), searchScroll);
     }
     await picker.getByRole('button', { name: '合成入站', exact: true }).tap();
     assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), true);
     assert.equal(await picker.getByRole('button', { name: '合成入站', exact: true }).getAttribute('aria-pressed'), 'true');
     await capture('inbound-picker-keyboard');
-    await picker.getByRole('button', { name: '返回', exact: true }).tap();
+    await surface.locator('.vela-mobile-panel-keyboard-done').tap();
     await picker.waitFor();
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
@@ -708,7 +761,7 @@ try {
     assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), false);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await picker.getByRole('button', { name: '返回', exact: true }).tap();
+    await inboundChoice.tap();
     await picker.waitFor({ state: 'hidden' });
     assert.equal(await email.inputValue(), 'fixture-created');
     assert.equal(await email.evaluate((element) => element === document.activeElement), false);
@@ -779,19 +832,14 @@ try {
     await page.evaluate(() => window.setPreviewViewport(460, 20));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
     await createGroup.getByRole('combobox').tap();
-    const groupPicker = page.locator('.ant-drawer.vela-form-picker:visible');
-    const groupSearch = groupPicker.getByRole('searchbox');
-    await groupSearch.waitFor();
-    assert.equal(await groupSearch.evaluate((element) => element === document.activeElement), false);
+    const groupPicker = createGroup.locator('.vela-form-picker:visible');
+    await groupPicker.waitFor();
+    assert.equal(await groupPicker.getByRole('searchbox').count(), 0);
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await groupSearch.fill('合成');
-    await page.evaluate(() => window.setPreviewViewport(435, 26));
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
     const hostOption = groupPicker.getByRole('button', { name: '合成主机规则', exact: true });
     await hostOption.tap();
     assert.equal(await hostOption.getAttribute('aria-pressed'), 'true');
-    assert.equal(await groupSearch.evaluate((element) => element === document.activeElement), true);
     await groupPicker.getByRole('button', { name: '完成', exact: true }).tap();
     await page.evaluate(() => window.setPreviewViewport(844));
     await groupPicker.waitFor({ state: 'hidden' });

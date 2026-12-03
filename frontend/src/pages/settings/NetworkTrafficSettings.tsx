@@ -1,5 +1,5 @@
 import FormSelect from '@/components/form/FormSelect';
-import { Alert, Button, Flex, Select, Spin, Typography } from 'antd';
+import { Alert, Button, Flex, Spin, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import { useNetworkInterfaces } from '@/api/queries/useNetworkInterfaces';
@@ -28,7 +28,7 @@ export default function NetworkTrafficSettings({
       description={t('pages.settings.networkTrafficDescription')}
     >
       <Flex vertical gap="small" style={{ width: '100%' }}>
-        <Select
+        <FormSelect
           id="network-traffic-mode"
           aria-label={t('pages.settings.networkTrafficMode')}
           value={mode}

@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -6,7 +7,6 @@ import {
   Input,
   InputNumber,
   Popconfirm,
-  Select,
   Space,
   Switch,
   Table,
@@ -322,7 +322,7 @@ export default function SubscriptionBalancersTab({
             title={t('pages.settings.subBalancers.observatory.httpMethod')}
             description={t('pages.settings.subBalancers.observatory.httpMethodDesc')}
           >
-            <Select
+            <FormSelect
               value={observatoryObj.httpMethod}
               style={{ width: '100%' }}
               onChange={(v) => setObservatoryField('httpMethod', v)}

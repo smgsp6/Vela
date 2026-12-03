@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AutoComplete, Button, Form, Input, InputNumber, Select, Switch } from 'antd';
+import { AutoComplete, Button, Form, Input, InputNumber, Switch } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 
@@ -46,7 +47,7 @@ export default function FreedomFields() {
         label={t('pages.xray.balancer.balancerStrategy')}
         name={['settings', 'domainStrategy']}
       >
-        <Select
+        <FormSelect
           options={[
             { value: '', label: `(${t('none')})` },
             ...OutboundDomainStrategies.map((s) => ({ value: s, label: s })),
@@ -63,7 +64,7 @@ export default function FreedomFields() {
         label={t('pages.xray.outboundForm.proxyProtocol')}
         name={['settings', 'proxyProtocol']}
       >
-        <Select
+        <FormSelect
           options={[
             { value: 0, label: `(${t('none')})` },
             { value: 1, label: 'v1' },
@@ -181,7 +182,7 @@ export default function FreedomFields() {
             label={t('pages.settings.subFormats.type')}
             name={['settings', 'noises', index, 'type']}
           >
-            <Select
+            <FormSelect
               options={['rand', 'base64', 'str', 'hex'].map((v) => ({
                 value: v,
                 label: v,
@@ -204,7 +205,7 @@ export default function FreedomFields() {
             label={t('pages.settings.subFormats.applyTo')}
             name={['settings', 'noises', index, 'applyTo']}
           >
-            <Select
+            <FormSelect
               options={['ip', 'ipv4', 'ipv6'].map((v) => ({
                 value: v,
                 label: v,
@@ -254,7 +255,7 @@ export default function FreedomFields() {
             label={t('pages.xray.outboundForm.action')}
             name={['settings', 'finalRules', index, 'action']}
           >
-            <Select
+            <FormSelect
               options={['allow', 'block'].map((v) => ({
                 value: v,
                 label: v,
@@ -265,7 +266,7 @@ export default function FreedomFields() {
             label={t('pages.inbounds.network')}
             name={['settings', 'finalRules', index, 'network']}
           >
-            <Select
+            <FormSelect
               allowClear
               placeholder="(any)"
               options={['tcp', 'udp', 'tcp,udp'].map((v) => ({
@@ -281,7 +282,7 @@ export default function FreedomFields() {
             <Input placeholder="e.g. 80,443 or 1000-2000" />
           </FormField>
           <FormField label="IP / CIDR / geoip" name={['settings', 'finalRules', index, 'ip']}>
-            <Select
+            <FormSelect
               mode="tags"
               tagRender={selectTagRender}
               tokenSeparators={[',', ' ']}
@@ -300,7 +301,7 @@ export default function FreedomFields() {
                 label={t('pages.xray.logLevel')}
                 name={['settings', 'finalRules', index, 'logLevel']}
               >
-                <Select
+                <FormSelect
                   allowClear
                   placeholder="info"
                   options={LOG_LEVELS.map((v) => ({ value: v, label: v }))}

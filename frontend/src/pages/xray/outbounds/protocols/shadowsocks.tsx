@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Input, InputNumber, Select, Switch } from 'antd';
+import { Input, InputNumber, Switch } from 'antd';
 
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import { ShadowsocksOutboundFormSettingsSchema } from '@/schemas/forms/outbound-form';
@@ -23,7 +24,7 @@ export default function ShadowsocksFields() {
         name={['settings', 'method']}
         rules={{ validate: rhfZodValidate(SSMethodSchema) }}
       >
-        <Select options={SS_METHOD_OPTIONS} />
+        <FormSelect options={SS_METHOD_OPTIONS} />
       </FormField>
       <FormField
         label={t('pages.xray.outboundForm.udpOverTcp')}

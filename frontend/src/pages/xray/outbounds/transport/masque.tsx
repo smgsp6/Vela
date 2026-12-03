@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Form, Input, Select, Switch } from 'antd';
+import { Form, Input, Switch } from 'antd';
 import { useFormContext, useWatch } from 'react-hook-form';
 
 import { HeaderMapEditor, selectTagRender } from '@/components/form';
@@ -77,7 +78,7 @@ export default function MasqueForm() {
             name={[...BASE, 'warp', 'address']}
             required
           >
-            <Select
+            <FormSelect
               mode="tags"
               tagRender={selectTagRender}
               tokenSeparators={[',', ' ']}

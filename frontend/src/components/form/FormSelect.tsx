@@ -1,5 +1,5 @@
 import { CheckOutlined, CloseOutlined, DownOutlined, PlusOutlined } from '@ant-design/icons';
-import { ConfigProvider, Drawer, Select as DesktopSelect } from 'antd';
+import { ConfigProvider, Select as DesktopSelect } from 'antd';
 import type { DefaultOptionType, RefSelectProps, SelectProps } from 'antd/es/select';
 import {
   createContext,
@@ -7,6 +7,7 @@ import {
   useEffect,
   useId,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type Ref,
@@ -14,8 +15,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import MobilePanelSurface, { MobilePanelPageHost, MobilePanelScope } from '@/components/MobilePanelSurface';
-import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { dismissMobileKeyboard, findMobileFormScroll } from '@/utils/mobileKeyboardViewport';
 import { registerTelegramBackAction, requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import './FormSelect.css';
 
@@ -61,10 +61,9 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   ...props
 }: Props<Value, Option>) {
   const { t } = useTranslation();
-  const inMobilePanel = useContext(MobilePanelScope);
-  const inPageHost = useContext(MobilePanelPageHost) !== null;
   const { componentDisabled } = ConfigProvider.useConfig();
   const trigger = useRef<HTMLButtonElement>(null);
+  const returnScroll = useRef<{ element: HTMLElement; top: number } | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [title, setTitle] = useState('');
@@ -82,8 +81,8 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   const search = typeof props.showSearch === 'object' ? props.showSearch : undefined;
   const filter = search?.filterOption ?? props.filterOption;
   const searchable =
-    props.showSearch !== false &&
-    (Boolean(props.showSearch) || multiple || (inPageHost && options.length > 5));
+    options.length > 0 && props.showSearch !== false &&
+    (Boolean(props.showSearch) || options.length > 5);
   const shown = options.filter(
     (option) =>
       !query ||
@@ -96,6 +95,13 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   );
   const openPicker = () => {
     if (disabled) return;
+    if (open) {
+      close();
+      return;
+    }
+    if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
+    const formScroll = findMobileFormScroll(trigger.current);
+    returnScroll.current = formScroll ? { element: formScroll, top: formScroll.scrollTop } : null;
     trigger.current?.focus({ preventScroll: true });
     setTitle(
       props['aria-label'] ||
@@ -110,17 +116,24 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
     setOpen(false);
     props.onOpenChange?.(false);
+    trigger.current?.focus({ preventScroll: true });
   };
 
   const onOpenChange = props.onOpenChange;
+  useLayoutEffect(() => {
+    if (open) return;
+    const previous = returnScroll.current;
+    returnScroll.current = null;
+    if (previous?.element.isConnected) previous.element.scrollTop = previous.top;
+  }, [open]);
   useEffect(() => {
-    if (!open || inMobilePanel || inPageHost) return;
+    if (!open) return;
     return registerTelegramBackAction(() => {
-      if (dismissMobileKeyboard()) return;
       setOpen(false);
       onOpenChange?.(false);
+      trigger.current?.focus({ preventScroll: true });
     }, 3);
-  }, [open, onOpenChange, inMobilePanel, inPageHost]);
+  }, [open, onOpenChange]);
   useImperativeHandle(ref, () => ({
     focus: (options) => trigger.current?.focus(options),
     blur: () => trigger.current?.blur(),
@@ -159,12 +172,6 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     const option = options.find((item) => item.value === key);
     return <span key={index}>{option?.label ?? key}</span>;
   });
-  const pickerFooter = multiple ? (
-    <button type="button" onPointerDown={(event) => {
-      if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
-    }} onClick={close}>{t('done')}</button>
-  ) : undefined;
-
   const optionsList = (
     <div className="vela-form-picker-options" aria-busy={props.loading || undefined}
       onPointerDown={(event) => {
@@ -199,7 +206,9 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
           </button>
         );
       })}
-      {shown.length === 0 && <p>{props.loading ? t('loading') : props.notFoundContent ?? t('noData')}</p>}
+      {shown.length === 0 && (
+        <p role="status">{props.loading ? t('loading') : props.notFoundContent ?? t('noData')}</p>
+      )}
     </div>
   );
   const pickerOptions = (
@@ -219,7 +228,21 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   );
 
   return (
-    <>
+    <div className="vela-form-choice-field"
+      onBlur={(event) => {
+        if (!open || !event.relatedTarget || event.currentTarget.contains(event.relatedTarget)) return;
+        returnScroll.current = null;
+        setOpen(false);
+        props.onOpenChange?.(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
+          else close();
+        }
+      }}>
       <button
         ref={trigger}
         id={props.id}
@@ -234,7 +257,6 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
         aria-labelledby={props['aria-labelledby']}
         aria-describedby={props['aria-describedby']}
         aria-invalid={props['aria-invalid'] ?? (props.status === 'error' || undefined)}
-        aria-haspopup={inPageHost ? undefined : 'dialog'}
         aria-expanded={open}
         aria-busy={props.loading || undefined}
         aria-controls={open ? popupId : undefined}
@@ -248,36 +270,17 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
         </span>
         <DownOutlined aria-hidden />
       </button>
-      {open && (inMobilePanel || inPageHost ? (
-        <MobilePanelSurface
-          id={popupId}
-          mode="sheet"
-          nestedPage
-          className="vela-form-picker"
-          title={title}
-          onClose={close}
-          zIndex={2400}
-          backPriority={3}
-          footer={pickerFooter}
-        >
+      {open && (
+        <div className="vela-form-picker" id={popupId} role="group" aria-label={title}>
           {pickerOptions}
-        </MobilePanelSurface>
-      ) : (
-        <Drawer
-          open
-          id={popupId}
-          title={title}
-          placement="bottom"
-          size="min(62dvh, 500px)"
-          rootClassName="vela-form-picker"
-          onClose={close}
-          zIndex={2400}
-          footer={pickerFooter}
-        >
-          {pickerOptions}
-        </Drawer>
-      ))}
-    </>
+          {multiple && (
+            <button type="button" className="vela-form-picker-done" onPointerDown={(event) => {
+              if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
+            }} onClick={close}>{t('done')}</button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

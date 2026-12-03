@@ -9,7 +9,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
   Switch,
   Tabs,
   Typography,
@@ -283,7 +282,7 @@ export default function HostFormModal({
             tooltip={t('pages.hosts.hints.address')}
             rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.hosts) }}
           >
-            <Select
+            <FormSelect
               mode="tags"
               tagRender={selectTagRender}
               options={hostOptions}
@@ -314,7 +313,7 @@ export default function HostFormModal({
             label={t('pages.hosts.fields.tags')}
             tooltip={t('pages.hosts.hints.tags')}
           >
-            <Select mode="tags" tagRender={selectTagRender} allowClear tokenSeparators={[',']} />
+            <FormSelect mode="tags" tagRender={selectTagRender} allowClear tokenSeparators={[',']} />
           </FormField>
           <FormField
             name="nodeGuids"
@@ -346,7 +345,7 @@ export default function HostFormModal({
       children: (
         <>
           <FormField name="security" label={t('pages.hosts.fields.security')}>
-            <Select
+            <FormSelect
               options={['same', 'tls', 'none', 'reality'].map((v) => ({
                 value: v,
                 label: v,
@@ -360,7 +359,7 @@ export default function HostFormModal({
                 label={t('pages.hosts.fields.sni')}
                 rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.snis) }}
               >
-                <Select
+                <FormSelect
                   mode="tags"
                   tagRender={selectTagRender}
                   options={sniOptions}
@@ -392,7 +391,7 @@ export default function HostFormModal({
                 <Switch />
               </FormField>
               <FormField name="fingerprint" label={t('pages.hosts.fields.fingerprint')}>
-                <Select allowClear options={fpOptions} />
+                <FormSelect allowClear options={fpOptions} />
               </FormField>
             </>
           )}
@@ -413,7 +412,7 @@ export default function HostFormModal({
                 />
               </FormField>
               <FormField name="pinnedPeerCertSha256" label={t('pages.hosts.fields.pins')}>
-                <Select
+                <FormSelect
                   mode="tags"
                   tagRender={selectTagRender}
                   allowClear
@@ -596,7 +595,7 @@ export default function HostFormModal({
       children: (
         <>
           <FormField name="mihomoIpVersion" label={t('pages.hosts.fields.mihomoIpVersion')}>
-            <Select
+            <FormSelect
               allowClear
               options={['dual', 'ipv4', 'ipv6', 'ipv4-prefer', 'ipv6-prefer'].map((v) => ({
                 value: v,

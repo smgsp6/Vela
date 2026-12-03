@@ -1,5 +1,6 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
-import { Input, Select } from 'antd';
+import { Input } from 'antd';
 
 import { FormField } from '@/components/form/rhf';
 
@@ -13,7 +14,7 @@ export default function RealityForm() {
         <Input />
       </FormField>
       <FormField label="uTLS" name={['streamSettings', 'realitySettings', 'fingerprint']}>
-        <Select options={UTLS_OPTIONS} />
+        <FormSelect options={UTLS_OPTIONS} />
       </FormField>
       <FormField
         label={t('pages.xray.outboundForm.shortId')}
