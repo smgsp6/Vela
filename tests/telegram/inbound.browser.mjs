@@ -210,6 +210,12 @@ try {
     const informationBlue = theme === 'dark' ? 'rgb(138, 170, 199)' : 'rgb(80, 106, 128)';
     const panelLink = await homeScroll.evaluate((scroll) => getComputedStyle(scroll).getPropertyValue('--ant-color-link').trim());
     assert.equal(panelLink, theme === 'dark' ? '#58a6ff' : '#245e94');
+    const panelColors = await homeScroll.evaluate((scroll) => {
+      const appearance = getComputedStyle(scroll);
+      return ['--vi-selected', '--vi-focus'].map((name) => appearance.getPropertyValue(name).trim());
+    });
+    const panelSelection = theme === 'dark' ? '#58a6ff' : '#68418f';
+    assert.deepEqual(panelColors, [panelSelection, panelSelection]);
     const cpuArc = homeScroll.locator('[data-resource="cpu"] .ov-gauge-progress');
     assert.equal(await cpuArc.evaluate((arc) => getComputedStyle(arc).stroke), 'rgb(22, 119, 255)');
     const memoryArc = homeScroll.locator('[data-resource="memory"][data-above-half] .ov-gauge-progress');
@@ -253,6 +259,10 @@ try {
     const docsDelete = docs.locator('.opblock-delete .opblock-summary-method');
     assert.equal(await docsDelete.evaluate((chip) => getComputedStyle(chip).backgroundColor), 'rgb(249, 62, 62)');
     const docsTabs = docs.locator('.content-area > .ant-tabs');
+    const docsSelectedTab = docsTabs.locator('.ant-tabs-tab-active .ant-tabs-tab-btn');
+    assert.equal(await docsSelectedTab.evaluate((tab) => getComputedStyle(tab).color),
+      theme === 'dark' ? 'rgb(184, 138, 245)' : 'rgb(104, 65, 143)');
+    assert.equal(await docs.evaluate((layout) => getComputedStyle(layout).getPropertyValue('--vi-selected').trim()), panelSelection);
     const libraryLink = await docsTabs.evaluate((tabs) => getComputedStyle(tabs).getPropertyValue('--ant-color-link').trim());
     assert.equal(libraryLink, theme === 'dark' ? '#1668dc' : '#1677ff');
     await docsPage.screenshot({ path: output + '/' + theme + '-api-docs-original-colors.png', animations: 'disabled' });

@@ -45,7 +45,7 @@
   --vi-action-ink: #fffdf9;
   --vi-action-hover: #794bad;
   --vi-action-pressed: #5e338e;
-  --vi-selected: #b88af5;
+  --vi-selected: var(--vi-link);
   --vi-focus: var(--vi-selected);
   --vi-input-border: #87878c;
   --vi-link-dark: #58a6ff;

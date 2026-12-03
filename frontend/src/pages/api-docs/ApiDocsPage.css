@@ -21,6 +21,11 @@
   --sw-border-strong: rgba(255, 255, 255, 0.12);
 }
 
+.api-docs-page.is-dark .content-area {
+  --vi-selected: #b88af5;
+  --vi-focus: var(--vi-selected);
+}
+
 .api-docs-page .content-shell {
   background: var(--bg-page);
 }
