@@ -17,7 +17,6 @@ import {
   Modal,
   Popconfirm,
   Row,
-  Select,
   Space,
   Switch,
   Tabs,
@@ -25,6 +24,7 @@ import {
   Typography,
   message,
 } from 'antd';
+import Select from '@/components/form/FormSelect';
 import { EyeOutlined, HistoryOutlined, ReloadOutlined, RetweetOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';

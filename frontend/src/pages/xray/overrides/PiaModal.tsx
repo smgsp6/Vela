@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Form, Input, message, Modal, Select } from 'antd';
+import { Button, Divider, Form, Input, message, Modal } from 'antd';
 import { LoginOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
@@ -381,7 +382,7 @@ export default function PiaModal({
                   transform={{ input: (v) => v ?? undefined }}
                   onAfterChange={(v) => void fetchServers(v as string)}
                 >
-                  <Select
+                  <FormSelect
                     data-testid="pia-country-select"
                     showSearch={{ optionFilterProp: 'label' }}
                     options={countries.map((c) => {
@@ -401,7 +402,7 @@ export default function PiaModal({
                     label={t('pages.xray.pia.region')}
                     transform={allRegionsTransform}
                   >
-                    <Select
+                    <FormSelect
                       data-testid="pia-region-select"
                       showSearch={{ optionFilterProp: 'label' }}
                       options={[
@@ -414,7 +415,7 @@ export default function PiaModal({
 
                 {filteredServers.length > 0 && (
                   <FormField name="hostname" label={t('pages.xray.outbound.server')}>
-                    <Select
+                    <FormSelect
                       data-testid="pia-server-select"
                       showSearch={{ optionFilterProp: 'label' }}
                       options={filteredServers.map((s) => ({

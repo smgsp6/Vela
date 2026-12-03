@@ -25,7 +25,7 @@ type Props<Value, Option extends DefaultOptionType> = SelectProps<Value, Option>
   ref?: Ref<RefSelectProps>;
 };
 
-// Selections with custom rendering or externally managed search use their original
+// Selections with grouped values or externally managed search use their original
 // control. Flat options can share a mobile picker without changing form values.
 function canUsePicker<Value, Option extends DefaultOptionType>(props: Props<Value, Option>) {
   const search = typeof props.showSearch === 'object' ? props.showSearch : undefined;
@@ -42,12 +42,9 @@ function canUsePicker<Value, Option extends DefaultOptionType>(props: Props<Valu
       props.children ||
       props.open !== undefined ||
       props.defaultOpen ||
-      props.optionRender ||
       props.labelRender ||
-      props.popupRender ||
       props.dropdownRender ||
       props.optionLabelProp ||
-      props.loading ||
       props.prefix ||
       props.onSearch ||
       props.searchValue !== undefined ||
@@ -86,7 +83,7 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   const filter = search?.filterOption ?? props.filterOption;
   const searchable =
     props.showSearch !== false &&
-    (Boolean(props.showSearch) || ((inPageHost || multiple) && options.length > 5));
+    (Boolean(props.showSearch) || multiple || (inPageHost && options.length > 5));
   const shown = options.filter(
     (option) =>
       !query ||
@@ -110,7 +107,7 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     props.onOpenChange?.(true);
   };
   const close = () => {
-    if (inPageHost && dismissMobileKeyboard()) requestTelegramHideKeyboard();
+    if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
     setOpen(false);
     props.onOpenChange?.(false);
   };
@@ -163,9 +160,48 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     return <span key={index}>{option?.label ?? key}</span>;
   });
   const pickerFooter = multiple ? (
-    <button type="button" onClick={close}>{t('done')}</button>
+    <button type="button" onPointerDown={(event) => {
+      if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
+    }} onClick={close}>{t('done')}</button>
   ) : undefined;
 
+  const optionsList = (
+    <div className="vela-form-picker-options" aria-busy={props.loading || undefined}
+      onPointerDown={(event) => {
+        if (document.documentElement.hasAttribute('data-vela-keyboard') &&
+            event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+      }}>
+      {props.allowClear && values.length > 0 && (
+        <button type="button" onClick={clear}>
+          {t('clear')}
+        </button>
+      )}
+      {shown.map((item, index) => {
+        const selected = values.includes(item.value as ChoiceValue);
+        return (
+          <button
+            key={String(item.value)}
+            type="button"
+            aria-pressed={selected}
+            disabled={
+              item.disabled ||
+              (multiple && !selected && values.length >= (props.maxCount ?? Infinity))
+            }
+            onClick={() => choose(item)}
+          >
+            <span>{props.optionRender?.({
+              key: item.key ?? item.value as ChoiceValue,
+              value: item.value as ChoiceValue,
+              label: item.label,
+              data: item,
+            }, { index }) ?? item.label ?? item.value}</span>
+            {selected && <CheckOutlined aria-hidden />}
+          </button>
+        );
+      })}
+      {shown.length === 0 && <p>{props.loading ? t('loading') : props.notFoundContent ?? t('noData')}</p>}
+    </div>
+  );
   const pickerOptions = (
     <>
       {searchable && (
@@ -178,32 +214,7 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
           onChange={(event) => setQuery(event.target.value)}
         />
       )}
-      <div className="vela-form-picker-options">
-        {props.allowClear && values.length > 0 && (
-          <button type="button" onClick={clear}>
-            {t('clear')}
-          </button>
-        )}
-        {shown.map((item) => {
-          const selected = values.includes(item.value as ChoiceValue);
-          return (
-            <button
-              key={String(item.value)}
-              type="button"
-              aria-pressed={selected}
-              disabled={
-                item.disabled ||
-                (multiple && !selected && values.length >= (props.maxCount ?? Infinity))
-              }
-              onClick={() => choose(item)}
-            >
-              <span>{item.label ?? item.value}</span>
-              {selected && <CheckOutlined aria-hidden />}
-            </button>
-          );
-        })}
-        {shown.length === 0 && <p>{props.notFoundContent ?? t('noData')}</p>}
-      </div>
+      {props.popupRender ? props.popupRender(optionsList) : optionsList}
     </>
   );
 
@@ -225,8 +236,11 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
         aria-invalid={props['aria-invalid'] ?? (props.status === 'error' || undefined)}
         aria-haspopup={inPageHost ? undefined : 'dialog'}
         aria-expanded={open}
+        aria-busy={props.loading || undefined}
         aria-controls={open ? popupId : undefined}
+        onPointerDown={(event) => event.preventDefault()}
         onClick={openPicker}
+        onFocus={props.onFocus}
         onBlur={props.onBlur}
       >
         <span className="vela-form-choice-value" data-placeholder={!display.length || undefined}>

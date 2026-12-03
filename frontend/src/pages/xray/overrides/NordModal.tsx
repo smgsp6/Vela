@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Divider, Form, Input, message, Modal, Select, Tabs } from 'antd';
+import { Button, Divider, Form, Input, message, Modal, Tabs } from 'antd';
 import { LoginOutlined, SaveOutlined } from '@ant-design/icons';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
@@ -444,7 +445,7 @@ export default function NordModal({
                     transform={{ input: (v) => v ?? undefined }}
                     onAfterChange={(v) => fetchServers(v as number)}
                   >
-                    <Select
+                    <FormSelect
                       data-testid="nord-country-select"
                       showSearch={{ optionFilterProp: 'label' }}
                       options={countries.map((c) => {
@@ -464,7 +465,7 @@ export default function NordModal({
                       label={t('pages.xray.outbound.city')}
                       transform={allCitiesTransform}
                     >
-                      <Select
+                      <FormSelect
                         data-testid="nord-city-select"
                         showSearch={{ optionFilterProp: 'label' }}
                         options={[
@@ -478,7 +479,7 @@ export default function NordModal({
                   {filteredServers.length > 0 && (
                     <div className="nord-server-field">
                       <FormField name="serverId" label={t('pages.xray.outbound.server')}>
-                        <Select<number, NordServerOption>
+                        <FormSelect<number, NordServerOption>
                           data-testid="nord-server-select"
                           classNames={{ popup: { root: 'nord-server-popup' } }}
                           listHeight={320}

@@ -1,15 +1,19 @@
 import '@/styles/mobile-keyboard.css';
 
 const EDITABLE =
-  ':is(textarea, input:not([type]):not([readonly]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"], [type="password"]), [contenteditable="true"])';
+  ':is(textarea, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"]), [contenteditable="true"])';
 const CONTROL = '.ant-picker, .ant-input-affix-wrapper, .ant-input-number, .ant-select, .vela-native-json-editor';
 const OVERLAY = '.ant-drawer, .ant-modal-wrap, .command-palette-backdrop, .vela-mobile-panel-layer';
 const REVEAL_DELAY = 120;
 
+export function isMobileKeyboardField(element: Element | null): boolean {
+  return element instanceof HTMLElement && element.matches(EDITABLE) && !element.matches(':disabled, [readonly]');
+}
+
 export function dismissMobileKeyboard(): boolean {
   const field = document.activeElement;
   if (!document.documentElement.hasAttribute('data-vela-keyboard')) return false;
-  if (field instanceof HTMLElement && field.matches(EDITABLE)) field.blur();
+  if (field instanceof HTMLElement && isMobileKeyboardField(field)) field.blur();
   return true;
 }
 
@@ -26,8 +30,8 @@ export function installMobileKeyboardViewport(): void {
   let layoutWidth = root.clientWidth;
   let frame = 0;
   let revealTimer = 0;
-  let revealRequested = false;
   let revealField: HTMLElement | null = null;
+  let previousField: HTMLElement | null = null;
   let keyboard = false;
   let viewportTop = -1;
   let viewportHeight = -1;
@@ -42,17 +46,13 @@ export function installMobileKeyboardViewport(): void {
 
   function focusedField() {
     const active = document.activeElement;
-    return active instanceof HTMLElement &&
-      active.matches(EDITABLE) &&
-      !active.matches(':disabled, [readonly]')
-      ? active
-      : null;
+    return active instanceof HTMLElement && isMobileKeyboardField(active) ? active : null;
   }
 
   function reveal(field: HTMLElement) {
     if (!keyboard || focusedField() !== field) return;
     const control = field.closest(CONTROL) ?? field;
-    const input = control.getBoundingClientRect();
+    const wrapper = control.getBoundingClientRect();
     const visibleTop = visual?.offsetTop ?? 0;
     const safeTop = Number.parseFloat(root.style.getPropertyValue('--vela-telegram-top')) || 0;
     const visibleBottom = visibleTop + viewportHeight;
@@ -68,6 +68,7 @@ export function installMobileKeyboardViewport(): void {
       const top = Math.max(box.top, visibleTop, safeTop) + 8;
       const bottom = Math.min(box.bottom, visibleBottom) - 8;
       if (bottom <= top) continue;
+      const input = wrapper.height <= bottom - top ? wrapper : field.getBoundingClientRect();
       const delta =
         input.height > bottom - top || input.top < top
           ? input.top - top
@@ -82,6 +83,8 @@ export function installMobileKeyboardViewport(): void {
     const height = visual?.height ?? window.innerHeight;
     const scale = visual?.scale ?? 1;
     const field = focusedField();
+    const focusChanged = field !== previousField;
+    previousField = field;
     if (layoutWidth !== root.clientWidth) {
       layoutWidth = root.clientWidth;
       restingHeight = height;
@@ -106,7 +109,6 @@ export function installMobileKeyboardViewport(): void {
         panelKeyboardTarget = null;
       }
       clearReveal();
-      revealRequested = false;
       if (Math.abs(scale - 1) < 0.01 && (!field || height > restingHeight)) restingHeight = height;
       return;
     }
@@ -140,8 +142,7 @@ export function installMobileKeyboardViewport(): void {
 
     // Queue a single reveal per focus or keyboard opening. While queued, wait
     // for the viewport to settle. Later pans and manual scrolling keep their position.
-    if (revealRequested || !wasOpen) {
-      revealRequested = false;
+    if (focusChanged || !wasOpen) {
       clearReveal();
       revealField = field;
     }
@@ -159,20 +160,15 @@ export function installMobileKeyboardViewport(): void {
   function schedule() {
     if (!frame) frame = window.requestAnimationFrame(update);
   }
-  function scheduleReveal() {
-    revealRequested = true;
-    schedule();
-  }
   function onManualScroll() {
     if (!keyboard) return;
-    revealRequested = false;
     clearReveal();
   }
   visual?.addEventListener('resize', schedule);
   visual?.addEventListener('scroll', schedule);
   window.addEventListener('resize', schedule);
-  document.addEventListener('focusin', scheduleReveal);
-  document.addEventListener('focusout', scheduleReveal);
+  document.addEventListener('focusin', schedule);
+  document.addEventListener('focusout', schedule);
   document.addEventListener('touchmove', onManualScroll, { passive: true });
   document.addEventListener('wheel', onManualScroll, { passive: true });
   schedule();

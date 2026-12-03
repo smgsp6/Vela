@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input, InputNumber, Select, Switch, Tabs } from 'antd';
@@ -370,7 +371,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                 title={t('pages.settings.panelOutbound')}
                 description={t('pages.settings.panelOutboundDesc')}
               >
-                <Select
+                <FormSelect
                   style={{ width: '100%' }}
                   allowClear
                   showSearch
@@ -707,7 +708,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
                 description={t('pages.settings.ldap.inboundTagsDesc')}
               >
                 <>
-                  <Select
+                  <FormSelect
                     mode="multiple"
                     tagRender={selectTagRender}
                     value={ldapInboundTagList}

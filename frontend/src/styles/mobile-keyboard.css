@@ -56,8 +56,14 @@
     bottom: var(--vela-overlay-safe-bottom);
   }
 
-  html body :is(.ant-picker input, .ant-input-number-input, .ant-select .ant-select-input) {
+  html body :is(#app, .vela-mobile-panel-layer, .ant-drawer, .ant-modal-wrap, .ant-select-dropdown, .command-palette-backdrop)
+    :is(textarea, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"]), [contenteditable="true"]) {
     font-size: max(16px, 1em);
+  }
+
+  html[data-vela-keyboard] :is(.content-area, .vela-mobile-panel-scroll, .vela-inbound-settings-scroll, .vela-form-picker-options, .ant-modal-body, .ant-drawer-body) {
+    scroll-behavior: auto;
+    overflow-anchor: none;
   }
 
   html[data-vela-keyboard] {
@@ -109,6 +115,7 @@
   }
 
   html[data-vela-keyboard] body .ant-drawer-content-wrapper {
+    max-height: 100%;
     transition-property: transform;
   }
 

@@ -45,6 +45,8 @@ try {
     let happEnabled = false;
     let happAttempts = 0;
     let deferredShareLinks;
+    const inboundResponse = Promise.withResolvers();
+    const clientResponse = Promise.withResolvers();
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -56,14 +58,20 @@ try {
       let obj = [];
       let success = true;
       if (key === 'clients/list/paged') {
+        await clientResponse.promise;
         const search = url.searchParams.get('search') ?? '';
         const filter = url.searchParams.get('filter');
         queries.push(Object.fromEntries(url.searchParams));
         const items = records.filter(({ email, enable }) =>
           email.includes(search) && (!filter || (filter === 'deactive' && !enable)));
         obj = { items, total: records.length, filtered: items.length, page: 1, pageSize: 25, summary, groups: ['合成分组'] };
+      } else if (key === 'inbounds/list/slim') {
+        await inboundResponse.promise;
+        obj = [{ ...inbound, down: 2048, up: 1024, total: 0, expiryTime: 0, listen: '' }];
       } else if (key === 'inbounds/options') {
         obj = [inbound, wireguard, amnezia, tuic];
+      } else if (key === 'hosts/list') {
+        obj = [{ groupId: 'fixture-host', remark: '合成主机规则', inboundIds: [1], hosts: ['fixture.example.invalid'] }];
       } else if (key === 'setting/defaultSettings') {
         obj = { pageSize: 25, subEnable: true, subURI: 'https://subscription.example.invalid/',
           subJsonEnable: true, subJsonURI: 'https://subscription.example.invalid/json/', happLinkEnable: happEnabled };
@@ -134,8 +142,8 @@ try {
       localStorage.setItem('theme-mode', mode);
       const viewport = Object.assign(new EventTarget(), { height: 844, width: 390, offsetTop: 0, offsetLeft: 0, scale: 1 });
       Object.defineProperty(window, 'visualViewport', { value: viewport });
-      window.setPreviewViewport = (height) => {
-        viewport.height = height;
+      window.setPreviewViewport = (height, offsetTop = 0) => {
+        Object.assign(viewport, { height, offsetTop });
         viewport.dispatchEvent(new Event('resize'));
       };
       window.TelegramWebviewProxy = {
@@ -161,15 +169,17 @@ try {
       console.log(theme, task || 'list');
     };
     const surface = page.locator('.vela-client-subpage .vela-mobile-panel-page:visible');
+    const picker = page.locator('.vela-client-page-host > .vela-form-picker:visible');
     const back = () => surface.getByRole('button', { name: '返回', exact: true }).click();
     const touch = await context.newCDPSession(page);
-    const swipe = async (target) => {
+    const swipe = async (target, direction = 1) => {
       const box = await target.boundingBox();
       assert.ok(box);
       const y = Math.round(box.y + 215);
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 16, y }] });
-      for (const x of [60, 110, 205]) {
-        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] });
+      const start = direction > 0 ? 16 : 385;
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: start, y }] });
+      for (const offset of [44, 94, 189]) {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start + direction * offset, y }] });
       }
       await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
@@ -208,7 +218,32 @@ try {
       assert.ok(panelHeading && panelHeading.y > 60 && panelHeading.y < 160);
     };
 
-    await page.goto(origin + '/panel/clients', { waitUntil: 'domcontentloaded' });
+    await page.goto(origin + '/panel/', { waitUntil: 'domcontentloaded' });
+    const home = page.locator('.index-page .content-area');
+    await home.waitFor();
+    async function checkDirectoryArrival(from, path, directory, summarySelector, rowSelector, release) {
+      await swipe(from, -1);
+      await page.waitForURL(origin + '/panel/' + path);
+      await directory.locator('.vela-panel-loading').waitFor();
+      const selectors = ['.vela-slide-add', summarySelector, rowSelector];
+      for (const selector of selectors) assert.equal(await directory.locator(selector).count(), 0);
+      await directory.evaluate((body, selectors) => {
+        const record = () => window.directoryFrames.push(selectors.map((selector) => Boolean(body.querySelector(selector))));
+        window.directoryFrames = [];
+        new MutationObserver(record).observe(body, { childList: true, subtree: true });
+        record();
+      }, selectors);
+      release();
+      for (const selector of selectors) await directory.locator(selector).first().waitFor();
+      const frames = await page.evaluate(() => window.directoryFrames);
+      assert.ok(frames.some((frame) => frame.every(Boolean)));
+      assert.ok(frames.every(([slide, stats, row]) => slide === stats && stats === row));
+      await capture(path + '-directory-arrival');
+    }
+    const inboundDirectory = page.locator('.inbounds-page .content-area');
+    await checkDirectoryArrival(home, 'inbounds', inboundDirectory, '.vela-inbound-summary', '.vela-inbound-phone-row', inboundResponse.resolve);
+    await checkDirectoryArrival(inboundDirectory, 'clients', page.locator('.clients-page .content-area'),
+      '.vela-client-summary', '.vela-client-record', clientResponse.resolve);
     await rows.last().waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await rows.count(), 2);
@@ -301,8 +336,8 @@ try {
     await bulkAdd.getByRole('button', { name: '关联入站', exact: true }).click();
     const bulkInbound = surface.locator('[data-client-bulk-add="inbounds"]');
     await bulkInbound.getByRole('combobox').click();
-    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成入站' }).click();
-    await bulkInbound.getByRole('combobox').blur();
+    await picker.getByRole('button', { name: '合成入站', exact: true }).click();
+    await picker.getByRole('button', { name: '完成', exact: true }).click();
     await surface.getByRole('button', { name: '完成', exact: true }).click();
     await bulkAdd.getByRole('button', { name: '基本', exact: true }).click();
     const bulkBasics = surface.locator('[data-client-bulk-add="identity"]');
@@ -462,7 +497,7 @@ try {
     await expires.scrollIntoViewIfNeeded();
     await capture('edit-expiry');
     await surface.locator('[id^="client-renewal-mode-"]').click();
-    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').getByText('日历周', { exact: true }).click();
+    await picker.getByRole('button', { name: '日历周', exact: true }).click();
     const renewalPreview = surface.locator('[data-client-renewal]');
     await assertMobilePage(renewalPreview);
     await renewalPreview.getByText('本期有效至', { exact: true }).waitFor();
@@ -624,9 +659,58 @@ try {
     await categories.filter({ hasText: '基本' }).click();
     await email.fill('fixture-created');
     await email.blur();
-    const inboundChoice = surface.locator('input[id$="-inbounds"]');
-    await inboundChoice.click();
-    await page.locator('.ant-select-dropdown:visible .ant-select-item-option').filter({ hasText: '合成入站' }).click();
+    const inboundChoice = surface.locator('button[id$="-inbounds"]');
+    await inboundChoice.scrollIntoViewIfNeeded();
+    const parentScroll = await inboundChoice.evaluate((element) => element.closest('.vela-mobile-panel-scroll').scrollTop);
+    await inboundChoice.tap();
+    await picker.waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLInputElement), false);
+    assert.equal(await page.locator('.ant-select-dropdown:visible').count(), 0);
+    await capture('inbound-picker');
+    const inboundSearch = picker.getByRole('searchbox');
+    await inboundSearch.fill('合成');
+    assert.ok(await inboundSearch.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16));
+    await page.evaluate(() => window.setPreviewViewport(450, 26));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await inboundSearch.fill('');
+    await touch.send('Input.imeSetComposition', { text: 'hecheng', selectionStart: 7, selectionEnd: 7 });
+    await touch.send('Input.insertText', { text: '合成' });
+    assert.equal(await inboundSearch.inputValue(), '合成');
+    const searchScroll = await picker.locator('.vela-mobile-panel-scroll').evaluate((body) => body.scrollTop);
+    for (const height of [435, 480, 450]) {
+      await inboundSearch.fill('合成');
+      await page.evaluate(async (height) => {
+        window.setPreviewViewport(height, 26);
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }, height);
+      assert.equal(await picker.locator('.vela-mobile-panel-scroll').evaluate((body) => body.scrollTop), searchScroll);
+    }
+    await picker.getByRole('button', { name: '合成入站', exact: true }).tap();
+    assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), true);
+    assert.equal(await picker.getByRole('button', { name: '合成入站', exact: true }).getAttribute('aria-pressed'), 'true');
+    await capture('inbound-picker-keyboard');
+    await picker.getByRole('button', { name: '返回', exact: true }).tap();
+    await picker.waitFor();
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await picker.getByRole('button', { name: '完成', exact: true }).click();
+    await picker.waitFor({ state: 'hidden' });
+    await page.waitForFunction((expected) => {
+      const trigger = document.querySelector('.vela-client-subpage button[id$="-inbounds"]');
+      return Math.abs(trigger.closest('.vela-mobile-panel-scroll').scrollTop - expected) < 1;
+    }, parentScroll);
+    await email.focus();
+    await page.evaluate(() => window.setPreviewViewport(460, 20));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await inboundChoice.tap();
+    await picker.waitFor();
+    assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await picker.getByRole('button', { name: '返回', exact: true }).tap();
+    await picker.waitFor({ state: 'hidden' });
+    assert.equal(await email.inputValue(), 'fixture-created');
+    assert.equal(await email.evaluate((element) => element === document.activeElement), false);
     const create = surface.getByRole('button', { name: '创建', exact: true });
     for (let attempt = 1; attempt <= 2; attempt++) {
       await Promise.all([
@@ -683,6 +767,36 @@ try {
     await codes.getByRole('button').first().click();
     await surface.locator('[data-client-subscription-qr="standard"]').waitFor();
     assert.equal(happAttempts, 3);
+
+    await page.goto(origin + '/panel/groups');
+    await page.getByRole('button', { name: '添加分组', exact: true }).click();
+    const createGroup = page.getByRole('dialog', { name: '添加分组' });
+    const groupName = createGroup.getByPlaceholder(/customer-a/);
+    await groupName.waitFor();
+    assert.equal(await groupName.evaluate((element) => element === document.activeElement), false);
+    await groupName.fill('合成草稿');
+    await page.evaluate(() => window.setPreviewViewport(460, 20));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    await createGroup.getByRole('combobox').tap();
+    const groupPicker = page.locator('.ant-drawer.vela-form-picker:visible');
+    const groupSearch = groupPicker.getByRole('searchbox');
+    await groupSearch.waitFor();
+    assert.equal(await groupSearch.evaluate((element) => element === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
+    await groupSearch.fill('合成');
+    await page.evaluate(() => window.setPreviewViewport(435, 26));
+    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    const hostOption = groupPicker.getByRole('button', { name: '合成主机规则', exact: true });
+    await hostOption.tap();
+    assert.equal(await hostOption.getAttribute('aria-pressed'), 'true');
+    assert.equal(await groupSearch.evaluate((element) => element === document.activeElement), true);
+    await groupPicker.getByRole('button', { name: '完成', exact: true }).tap();
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await groupPicker.waitFor({ state: 'hidden' });
+    assert.equal(await groupName.inputValue(), '合成草稿');
+    await createGroup.getByText('合成主机规则', { exact: true }).waitFor();
+    await capture('group-host-choice');
     assert.deepEqual(errors, []);
     await context.close();
   }

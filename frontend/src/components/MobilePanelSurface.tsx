@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useEffectEvent, useId, useRef, ty
 import { createPortal } from 'react-dom';
 import { LeftOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { dismissMobileKeyboard, isMobileKeyboardField } from '@/utils/mobileKeyboardViewport';
 import { registerTelegramBackAction, requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import './MobilePanelSurface.css';
 
@@ -74,11 +74,19 @@ export default function MobilePanelSurface({
   useEffect(() => {
     if (page) {
       const previous = document.activeElement;
+      const previousScroll = nestedHost && previous instanceof HTMLElement
+        ? previous.closest<HTMLElement>('.vela-mobile-panel-scroll, .vela-inbound-settings-scroll, .content-area')
+        : null;
+      const scrollTop = previousScroll?.scrollTop;
       pane.current?.focus({ preventScroll: true });
       return () => {
         if (nestedHost && previous instanceof HTMLElement && previous.isConnected) {
           requestAnimationFrame(() => {
-            if (document.activeElement === document.body) previous.focus({ preventScroll: true });
+            if (previousScroll?.isConnected && scrollTop !== undefined) previousScroll.scrollTop = scrollTop;
+            if (document.activeElement === document.body &&
+                !isMobileKeyboardField(previous)) {
+              previous.focus({ preventScroll: true });
+            }
           });
         }
       };
@@ -95,7 +103,7 @@ export default function MobilePanelSurface({
     return () => {
       if (panel) panel.inert = previousInert;
       if (underlying) underlying.inert = false;
-      if (previous instanceof HTMLElement && previous.isConnected) {
+      if (previous instanceof HTMLElement && previous.isConnected && !isMobileKeyboardField(previous)) {
         previous.focus({ preventScroll: true });
       }
     };
@@ -180,7 +188,11 @@ export default function MobilePanelSurface({
               {children}
             </div>
             {(footer || (page && isClosable)) && (
-              <footer className={page ? 'vela-mobile-panel-footer vela-mobile-bottom-bar' : 'vela-mobile-panel-footer'}>
+              <footer className={page ? 'vela-mobile-panel-footer vela-mobile-bottom-bar' : 'vela-mobile-panel-footer'}
+                onPointerDown={(event) => {
+                  if (document.documentElement.hasAttribute('data-vela-keyboard') &&
+                      event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+                }}>
                 {page && isClosable && (
                   <button
                     type="button"

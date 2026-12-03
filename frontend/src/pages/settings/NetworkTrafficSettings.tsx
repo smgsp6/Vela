@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import { Alert, Button, Flex, Select, Spin, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 
@@ -41,7 +42,7 @@ export default function NetworkTrafficSettings({
           }
         />
         {mode === 'manual' && (
-          <Select
+          <FormSelect
             id="network-traffic-interface"
             aria-label={t('pages.settings.networkTrafficInterfaceTitle')}
             showSearch

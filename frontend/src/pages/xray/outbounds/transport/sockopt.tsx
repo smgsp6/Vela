@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Form, Input, InputNumber, Select, Switch, Typography } from 'antd';
@@ -73,7 +74,7 @@ export default function SockoptForm({
               )
             }
           >
-            <Select
+            <FormSelect
               allowClear
               showSearch
               placeholder={t('pages.xray.outboundForm.dialerProxyPlaceholder')}

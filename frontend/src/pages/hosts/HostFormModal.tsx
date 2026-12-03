@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -268,7 +269,7 @@ export default function HostFormModal({
             label={t('pages.hosts.fields.inbound')}
             rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.inboundIds) }}
           >
-            <Select
+            <FormSelect
               mode="multiple"
               tagRender={selectTagRender}
               options={inboundSelectOptions}
@@ -320,7 +321,7 @@ export default function HostFormModal({
             label={t('pages.hosts.fields.nodeGuids')}
             tooltip={t('pages.hosts.hints.nodeGuids')}
           >
-            <Select
+            <FormSelect
               mode="multiple"
               tagRender={selectTagRender}
               allowClear
@@ -398,7 +399,7 @@ export default function HostFormModal({
           {showTlsExtras && (
             <>
               <FormField name="alpn" label={t('pages.hosts.fields.alpn')}>
-                <Select
+                <FormSelect
                   mode="multiple"
                   tagRender={selectTagRender}
                   allowClear
@@ -507,7 +508,7 @@ export default function HostFormModal({
                     name="excludeFromSubTypes"
                     label={t('pages.hosts.fields.excludeFromSubTypes')}
                   >
-                    <Select
+                    <FormSelect
                       mode="multiple"
                       tagRender={selectTagRender}
                       allowClear

@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import { Fragment } from 'react';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -411,7 +412,7 @@ export default function NodeFormModal({
             tooltip={t('pages.nodes.outboundTagHint')}
             transform={{ input: (v) => (v as string) || undefined }}
           >
-            <Select
+            <FormSelect
               allowClear
               showSearch
               placeholder={t('pages.nodes.outboundTagPlaceholder')}
@@ -438,7 +439,7 @@ export default function NodeFormModal({
               name="inboundTags"
               tooltip={t('pages.nodes.inboundTagsHint')}
             >
-              <Select
+              <FormSelect
                 mode="multiple"
                 tagRender={selectTagRender}
                 allowClear

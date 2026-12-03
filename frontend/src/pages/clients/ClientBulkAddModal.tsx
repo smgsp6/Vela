@@ -9,12 +9,12 @@ import {
   Form,
   Input,
   InputNumber,
-  Select,
   Space,
   Switch,
   Tooltip,
   message,
 } from 'antd';
+import Select from '@/components/form/FormSelect';
 import { ControlOutlined, InboxOutlined, MailOutlined, ReloadOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';

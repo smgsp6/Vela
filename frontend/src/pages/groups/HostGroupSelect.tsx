@@ -1,4 +1,4 @@
-import { Select } from 'antd';
+import Select from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
 
 import { useHostsQuery } from '@/api/queries/useHostsQuery';

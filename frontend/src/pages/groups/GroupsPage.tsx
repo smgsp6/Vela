@@ -755,7 +755,7 @@ export default function GroupsPage() {
                 onChange={(e) => setCreateName(e.target.value)}
                 onPressEnter={confirmCreate}
                 placeholder={t('pages.clients.groupPlaceholder')}
-                autoFocus
+                autoFocus={!isMobile}
               />
             </Form.Item>
             <Form.Item label={t('pages.groups.hostRules')} extra={t('pages.groups.hostRulesHint')}>
@@ -782,7 +782,7 @@ export default function GroupsPage() {
                 onChange={(e) => setEditName(e.target.value)}
                 onPressEnter={confirmEdit}
                 placeholder={t('pages.clients.groupPlaceholder')}
-                autoFocus
+                autoFocus={!isMobile}
               />
             </Form.Item>
             <Form.Item label={t('pages.groups.hostRules')} extra={t('pages.groups.hostRulesHint')}>

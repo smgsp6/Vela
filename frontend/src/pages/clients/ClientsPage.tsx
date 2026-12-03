@@ -1909,6 +1909,8 @@ export default function ClientsPage() {
     </>
   );
 
+  const directoryPending = !fetched || !hostsFetched;
+  const directoryError = fetchError || hostsError;
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
@@ -1923,33 +1925,33 @@ export default function ClientsPage() {
             ref={listViewport}
             className={isMobile ? 'content-area vela-directory' : 'content-area'}
           >
-            {isMobile && (
+            {isMobile && !directoryPending && !directoryError && (
               <MobileSlideAdd
                 label={t('pages.clients.addClients')}
                 variant="user"
                 editorOpen={task === 'edit' || task === 'new'}
                 onPrepare={() => { void loadClientForm().catch(() => {}); }}
-                onAdd={fetched && hostsFetched && !fetchError && !hostsError ? onAdd : undefined}
+                onAdd={onAdd}
               />
             )}
             <Spin
               aria-live="off"
-              spinning={!isMobile && (!fetched || !hostsFetched)}
+              spinning={!isMobile && directoryPending}
               delay={200}
               description={t('loading')}
               size="large"
             >
-              {!fetched || !hostsFetched ? (
+              {directoryPending ? (
                 isMobile ? (
                   <PanelLoading />
                 ) : (
                   <div className="loading-spacer" />
                 )
-              ) : fetchError || hostsError ? (
+              ) : directoryError ? (
                 <Result
                   status="error"
                   title={t('somethingWentWrong')}
-                  subTitle={fetchError || hostsError}
+                  subTitle={directoryError}
                   extra={
                     <Button type="primary" loading={refreshing} onClick={onRefreshClick}>
                       {t('refresh')}

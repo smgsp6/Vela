@@ -10,10 +10,10 @@ import {
   InputNumber,
   Radio,
   Row,
-  Select,
   Space,
   Typography,
 } from 'antd';
+import Select from '@/components/form/FormSelect';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 

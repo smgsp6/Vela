@@ -3,7 +3,8 @@ import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/Clien
 import { useClientDetail } from '@/components/clients/useClientDetail';
 import { useContext, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Form, Input, InputNumber, Select, Tabs, message } from 'antd';
+import { Alert, Form, Input, InputNumber, Tabs, message } from 'antd';
+import Select from '@/components/form/FormSelect';
 import { FormProvider, useForm } from 'react-hook-form';
 
 import {

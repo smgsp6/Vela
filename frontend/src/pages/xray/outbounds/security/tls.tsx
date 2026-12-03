@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useTranslation } from 'react-i18next';
 import { Input, Select, Switch } from 'antd';
 
@@ -21,7 +22,7 @@ export default function TlsForm() {
         />
       </FormField>
       <FormField label="ALPN" name={['streamSettings', 'tlsSettings', 'alpn']}>
-        <Select mode="multiple" tagRender={selectTagRender} options={ALPN_OPTIONS} />
+        <FormSelect mode="multiple" tagRender={selectTagRender} options={ALPN_OPTIONS} />
       </FormField>
       <FormField label="ECH" name={['streamSettings', 'tlsSettings', 'echConfigList']}>
         <Input />

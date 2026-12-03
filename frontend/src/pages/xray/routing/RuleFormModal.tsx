@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useMemo } from 'react';
@@ -215,7 +216,7 @@ export default function RuleFormModal({
       </FormField>
 
       <FormField name="protocol" label={t('pages.inbounds.protocol')}>
-        <Select
+        <FormSelect
           mode="multiple"
           tagRender={selectTagRender}
           options={PROTOCOLS.map((p) => ({ value: p, label: p }))}
@@ -315,7 +316,7 @@ export default function RuleFormModal({
       </FormField>
 
       <FormField name="inboundTag" label={t('pages.xray.ruleForm.inboundTags')}>
-        <Select
+        <FormSelect
           mode="multiple"
           tagRender={selectTagRender}
           options={inboundTags.map((tag) => ({

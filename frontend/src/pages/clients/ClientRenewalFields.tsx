@@ -2,7 +2,8 @@ import { useContext, useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Col, Form, InputNumber, Row, Select, Space, Typography } from 'antd';
+import { Button, Col, Form, InputNumber, Row, Space, Typography } from 'antd';
+import Select from '@/components/form/FormSelect';
 
 import { FormField } from '@/components/form/rhf';
 import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';

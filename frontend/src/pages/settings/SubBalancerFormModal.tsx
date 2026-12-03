@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useId, useMemo } from 'react';
@@ -156,7 +157,7 @@ export default function SubBalancerFormModal({
         required
         rules={{ validate: rhfZodValidate(SubBalancerFormSchema.shape.inboundIds) }}
       >
-        <Select
+        <FormSelect
           mode="multiple"
           tagRender={selectTagRender}
           options={inboundOptions}

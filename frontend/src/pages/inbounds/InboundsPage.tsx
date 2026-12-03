@@ -1269,6 +1269,8 @@ export default function InboundsPage() {
     </>
   );
 
+  const directoryPending = !fetched || !hostsFetched;
+  const directoryError = fetchError || hostsError;
   return (
     <ConfigProvider theme={inboundTheme}>
       {messageContextHolder}
@@ -1287,13 +1289,13 @@ export default function InboundsPage() {
             ref={listViewport}
             className={isMobile ? 'content-area vela-directory' : 'content-area'}
           >
-            {isMobile && (
+            {isMobile && !directoryPending && !directoryError && (
               <MobileSlideAdd
                 label={t('pages.inbounds.addInbound')}
                 variant="inbound"
                 editorOpen={formOpen || formPage}
                 onPrepare={() => { void loadInboundForm().catch(() => {}); }}
-                onAdd={fetched && hostsFetched && !fetchError && !hostsError ? onAddInbound : undefined}
+                onAdd={onAddInbound}
               />
             )}
             {isMobile && editNotice && (
@@ -1301,22 +1303,22 @@ export default function InboundsPage() {
             )}
             <Spin
               aria-live="off"
-              spinning={!isMobile && (!fetched || !hostsFetched)}
+              spinning={!isMobile && directoryPending}
               delay={200}
               description={t('loading')}
               size="large"
             >
-              {!fetched || !hostsFetched ? (
+              {directoryPending ? (
                 isMobile ? (
                   <PanelLoading />
                 ) : (
                   <div className="loading-spacer" />
                 )
-              ) : fetchError || hostsError ? (
+              ) : directoryError ? (
                 <Result
                   status="error"
                   title={t('somethingWentWrong')}
-                  subTitle={fetchError || hostsError}
+                  subTitle={directoryError}
                   extra={
                     <Button
                       type="primary"
