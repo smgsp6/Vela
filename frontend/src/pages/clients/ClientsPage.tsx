@@ -1604,9 +1604,10 @@ export default function ClientsPage() {
         )}
         {filteredClients.map((row) => {
           const bucket = clientBucket(row);
+          const online = isOnline(row.email);
           const status = !row.enable ? t('disabled')
             : bucket === 'depleted' ? t('depleted') : bucket === 'expiring' ? t('depletingSoon')
-            : isOnline(row.email) ? t('online') : t('pages.clients.offline');
+            : online ? t('online') : t('pages.clients.offline');
           const title = (
             <span className="vela-client-name">
               <span className="vela-client-name-dot" data-status-pulse={row.enable || undefined} aria-hidden />
@@ -1625,12 +1626,12 @@ export default function ClientsPage() {
               ) : (
                 <button type="button" className="vela-client-record" onClick={() => openClientTask('record', row.email)}>
                   {title}
-                  <span className="vela-client-state" data-status={row.enable && !isOnline(row.email) && !['depleted', 'expiring'].includes(bucket ?? '') ? 'offline' : bucket || undefined}>{status}<RightOutlined aria-hidden /></span>
+                  <span className="vela-client-state" data-status={row.enable && !online && !['depleted', 'expiring'].includes(bucket ?? '') ? 'offline' : bucket || undefined}>{status}<RightOutlined aria-hidden /></span>
                 </button>
               )}
               <div className="vela-client-usage">
                 <ClientTrafficCell compact up={row.traffic?.up} down={row.traffic?.down} total={row.totalGB}
-                  enabled={row.enable} trafficDiff={trafficDiff} speed={isActiveSpeed(speed) ? speed : undefined} />
+                  enabled={row.enable} trafficDiff={trafficDiff} speed={row.enable && online ? speed ?? { down: 0, up: 0 } : undefined} />
               </div>
             </li>
           );

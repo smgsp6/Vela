@@ -398,8 +398,13 @@ try {
         });
     }));
     await capture('client-live-traffic');
+    const onlineTrafficHeight = (await liveCard.boundingBox()).height;
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [] } }));
+    await rates.first().filter({ hasText: '0 B/s' }).waitFor();
     liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [], onlineClients: [] } }));
     await rates.first().waitFor({ state: 'hidden' });
+    assert.ok(Math.abs((await liveCard.boundingBox()).height - onlineTrafficHeight) <= 1);
+    await capture('client-offline-traffic');
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
     assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
     assert.equal(await disabledRow.locator('.vela-client-state').textContent(), '关闭');
