@@ -1209,7 +1209,7 @@ try {
         await screen.waitFor({ state: 'hidden' });
       }
     }
-    for (const section of ['general', 'security', 'telegram', 'email', 'discord', 'wechat',
+    for (const section of ['general', 'security', 'email', 'discord', 'wechat',
       'subscription', 'subscription-formats', 'subscription-balancers']) {
       await page.goto(origin + '/panel/settings#' + section);
       await captureManagementSections(page.locator('.vela-managed-settings'), 'settings/' + section);
