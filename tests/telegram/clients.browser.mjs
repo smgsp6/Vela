@@ -115,6 +115,10 @@ try {
         obj = [{ groupId: 'fixture-host', remark: '合成主机规则', inboundIds: [1], hosts: ['fixture.example.invalid'] }];
       } else if (key === 'hosts/raw') {
         obj = [{ id: 11, remark: '合成覆盖规则', inboundId: 2, address: 'fixture.example.invalid' }];
+      } else if (key === 'vela-notifications/inbox') {
+        obj = { unread: 0, items: [], hasMore: false };
+      } else if (key === 'vela-notifications/preferences') {
+        obj = { configured: true, preferences: { inbox: [], telegram: [], cpu: 80, memory: 80, reportAt: '08:30' } };
       } else if (key === 'setting/all') {
         obj = {
           tgBotEnable: true, smtpEnable: true, discordBotEnable: true, wechatEnable: true,
@@ -1232,7 +1236,7 @@ try {
     const managementTab = page.locator('.vela-mobile-nav button').last();
     const managementSlider = managementPage.locator('.vela-slide-add[data-variant="management"]');
     const routes = ['/groups', '/nodes', '/certificates', '/hosts', '/outbound',
-      '/routing', '/settings', '/xray', '/api-docs'];
+      '/routing', '/settings', '/xray', '/api-docs', '/notifications/settings', '/notifications'];
     await managementNav.waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await managementTab.getAttribute('aria-current'), 'page');
@@ -1330,7 +1334,7 @@ try {
     await page.locator('.vela-managed-footer').getByRole('button', { name: '返回' }).click();
     await page.waitForURL((url) => url.pathname === '/panel/more');
     assert.equal(await managementSlider.isEnabled(), true);
-    console.log(theme + ' management: card geometry, appearance, nine routes, back restoration, search and slide passed');
+    console.log(theme + ' management: card geometry, appearance, route coverage, back restoration, search and slide passed');
 
     for (const path of ['/', '/inbounds', '/clients', '/groups', '/nodes', '/certificates',
       '/hosts', '/outbound', '/routing', '/settings', '/xray', '/api-docs', '/more']) {
