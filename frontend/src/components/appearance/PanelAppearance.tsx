@@ -38,11 +38,11 @@ export default function PanelAppearance({ theme, onThemeChange }: PanelAppearanc
         role="switch"
         aria-checked={preference.enabled}
         aria-label={t('appearance.ambient')}
-        className="vela-appearance-row vela-ambient-toggle"
+        className="vela-appearance-row"
         onClick={() => change({ enabled: !preference.enabled })}
       >
         <span>{t('appearance.ambient')}</span>
-        <span className="vela-ambient-rail" aria-hidden />
+        <span className="vela-preference-switch" aria-hidden />
       </button>
       <div role="group" aria-label={t('appearance.color')} className="vela-ambient-colors">
         {ambientColors.map((color) => (

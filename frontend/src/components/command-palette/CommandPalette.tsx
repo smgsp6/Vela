@@ -38,6 +38,7 @@ import { activateOnKey } from '@/utils/a11y';
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { MENU_VISIBILITY_PATH, useMenuVisibility } from '@/hooks/useMenuVisibility';
 import { themeModeKey, useTheme } from '@/hooks/useTheme';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
 import type { ClientRecord, InboundOption } from '@/schemas/client';
@@ -94,6 +95,7 @@ export default function CommandPalette() {
   const navigate = useNavigate();
   const { mode, isDark, isUltra, cycleTheme: advanceTheme, antdThemeConfig } = useTheme();
   const { isMobile } = useMediaQuery();
+  const { isEntryVisible } = useMenuVisibility();
   const { isOpen, close } = useCommandPalette();
   const { allSetting } = useAllSettings();
   const { data: inbounds = [] } = useInboundOptions();
@@ -362,7 +364,7 @@ export default function CommandPalette() {
       });
     });
 
-    const pages = PANEL_ROUTES.map((route) => ({
+    const pages = PANEL_ROUTES.filter(({ path }) => isEntryVisible(path)).map((route) => ({
       path: route.path,
       title: t(route.titleKey),
       keywords: PALETTE_KEYWORDS[route.path] ?? [],
@@ -387,6 +389,13 @@ export default function CommandPalette() {
 
     const settingsSubSections = [
       {
+        path: MENU_VISIBILITY_PATH,
+        title: t('appearance.menuVisibility'),
+        subtitle: t('appearance.management'),
+        keywords: ['hide', 'visibility', 'menus'],
+        icon: <SettingOutlined aria-hidden />,
+      },
+      {
         path: '/settings#general',
         title: `${t('menu.settings')} · ${t('pages.settings.panelSettings')}`,
         subtitle: t('pages.settings.panelSettings'),
@@ -401,10 +410,10 @@ export default function CommandPalette() {
         icon: <SafetyOutlined aria-hidden />,
       },
       {
-        path: '/settings#telegram',
-        title: `${t('menu.settings')} · ${t('pages.settings.TGBotSettings')}`,
-        subtitle: t('pages.settings.TGBotSettings'),
-        keywords: ['telegram', 'tgbot', 'bot token', 'chat id', 'notifications', 'alerts'],
+        path: '/notifications/settings',
+        title: `${t('menu.settings')} · ${t('velaNotifications.settings')}`,
+        subtitle: t('velaNotifications.settings'),
+        keywords: ['telegram', 'tgbot', 'notifications', 'alerts'],
         icon: <TelegramFilled aria-hidden />,
       },
       {
@@ -516,7 +525,7 @@ export default function CommandPalette() {
     ];
 
     settingsSubSections
-      .filter((s) => matches(s.title, s.subtitle, s.keywords))
+      .filter((s) => isEntryVisible(s.path) && matches(s.title, s.subtitle, s.keywords))
       .forEach((s) => {
         list.push({
           id: `setting-${s.path}-${s.title}`,
@@ -588,6 +597,7 @@ export default function CommandPalette() {
     isDark,
     isUltra,
     allSetting.subURI,
+    isEntryVisible,
     t,
     close,
     navigate,

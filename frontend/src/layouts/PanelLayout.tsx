@@ -5,6 +5,7 @@ import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 import { useWebSocketBridge } from '@/api/websocketBridge';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { MenuVisibilityProvider } from '@/hooks/useMenuVisibility';
 import { useMobilePanelGestures } from '@/hooks/useMobilePanelGestures';
 import CommandPalette from '@/components/command-palette/CommandPalette';
 import VelaBrandHeader from '@/components/VelaBrandHeader';
@@ -17,6 +18,7 @@ import {
   MOBILE_NAV_PATHS,
   preloadMobileTab,
 } from '@/routes/panelRoutes';
+import { noticeLaunchPath } from '@/pages/notifications/notificationApi';
 import type { PanelBackState } from '@/routes/PanelBackState';
 import { markTelegramReady, registerTelegramBackAction } from '@/utils/telegramViewport';
 
@@ -33,13 +35,19 @@ export default function PanelLayout() {
   const phoneSubpage = Boolean(inboundEdit || inboundNew || inboundTask || clientTask);
   const backToMore = useCallback(() => {
     if (document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open')) return;
-    const parent = hash && (pathname === '/settings' || pathname === '/xray') ? pathname : '/more';
+    const parent = /^\/notifications\/\d+$/.test(pathname) ? '/notifications' :
+      hash && (pathname === '/settings' || pathname === '/xray') ? pathname : '/more';
     if ((state as PanelBackState | null)?.panelBackTo === parent) void navigate(-1);
     else void navigate(parent, { replace: true });
   }, [hash, navigate, pathname, state]);
   const pullLabel = useMobilePanelGestures(pathname, navigate, backToMore);
 
-  useEffect(() => markTelegramReady(), []);
+  useEffect(() => {
+    markTelegramReady();
+    const initData = new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData');
+    const launch = initData && noticeLaunchPath(initData);
+    if (launch) void navigate(`/${launch}`, { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
     if (!isMobile || phoneSubpage || pathname === '/more' || MOBILE_NAV_PATHS.includes(pathname)) return;
@@ -61,17 +69,19 @@ export default function PanelLayout() {
     <ConfigProvider
       button={isMobile && pathname !== '/api-docs' ? { autoInsertSpace: false } : undefined}
     >
-      <div className="vela-panel-surface">
-        {isMobile && <VelaBrandHeader panel />}
-        <Outlet />
-        {isMobile && !phoneSubpage && <MobilePanelNav />}
-        {pullLabel && (
-          <div className="vela-pull-indicator" role="status">
-            {pullLabel}
-          </div>
-        )}
-        <CommandPalette />
-      </div>
+      <MenuVisibilityProvider>
+        <div className="vela-panel-surface">
+          {isMobile && <VelaBrandHeader panel />}
+          <Outlet />
+          {isMobile && !phoneSubpage && <MobilePanelNav />}
+          {pullLabel && (
+            <div className="vela-pull-indicator" role="status">
+              {pullLabel}
+            </div>
+          )}
+          <CommandPalette />
+        </div>
+      </MenuVisibilityProvider>
     </ConfigProvider>
   );
 }

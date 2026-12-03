@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 import {
   Alert,
   Button,
@@ -30,7 +30,6 @@ import AppSidebar from '@/layouts/AppSidebar';
 import PanelLoading from '@/components/feedback/PanelLoading';
 import GeneralTab from './GeneralTab';
 import SecurityTab from './SecurityTab';
-import TelegramTab from './TelegramTab';
 import EmailTab from './EmailTab';
 import DiscordTab from './DiscordTab';
 import WechatTab from './WechatTab';
@@ -48,7 +47,6 @@ interface ApiMsg {
 const sectionLabels: Record<string, string> = {
   general: 'pages.settings.panelSettings',
   security: 'pages.settings.securitySettings',
-  telegram: 'pages.settings.TGBotSettings',
   email: 'pages.settings.emailSettings',
   discord: 'pages.settings.discordSettings',
   wechat: 'pages.settings.wechatSettings',
@@ -198,8 +196,6 @@ export default function SettingsPage() {
     switch (activeSlug) {
       case 'security':
         return <SecurityTab allSetting={allSetting} updateSetting={updateSetting} />;
-      case 'telegram':
-        return <TelegramTab allSetting={allSetting} updateSetting={updateSetting} />;
       case 'email':
         return <EmailTab allSetting={allSetting} updateSetting={updateSetting} />;
       case 'discord':
@@ -244,6 +240,8 @@ export default function SettingsPage() {
       />
     ) : null;
 
+  if (slug === 'telegram') return <Navigate to="/notifications/settings" replace state={location.state} />;
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
@@ -283,7 +281,7 @@ export default function SettingsPage() {
                       activeKey={activeSlug}
                       index={!slug}
                       banner={securityWarning}
-                      backTo={slug ? '/settings' : '/more'}
+                      backTo={slug && location.state?.panelBackTo !== '/more' ? '/settings' : '/more'}
                       sections={tabSlugs
                         .filter(
                           (key) =>

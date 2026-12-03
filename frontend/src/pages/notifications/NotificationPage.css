@@ -1,0 +1,189 @@
+.vela-notifications {
+  display: flex;
+  min-inline-size: 0;
+  color: var(--vi-text);
+}
+
+.vela-notifications > .content-area {
+  flex: 1;
+  min-inline-size: 0;
+  font-family: var(--vela-list-font-family);
+}
+
+.vela-notice-inbox-actions,
+.vela-notice-feedback,
+.vela-notice-setting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: var(--vela-list-row);
+  min-inline-size: 0;
+  padding: 8px 14px;
+}
+
+.vela-notice-inbox-actions,
+.vela-notice-feedback,
+.vela-notice-setting:has(input),
+.vela-notice-inbox-link {
+  justify-content: space-between;
+}
+
+.vela-notice-inbox-link { text-decoration: none; }
+
+.vela-notice-setting {
+  font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
+  color: var(--vi-text);
+  overflow-wrap: anywhere;
+}
+
+.vela-notice-channels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(52px, 16%) max(64px, 20%);
+  align-items: center;
+  justify-items: center;
+}
+
+.vela-notice-channels:first-child {
+  font-size: 13px;
+  color: var(--vi-muted);
+}
+
+.vela-notice-channels > :first-child {
+  justify-self: start;
+}
+
+.vela-notice-channels > div {
+  display: grid;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  place-items: center;
+}
+
+.vela-notice-channels .ant-switch {
+  position: relative;
+}
+
+.vela-notice-channels .ant-switch::after {
+  position: absolute;
+  inset: -11px -3px;
+  content: '';
+}
+
+.vela-notice-setting :is(.ant-input-number, input[type=time]) {
+  inline-size: 124px;
+  max-inline-size: 48%;
+  min-block-size: 44px;
+}
+
+.vela-notice-type {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vela-notice-empty {
+  color: var(--vi-muted);
+  margin: 0;
+  padding: 14px;
+}
+
+.vela-notice-card {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  text-decoration: none;
+}
+
+.vela-notice-preview {
+  grid-template-columns: 24px minmax(0, 1fr) 28px;
+  min-block-size: var(--vela-list-detail-row);
+}
+
+.vela-notice-copy {
+  display: grid;
+  min-inline-size: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.vela-notice-copy :is(strong, h2) {
+  margin: 0;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-notice-copy :is(span, time) {
+  color: var(--vi-muted);
+  font-size: 15px;
+}
+
+.vela-notice-copy p {
+  margin: 4px 0;
+}
+
+.vela-notice-icon {
+  display: inline-grid;
+  place-items: center;
+  color: var(--vi-muted);
+  inline-size: 24px;
+  flex: 0 0 24px;
+}
+
+.vela-notice-icon > i {
+  inline-size: 9px;
+  block-size: 9px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.vela-notice-icon[data-tone=offline] { color: #ef4444; }
+.vela-notice-icon[data-tone=online] { color: var(--vi-online-indicator, #55a957); }
+
+.vela-notice-next {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 5px;
+  align-self: center;
+  color: var(--vi-muted);
+}
+
+.vela-notice-next i {
+  background: var(--vi-link);
+  border-radius: 50%;
+  inline-size: 6px;
+  block-size: 6px;
+}
+
+@media (min-width: 769px) {
+  .vela-notifications .vela-managed-page { max-inline-size: 700px; margin: 16px auto; }
+  .vela-notifications .vela-managed-body { display: grid; gap: 12px; }
+  .vela-notifications .vela-managed-footer { display: flex; justify-content: space-between; margin-block: 14px; }
+  .vela-notifications .vela-managed-footer button { min-block-size: 44px; }
+}
+
+
+.vela-notice-action {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 999px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  font: inherit;
+}
+
+.vela-notice-action:disabled {
+  color: var(--vi-disabled);
+}

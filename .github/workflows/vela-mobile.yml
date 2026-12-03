@@ -73,7 +73,7 @@ jobs:
           </fontconfig>
           EOF
           printf 'FONTCONFIG_FILE=%s\n' "$RUNNER_TEMP/vela-fonts.conf" >> "$GITHUB_ENV"
-      - name: Exercise inbound and client screens with synthetic data
+      - name: Exercise mobile screens with synthetic data
         run: |
           set -euo pipefail
           google-chrome --version
@@ -86,6 +86,7 @@ jobs:
           done
           node tests/telegram/inbound.browser.mjs
           node tests/telegram/clients.browser.mjs
+          node tests/telegram/notifications.browser.mjs
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         if: always() && inputs.upload_screenshots == true
         with:
@@ -93,5 +94,6 @@ jobs:
           path: |
             test-artifacts/inbound/
             test-artifacts/clients/
+            test-artifacts/notifications/
           if-no-files-found: error
           retention-days: 3

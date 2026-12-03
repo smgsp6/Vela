@@ -1,8 +1,11 @@
-import { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import ManagementPage from '@/pages/management/ManagementPage';
 import PanelLayout from '@/layouts/PanelLayout';
 import { MOBILE_NAV_PATHS, PANEL_ROUTES } from '@/routes/panelRoutes';
+
+const NotificationPage = lazy(() => import('@/pages/notifications/NotificationPage'));
+const notificationPage = <Suspense fallback={null}><NotificationPage /></Suspense>;
 
 export const routes: RouteObject[] = [
   {
@@ -10,6 +13,9 @@ export const routes: RouteObject[] = [
     element: <PanelLayout />,
     children: [
       { path: 'more', element: <ManagementPage /> },
+      { path: 'notifications', element: notificationPage },
+      { path: 'notifications/settings', element: notificationPage },
+      { path: 'notifications/:id', element: notificationPage },
       ...PANEL_ROUTES.map((route) => {
         const element = (
           <Suspense

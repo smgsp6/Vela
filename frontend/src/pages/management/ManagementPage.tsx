@@ -1,20 +1,23 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Layout } from 'antd';
-import { LogoutOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
+import { BellOutlined, LogoutOutlined, RightOutlined, SearchOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 
 import PanelAppearance from '@/components/appearance/PanelAppearance';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
 import type { PanelBackState } from '@/routes/PanelBackState';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useMenuVisibility } from '@/hooks/useMenuVisibility';
 import { themeModeKey, useTheme } from '@/hooks/useTheme';
 import AppSidebar from '@/layouts/AppSidebar';
 import { formatPanelVersion } from '@/lib/panel-version';
 import { MOBILE_NAV_PATHS, PANEL_ROUTES, type PanelRoute } from '@/routes/panelRoutes';
 import { HttpUtil } from '@/utils';
 import { isTelegramWebView } from '@/utils/telegramViewport';
+import { useNoticeCount } from '@/pages/notifications/notificationApi';
+import ManagementMenuVisibility from './ManagementMenuVisibility';
 import './ManagementPage.css';
 
 const resourcePaths = new Set(['/groups', '/nodes', '/certificates', '/hosts']);
@@ -29,16 +32,26 @@ let managementScrollTop = 0;
 export default function ManagementPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { isMobile } = useMediaQuery();
+  const { isEntryVisible } = useMenuVisibility();
   const { mode, cycleTheme } = useTheme();
   const { open: openCommandPalette } = useCommandPalette();
   const scrollArea = useRef<HTMLElement>(null);
   const version = window.X_UI_CUR_VER;
   const label = t('appearance.management', { defaultValue: 'Manage' });
+  const unread = useNoticeCount(true).data?.unread ?? 0;
+  const visibleResources = resourceRoutes.filter(({ path }) => isEntryVisible(path));
 
   useLayoutEffect(() => {
-    if (scrollArea.current) scrollArea.current.scrollTop = managementScrollTop;
-  }, []);
+    const area = scrollArea.current;
+    if (!area) return;
+    if (hash === '#menu-visibility') {
+      area.querySelector('#menu-visibility')?.scrollIntoView({ block: 'nearest' });
+    } else {
+      area.scrollTop = managementScrollTop;
+    }
+  }, [hash]);
 
   async function logout() {
     await HttpUtil.post('/logout');
@@ -72,11 +85,23 @@ export default function ManagementPage() {
             onAdd={() => navigate('/settings', { state: returnState })}
           />
           <nav className="vela-management-directory" aria-label={label}>
+            {visibleResources.length > 0 && (
+              <div className="vela-management-card">{visibleResources.map(renderRoute)}</div>
+            )}
             <div className="vela-management-card">
-              {resourceRoutes.map(renderRoute)}
-            </div>
-            <div className="vela-management-card">
-              {configurationRoutes.map(renderRoute)}
+              {configurationRoutes.filter(({ path }) => isEntryVisible(path)).map(renderRoute)}
+              <Link className="vela-management-row" to="/notifications/settings" state={returnState}>
+                <BellOutlined className="vela-management-icon" aria-hidden />
+                <span>{t('velaNotifications.settings')}</span>
+                <RightOutlined className="vela-management-chevron" aria-hidden />
+              </Link>
+              <Link className="vela-management-row" to="/notifications" state={returnState}>
+                <BellOutlined className="vela-management-icon" aria-hidden />
+                <span>{t('velaNotifications.inbox')}{unread > 0 && (
+                  <small className="vela-management-unread"> {t('velaNotifications.unread', { count: unread })}</small>
+                )}</span>
+                <RightOutlined className="vela-management-chevron" aria-hidden />
+              </Link>
               <button
                 className="vela-management-row"
                 type="button"
@@ -90,6 +115,7 @@ export default function ManagementPage() {
               </button>
             </div>
           </nav>
+          <ManagementMenuVisibility />
           <PanelAppearance theme={t(themeModeKey(mode))} onThemeChange={cycleTheme} />
           {!isTelegramWebView() && (
             <div className="vela-management-card">

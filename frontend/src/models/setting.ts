@@ -39,6 +39,7 @@ export class AllSetting {
     '🚫 {{EMAIL}} | Traffic Depleted | {{TRAFFIC_USED}}/{{TRAFFIC_TOTAL}}';
   datepicker: 'gregorian' | 'jalalian' = 'gregorian';
   tgBotEnable = false;
+  tgBotUseMiniApp = false;
   tgBotToken = '';
   tgBotAPIServer = '';
   tgBotChatId = '';
@@ -192,6 +193,7 @@ export class AllSetting {
   outboundDownThreshold = 3;
   nodeDownThreshold = 1;
   hasTgBotToken = false;
+  hasMiniAppBot = false;
   hasTwoFactorToken = false;
   hasLdapPassword = false;
   hasApiToken = false;

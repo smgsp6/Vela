@@ -185,7 +185,7 @@ html[data-vela-ambient] body .vela-mobile-editor .vela-editor-header {
   color: var(--vi-muted);
   font-size: 14px;
 }
-.vela-ambient-rail {
+.vela-preference-switch {
   position: relative;
   width: 40px;
   height: 24px;
@@ -193,7 +193,7 @@ html[data-vela-ambient] body .vela-mobile-editor .vela-editor-header {
   border-radius: 100px;
   background: var(--vela-switch-off);
 }
-.vela-ambient-rail::after {
+.vela-preference-switch::after {
   content: '';
   position: absolute;
   width: 16px;
@@ -203,10 +203,10 @@ html[data-vela-ambient] body .vela-mobile-editor .vela-editor-header {
   border-radius: 50%;
   background: var(--vela-switch-off-knob);
 }
-.vela-ambient-toggle[aria-checked='true'] .vela-ambient-rail {
+[role='switch'][aria-checked='true'] .vela-preference-switch {
   background: var(--vela-switch-on);
 }
-.vela-ambient-toggle[aria-checked='true'] .vela-ambient-rail::after {
+[role='switch'][aria-checked='true'] .vela-preference-switch::after {
   inset-inline-start: 20px;
   background: var(--vela-switch-on-knob);
 }

@@ -28,6 +28,7 @@ import { HttpUtil } from '@/utils';
 import { formatPanelVersion } from '@/lib/panel-version';
 import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
 import { useAllSettings } from '@/api/queries/useAllSettings';
+import { MENU_VISIBILITY_PATH, useMenuVisibility } from '@/hooks/useMenuVisibility';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import { MOBILE_NAV_PATHS, PANEL_ROUTES, preloadMobileTab } from '@/routes/panelRoutes';
 import MobileNavIcon from '@/components/MobileNavIcon';
@@ -139,6 +140,7 @@ export default function AppSidebar() {
   const { open: openCommandPalette } = useCommandPalette();
   const navigate = useNavigate();
   const { pathname, hash } = useLocation();
+  const { isEntryVisible } = useMenuVisibility();
   const { allSetting } = useAllSettings();
   const showSubFormats = !!(allSetting.subJsonEnable || allSetting.subClashEnable);
   const showSubBalancers = !!allSetting.subJsonEnable;
@@ -176,14 +178,14 @@ export default function AppSidebar() {
 
   const tabs = useMemo<{ key: string; icon: ComponentType; title: string }[]>(
     () => [
-      ...PANEL_ROUTES.map((route) => ({
+      ...PANEL_ROUTES.filter(({ path }) => isEntryVisible(path)).map((route) => ({
         key: route.path,
         icon: route.icon,
         title: t(route.titleKey),
       })),
       { key: LOGOUT_KEY, icon: LogoutOutlined, title: t('logout') },
     ],
-    [t],
+    [t, isEntryVisible],
   );
 
   const navItems = useMemo(() => tabs.filter((tab) => tab.key !== LOGOUT_KEY), [tabs]);
@@ -191,6 +193,11 @@ export default function AppSidebar() {
 
   const settingsChildren = useMemo<NonNullable<MenuProps['items']>>(() => {
     const children: NonNullable<MenuProps['items']> = [
+      {
+        key: MENU_VISIBILITY_PATH,
+        icon: <SettingOutlined aria-hidden />,
+        label: t('appearance.menuVisibility'),
+      },
       {
         key: '/settings#general',
         icon: <SettingOutlined aria-hidden />,
@@ -202,9 +209,9 @@ export default function AppSidebar() {
         label: t('pages.settings.securitySettings'),
       },
       {
-        key: '/settings#telegram',
+        key: '/notifications/settings',
         icon: <TelegramFilled aria-hidden />,
-        label: t('pages.settings.TGBotSettings'),
+        label: t('velaNotifications.settings'),
       },
       {
         key: '/settings#email',
@@ -274,7 +281,7 @@ export default function AppSidebar() {
       ? `/xray${hash || '#basic'}`
       : pathname === ''
         ? '/'
-        : pathname;
+        : pathname === '/more' && hash ? `${pathname}${hash}` : pathname;
 
   const openSubmenu = settingsActive ? '/settings' : xrayActive ? '/xray' : null;
   const [openKeys, setOpenKeys] = useState<string[]>(() => (openSubmenu ? [openSubmenu] : []));

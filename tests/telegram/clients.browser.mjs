@@ -1289,6 +1289,30 @@ try {
     await page.keyboard.press('Escape');
     await managementPalette.waitFor({ state: 'hidden' });
 
+    const visibility = managementPage.getByRole('region', { name: '菜单显示' });
+    const hideEntries = visibility.getByRole('switch', { name: '隐藏选中的入口' });
+    const apiEntry = managementNav.getByRole('link', { name: 'API 文档' });
+    await apiEntry.waitFor();
+    await hideEntries.click();
+    await apiEntry.waitFor({ state: 'hidden' });
+    assert.equal(await managementNav.getByRole('link').count(), routes.length - 1);
+    await visibility.getByText('选择隐藏项', { exact: true }).click();
+    await visibility.getByRole('checkbox', { name: '节点', exact: true }).check();
+    await managementNav.getByRole('link', { name: '节点', exact: true }).waitFor({ state: 'hidden' });
+    await capture('management-menu-visibility');
+    await page.reload();
+    await managementNav.waitFor();
+    assert.equal(await hideEntries.getAttribute('aria-checked'), 'true');
+    assert.equal(await managementNav.getByRole('link').count(), routes.length - 2);
+    await managementNav.getByRole('button', { name: '命令面板' }).click();
+    await managementPalette.locator('input').fill('swagger');
+    assert.equal(await managementPalette.getByText('API 文档', { exact: true }).count(), 0);
+    await page.keyboard.press('Escape');
+    await managementPalette.waitFor({ state: 'hidden' });
+    await hideEntries.click();
+    await apiEntry.waitFor();
+    assert.equal(await managementNav.getByRole('link').count(), routes.length);
+
     await managementSlider.scrollIntoViewIfNeeded();
     const trackBox = await managementSlider.boundingBox();
     const thumbBox = await managementSlider.locator('.vela-slide-add-thumb').boundingBox();

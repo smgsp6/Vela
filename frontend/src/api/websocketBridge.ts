@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { getSharedWebSocketClient } from '@/api/websocket';
 import { keys } from '@/api/queryKeys';
+import { noticeKey } from '@/pages/notifications/notificationApi';
 import { isRecentLocalInvalidate } from '@/api/invalidationTracker';
 
 type Handler = (payload: unknown) => void;
@@ -17,6 +18,11 @@ export function useWebSocketBridge() {
 
     const onInvalidate: Handler = (payload) => {
       const p = payload as { type?: string } | undefined;
+      if (p?.type === 'vela-notifications') {
+        void queryClient.invalidateQueries({ queryKey: [...noticeKey, 'count'] });
+        void queryClient.invalidateQueries({ queryKey: [...noticeKey, 'inbox'] });
+        return;
+      }
       if (!p || (p.type !== 'inbounds' && p.type !== 'clients')) return;
       if (invalidateTimer != null) clearTimeout(invalidateTimer);
       invalidateTimer = window.setTimeout(() => {
