@@ -699,7 +699,8 @@ try {
       const trigger = document.querySelector('.vela-client-subpage button[id$="-inbounds"]');
       return Math.abs(trigger.closest('.vela-mobile-panel-scroll').scrollTop - expected) < 1;
     }, parentScroll);
-    await email.focus();
+    await email.tap();
+    await page.waitForFunction(() => document.activeElement?.id.endsWith('-email'));
     await page.evaluate(() => window.setPreviewViewport(460, 20));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
     await inboundChoice.tap();
