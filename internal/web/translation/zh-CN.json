@@ -15,6 +15,11 @@
     "readError": "无法读取 BBR 状态",
     "enableError": "无法开启 BBR"
   },
+  "velaPanelSettings": {
+    "system": "系统设置",
+    "parameters": "面板参数",
+    "certificate": "面板 HTTPS 证书"
+  },
   "velaCertificates": {
     "domain": "入站域名",
     "server": "证书所在服务器",

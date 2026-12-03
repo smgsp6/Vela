@@ -15,6 +15,11 @@
     "readError": "Could not read BBR status",
     "enableError": "Could not enable BBR"
   },
+  "velaPanelSettings": {
+    "system": "System settings",
+    "parameters": "Panel parameters",
+    "certificate": "Panel certificate"
+  },
   "velaCertificates": {
     "domain": "Inbound hostname",
     "server": "Certificate server",

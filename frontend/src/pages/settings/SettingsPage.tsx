@@ -294,7 +294,7 @@ export default function SettingsPage() {
                         )
                         .map((key) => ({
                           key,
-                          label: t(sectionLabels[key]),
+                          label: t(key === 'general' ? 'velaPanelSettings.system' : sectionLabels[key]),
                           to: `/settings#${key}`,
                         }))}
                       saveLabel={t('pages.settings.save')}

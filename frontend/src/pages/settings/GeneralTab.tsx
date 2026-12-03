@@ -227,7 +227,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
           key: '1',
           label: catTabLabel(
             <SettingOutlined aria-hidden />,
-            t('pages.settings.panelSettings'),
+            t(isMobile ? 'velaPanelSettings.parameters' : 'pages.settings.panelSettings'),
             isMobile,
           ),
           children: (
@@ -470,7 +470,7 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
           key: '3',
           label: catTabLabel(
             <SafetyCertificateOutlined aria-hidden />,
-            t('pages.settings.certs'),
+            t(isMobile ? 'velaPanelSettings.certificate' : 'pages.settings.certs'),
             isMobile,
           ),
           children: (

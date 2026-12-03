@@ -387,6 +387,7 @@ export default function CommandPalette() {
         });
       });
 
+    const generalSettingsLabel = t(isMobile ? 'velaPanelSettings.system' : 'pages.settings.panelSettings');
     const settingsSubSections = [
       {
         path: MENU_VISIBILITY_PATH,
@@ -397,9 +398,9 @@ export default function CommandPalette() {
       },
       {
         path: '/settings#general',
-        title: `${t('menu.settings')} · ${t('pages.settings.panelSettings')}`,
-        subtitle: t('pages.settings.panelSettings'),
-        keywords: ['general', 'webPort', 'webBasePath', 'listenIP', 'ssl', 'certificate'],
+        title: `${t('menu.settings')} · ${generalSettingsLabel}`,
+        subtitle: generalSettingsLabel,
+        keywords: [t('pages.settings.panelSettings'), 'general', 'webPort', 'webBasePath', 'listenIP', 'ssl', 'certificate'],
         icon: <SettingOutlined aria-hidden />,
       },
       {
@@ -596,6 +597,7 @@ export default function CommandPalette() {
     mode,
     isDark,
     isUltra,
+    isMobile,
     allSetting.subURI,
     isEntryVisible,
     t,

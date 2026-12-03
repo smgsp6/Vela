@@ -1230,8 +1230,26 @@ try {
     for (const [directory, section] of [['settings', 'general'], ['xray', 'basic']]) {
       await page.goto(origin + '/panel/more');
       await page.locator(`.vela-management-directory [href$="/panel/${directory}"]`).click();
-      await page.locator(`.vela-management-section-links [href$="/panel/${directory}#${section}"]`).click();
+      const entry = page.locator(`.vela-management-section-links [href$="/panel/${directory}#${section}"]`);
+      if (directory === 'settings') {
+        await page.getByRole('heading', { name: '面板设置', exact: true }).waitFor();
+        assert.equal((await entry.innerText()).trim(), '系统设置');
+        await capture('management-settings-labels');
+      }
+      await entry.click();
       await page.waitForURL((url) => url.hash === '#' + section);
+      if (directory === 'settings') {
+        await page.getByRole('heading', { name: '系统设置', exact: true }).waitFor();
+        const systemSettings = page.locator('.vela-managed-settings');
+        await systemSettings.getByRole('button', { name: '面板参数', exact: true }).waitFor();
+        await capture('management-system-settings-labels');
+        await systemSettings.getByRole('button', { name: '面板 HTTPS 证书', exact: true }).tap();
+        const certificate = page.getByRole('dialog', { name: '面板 HTTPS 证书', exact: true });
+        await certificate.getByText('面板证书公钥文件路径', { exact: true }).waitFor();
+        await certificate.getByText('面板证书密钥文件路径', { exact: true }).waitFor();
+        await certificate.locator('footer').getByRole('button', { name: '返回', exact: true }).tap();
+        await certificate.waitFor({ state: 'hidden' });
+      }
       await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
       await page.waitForURL((url) => url.pathname === '/panel/' + directory && !url.hash);
       await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
