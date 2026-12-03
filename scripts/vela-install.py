@@ -778,7 +778,9 @@ def setup(argv=None):
     options.add_argument("--hostname", metavar="域名", help="小程序对外使用的域名")
     options.add_argument("--port", type=int, default=2053, metavar="端口", help="Vela 监听的本机端口，默认 2053")
     options.add_argument("--path", default="/", metavar="访问路径", help="Vela 面板访问路径，默认 /。首尾都须为斜线")
-    options.add_argument("--finish-tunnel", action="store_true", help="读取本机已有的 Cloudflare 配置，仅续办小程序入口")
+    tunnel_actions = options.add_mutually_exclusive_group()
+    tunnel_actions.add_argument("--finish-tunnel", action="store_true", help="读取本机已有的 Cloudflare 配置，仅续办小程序入口")
+    tunnel_actions.add_argument("--clean-test-tunnel", action="store_true", help="确认后清理本机测试入口的 Cloudflare CNAME 和 Tunnel")
     args = parser.parse_args(argv)
     if os.geteuid() != 0 or platform.system() != "Linux":
         raise SetupError("请在 Linux VPS 的 root 终端运行")
@@ -787,6 +789,9 @@ def setup(argv=None):
             return finish_tunnel()
     if not sys.stdin.isatty():
         raise SetupError("请在交互式终端运行，Cloudflare 令牌需隐藏输入")
+    if args.clean_test_tunnel:
+        with install_lock():
+            return clean_test_tunnel()
     if (not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*", args.path) or
             len(args.path) > 256):
         raise SetupError("面板路径应以斜线开头和结尾")
@@ -860,6 +865,73 @@ def finish_tunnel():
     print("正在验证已配置域名的公网 HTTPS。")
     verify_public_panel(url, tunnel=True)
     set_telegram_menu(url)
+    return 0
+
+
+def clean_test_tunnel():
+    state_path = STATE / "setup.json"
+    if (not state_path.is_file() or state_path.is_symlink() or UNIT.is_symlink()
+            or not UNIT.is_file() or UNIT.read_bytes() != unit_contents()):
+        raise SetupError("未找到这台 VPS 由 Vela 安装器创建的 Tunnel，未执行清理。")
+    secure_dir(STATE)
+    saved = json.loads(state_path.read_bytes())
+    hostname = checked_hostname(saved["hostname"])
+    origin = saved["origin"]
+    tunnel_id = saved["tunnel"]
+    if not UUID.fullmatch(tunnel_id) or not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", origin):
+        raise SetupError("本机 Tunnel 安装记录无效，未执行清理。")
+
+    print(f"本机 Vela 测试入口：{hostname}")
+    token = read_hidden("Cloudflare API 令牌（隐藏输入）：")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", token):
+        raise SetupError("Cloudflare API 令牌格式不正确。")
+    api = Cloudflare(token)
+    zone = api.zone(hostname)
+    selection = tunnel_selection(hostname, origin, zone)
+    tunnel = f"/accounts/{selection['account']}/cfd_tunnel/{tunnel_id}"
+    name = "vela-" + hashlib.sha256(hostname.encode()).hexdigest()[:16]
+
+    def verify_remote():
+        current = api.request("GET", tunnel)
+        if current.get("id") != tunnel_id or current.get("name") != name or current.get("deleted_at"):
+            raise SetupError("Cloudflare Tunnel 与本机安装记录不符，未删除云端资源。")
+        config = api.request("GET", tunnel + "/configurations")["config"]
+        rules = config["ingress"]
+        if (len(rules) != 2 or rules[0].get("hostname") != hostname or rules[0].get("service") != origin
+                or rules[0].get("path") or rules[1].get("hostname") or rules[1].get("path")
+                or rules[1].get("service") != "http_status:404"
+                or (config.get("warp-routing") or {}).get("enabled")):
+            raise SetupError("Tunnel 已有其他接入配置，未删除云端资源。")
+        records = tunnel_dns(api, selection)
+        record_id = records[0].get("id") if records else None
+        if records and (not isinstance(record_id, str) or not ID.fullmatch(record_id)):
+            raise SetupError("无法确认目标 CNAME 的记录 ID，未删除云端资源。")
+        return current.get("status"), record_id
+
+    _, record_id = verify_remote()
+    print(f"待删除 CNAME：{hostname}" if record_id else f"此测试子域名已无 DNS 记录：{hostname}")
+    print(f"待删除 Tunnel：{name}")
+    if input("确认清理请输入上面显示的小程序域名：").strip() != hostname:
+        print("已取消清理。")
+        return 0
+
+    command(SYSTEMCTL, "disable", "--now", "vela-tunnel.service")
+    for attempt in range(16):
+        status, current_record_id = verify_remote()
+        if current_record_id != record_id:
+            raise SetupError("确认后发现 DNS 已变更，未删除云端资源。")
+        if status in ("down", "inactive"):
+            break
+        if attempt < 15:
+            time.sleep(2)
+    else:
+        raise SetupError("本机 Tunnel 服务已停止，Cloudflare 仍显示连接。未删除云端资源。")
+
+    if record_id:
+        api.request("DELETE", f"/zones/{selection['zone']}/dns_records/{record_id}")
+        print("旧测试 CNAME 已删除。")
+    api.request("DELETE", tunnel)
+    print("旧 Vela Tunnel 已删除。这个测试子域名可以在新 VPS 重新安装。")
     return 0
 
 

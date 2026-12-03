@@ -85,6 +85,66 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(cf.calls, [])
         self.systemctl.assert_not_called()
 
+    def test_cleanup_only_the_registered_tunnel_and_record(self):
+        class CleanupFixture(CloudflareFixture):
+            def zone(self, _hostname):
+                return CloudflareFixture.zone
+
+            def request(self, method, path, data=None):
+                self.calls.append((method, path, data))
+                if method == "GET" and path.endswith("/configurations"):
+                    return {"config": {"ingress": self.rules}}
+                if method == "GET":
+                    return {"id": self.tunnel_id, "name": tunnel_name, "status": self.status}
+                return {}
+
+        host = "vela.example.test"
+        origin = "http://127.0.0.1:2053"
+        tunnel_name = "vela-" + hashlib.sha256(host.encode()).hexdigest()[:16]
+        cf = CleanupFixture()
+        cf.status = "healthy"
+        account, zone_id = CloudflareFixture.zone["account"]["id"], CloudflareFixture.zone["id"]
+        (self.state / "setup.json").write_text(json.dumps({
+            "hostname": host, "origin": origin, "account": account, "zone": zone_id, "tunnel": cf.tunnel_id,
+        }))
+        self.unit.write_bytes(install.unit_contents())
+        cf.records = [{
+            "id": "c" * 32, "name": host, "type": "CNAME",
+            "content": cf.tunnel_id + ".cfargotunnel.com", "proxied": True,
+        }]
+        cf.rules = [
+            {"hostname": host, "service": origin},
+            {"service": "http_status:404"},
+        ]
+        self.enterContext(patch.object(install, "read_hidden", return_value="fixture_cloudflare_token"))
+        self.enterContext(patch.object(install, "Cloudflare", return_value=cf))
+
+        with patch("builtins.input", return_value="another.example.test"):
+            self.assertEqual(install.clean_test_tunnel(), 0)
+        self.systemctl.assert_not_called()
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [])
+
+        cf.rules.insert(1, {"hostname": "another.example.test", "service": origin})
+        with self.assertRaisesRegex(install.SetupError, "已有其他"):
+            install.clean_test_tunnel()
+        self.systemctl.assert_not_called()
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [])
+        cf.rules.pop(1)
+
+        with patch("builtins.input", return_value=host), patch.object(install.time, "sleep"):
+            with self.assertRaisesRegex(install.SetupError, "仍显示连接"):
+                install.clean_test_tunnel()
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [])
+        self.systemctl.reset_mock()
+        cf.status = "down"
+        with patch("builtins.input", return_value=host):
+            self.assertEqual(install.clean_test_tunnel(), 0)
+        self.systemctl.assert_called_once_with(install.SYSTEMCTL, "disable", "--now", "vela-tunnel.service")
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [
+            f"/zones/{zone_id}/dns_records/" + "c" * 32,
+            f"/accounts/{account}/cfd_tunnel/{cf.tunnel_id}",
+        ])
+
     def test_partial_run_does_not_duplicate_tunnel(self):
         cf = CloudflareFixture()
         cf.deny_config = True
