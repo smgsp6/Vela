@@ -1724,7 +1724,8 @@ export default function ClientsPage() {
     }
     closeDialog(setOpen)(open);
   };
-  const formVisible = formOpen || task === 'new';
+  const formVisible = isMobile ? task === 'new' || (task === 'edit' && formOpen) : formOpen;
+  const editingForm = isMobile ? task === 'edit' : formMode === 'edit';
   const dialogTasks = new Set([
     ...(formVisible ? ['new', 'edit'] : []),
     ...(infoOpen ? ['info'] : []),
@@ -1742,9 +1743,10 @@ export default function ClientsPage() {
     <>
         <LazyMount when={formVisible && (!isMobile || (task === 'new' || task === 'edit'))} fallback={isMobile ? null : undefined}>
           <ClientFormModal
+            key={isMobile ? (editingForm ? editingClient?.email : 'new') : undefined}
             open={formVisible}
-            mode={task === 'new' ? 'add' : formMode}
-            client={editingClient}
+            mode={editingForm ? 'edit' : 'add'}
+            client={editingForm ? editingClient : null}
             attachedIds={editingAttachedIds}
             attachedExternalLinks={editingExternalLinks}
             tunnelAllowedIPs={editingTunnelAllowedIPs}

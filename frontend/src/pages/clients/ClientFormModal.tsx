@@ -5,7 +5,7 @@ import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/Clien
 import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
@@ -28,7 +28,7 @@ import Select from '@/components/form/FormSelect';
 import { EyeOutlined, HistoryOutlined, ReloadOutlined, RetweetOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import { FormProvider, useForm, useWatch, type FieldPath } from 'react-hook-form';
+import { FormProvider, useController, useForm, useWatch, type FieldPath } from 'react-hook-form';
 
 import { HttpUtil, IntlUtil, RandomUtil, Wireguard } from '@/utils';
 import { formatInboundLabel } from '@/lib/inbounds/label';
@@ -268,7 +268,11 @@ export default function ClientFormModal({
   const minWireguardDeviceLimit = Math.max(1, (client?.wireguardDevices?.length ?? 0) + 1);
 
   const methods = useForm<Values>({ defaultValues: EMPTY });
-  const inboundIds = useWatch({ control: methods.control, name: 'inboundIds' });
+  const { field: inboundField, fieldState: { error: inboundError } } = useController({
+    control: methods.control, name: 'inboundIds',
+  });
+  const inboundIds = inboundField.value;
+  const association = useRef<HTMLDivElement>(null);
   const delayedStart = useWatch({ control: methods.control, name: 'delayedStart' });
   const delayedDays = useWatch({ control: methods.control, name: 'delayedDays' });
   const expiryDate = useWatch({ control: methods.control, name: 'expiryDate' });
@@ -289,6 +293,13 @@ export default function ClientFormModal({
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
   const { isMobile } = useMediaQuery();
+  useEffect(() => {
+    if (!open || !isMobile || mobileSection !== 'basic' || !inboundError) return;
+    const frame = requestAnimationFrame(() => {
+      association.current?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [inboundError, isMobile, mobileSection, open]);
   const [mobileModal, mobileModalHolder] = Modal.useModal();
   const { confirm: confirmMobile, dialog: mobileConfirmDialog } = useInboundConfirmation(isMobile, mobileModal, messageApi);
   const [resetting, setResetting] = useState(false);
@@ -618,7 +629,8 @@ export default function ClientFormModal({
     const prevSelected = new Set(methods.getValues('inboundIds') || []);
     const nextSelected = new Set(next || []);
     const removed = new Set([...prevSelected].filter((id) => !nextSelected.has(id)));
-    methods.setValue('inboundIds', next, { shouldDirty: true });
+    inboundField.onChange(next);
+    if (next.length > 0) methods.clearErrors('inboundIds');
     if (removed.size === 0) return;
     const current = methods.getValues('clientHostRuleIds') || [];
     if (current.length === 0) return;
@@ -760,6 +772,11 @@ export default function ClientFormModal({
     });
     if (!validated.success) {
       const issue = validated.error.issues[0];
+      if (isMobile && issue?.path[0] === 'inboundIds') {
+        methods.setError('inboundIds', { type: 'validate', message: issue.message });
+        if (mobileSection !== 'basic') onMobileSectionChange('basic');
+        return;
+      }
       messageApi.error(t(issue?.message ?? 'somethingWentWrong'));
       return;
     }
@@ -941,11 +958,11 @@ export default function ClientFormModal({
       ) : (
         <div className="vela-client-host-rule-state">
           <span>{t('pages.clients.hostRuleOverridePlaceholder')}</span>
-          <p role="status">{!(inboundIds || []).length ? t('pages.clients.hostRuleChooseInbound')
-            : hostRulesLoading ? t('loading')
-            : hostRulesError ? t('pages.clients.hostRuleLoadFailed')
-            : t('pages.clients.hostRuleNoChoices')}</p>
-          {!!hostRulesError && !hostRulesLoading && !!inboundIds?.length && (
+          {inboundIds.length > 0 && hostRulesLoading && <p role="status">{t('loading')}</p>}
+          {inboundIds.length > 0 && hostRulesError && !hostRulesLoading && (
+            <p role="status">{t('pages.clients.hostRuleLoadFailed')}</p>
+          )}
+          {!!hostRulesError && !hostRulesLoading && !!inboundIds.length && (
             <Button size="small" onClick={() => void refetchHostRules()}>{t('pages.clients.hostRuleRetry')}</Button>
           )}
         </div>
@@ -974,10 +991,16 @@ export default function ClientFormModal({
   const associationFields = (
     <div className={basicCard}>
       {isMobile ? (
-        <div className="vela-client-basic-assignment">
+        <div className="vela-client-basic-assignment" ref={association}>
           <h2>{t('pages.clients.attachedInbounds')}</h2>
+          {inboundError?.message && (
+            <p className="vela-client-assignment-error" id={`${uid}-inbound-error`} role="alert">
+              {t(inboundError.message)}
+            </p>
+          )}
           <ClientInboundChoices options={inboundOptions} value={inboundIds}
-            onChange={handleInboundChange} inline />
+            onChange={handleInboundChange} inline
+            describedBy={inboundError ? `${uid}-inbound-error` : undefined} />
         </div>
       ) : (
         <Form.Item label={t('pages.clients.attachedInbounds')} required={!isEdit} htmlFor={`${uid}-inbounds`}>

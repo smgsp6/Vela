@@ -880,7 +880,7 @@ try {
     await capture('new-ip-limit');
     await email.fill('fixture-created');
     await email.blur();
-    await surface.getByText('先关联入站，再选择它的主机规则。', { exact: true }).waitFor();
+    await surface.getByText('默认 (入站规则)', { exact: true }).waitFor();
     const firstUse = surface.getByRole('switch', { name: '首次使用后开始计时', exact: true });
     await firstUse.tap();
     await surface.getByRole('spinbutton', { name: '时长 (天)' }).waitFor();
@@ -901,6 +901,12 @@ try {
     assert.equal(await surface.getByRole('button', { name: '创建', exact: true }).count(), 1);
     assert.equal(await choices.getByRole('checkbox').count(), 0);
     assert.equal(await choices.getByRole('button', { name: '全选', exact: true }).count(), 0);
+    const create = surface.getByRole('button', { name: '创建', exact: true });
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 0);
+    assert.equal(await linkedInbounds.getByRole('alert').count(), 0);
+    await create.tap();
+    await linkedInbounds.getByRole('alert').getByText('选择一个或多个入站', { exact: true }).waitFor();
+    assert.equal(createAttempts, 0);
     const inboundSearch = choices.getByRole('searchbox');
     await inboundSearch.fill('');
     await page.evaluate(() => window.setPreviewViewport(450, 26));
@@ -908,7 +914,7 @@ try {
     await touch.send('Input.imeSetComposition', { text: 'hecheng', selectionStart: 7, selectionEnd: 7 });
     await touch.send('Input.insertText', { text: '合成入站' });
     assert.equal(await inboundSearch.inputValue(), '合成入站');
-    const option = choices.getByRole('button', { name: '合成入站', exact: true });
+    const option = choices.getByRole('button', { name: /合成入站.*点此关联/ });
     await option.scrollIntoViewIfNeeded();
     const optionBounds = await option.boundingBox();
     const footerBounds = await surface.locator('footer').boundingBox();
@@ -921,7 +927,7 @@ try {
     await attached.waitFor();
     assert.equal(await attached.getAttribute('aria-pressed'), 'true');
     assert.equal(page.url(), basicURL);
-    await surface.getByText('已关联的入站暂无可选主机规则。', { exact: true }).waitFor();
+    await linkedInbounds.getByRole('alert').waitFor({ state: 'hidden' });
     await capture('inbound-associated');
     await attached.tap();
     await option.waitFor();
@@ -929,7 +935,14 @@ try {
     await option.tap();
     await attached.waitFor();
     assert.equal(await email.inputValue(), 'fixture-created');
-    const create = surface.getByRole('button', { name: '创建', exact: true });
+    await inboundSearch.fill('合成 WireGuard');
+    const secondary = choices.getByRole('button', { name: /合成 WireGuard.*点此关联/ });
+    await secondary.tap();
+    await inboundSearch.fill('');
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 2);
+    await choices.getByRole('button', { name: /合成 WireGuard.*已关联/ }).tap();
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 1);
+    await attached.waitFor();
     for (let attempt = 1; attempt <= 2; attempt++) {
       await Promise.all([
         page.waitForResponse((response) => response.url().endsWith('/clients/add')),

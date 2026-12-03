@@ -8,9 +8,10 @@ interface Props {
   value: number[];
   onChange: (value: number[]) => void;
   inline?: boolean;
+  describedBy?: string;
 }
 
-export default function ClientInboundChoices({ options, value, onChange, inline = false }: Props) {
+export default function ClientInboundChoices({ options, value, onChange, inline = false, describedBy }: Props) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const term = search.trim().toLocaleLowerCase();
@@ -20,7 +21,7 @@ export default function ClientInboundChoices({ options, value, onChange, inline 
 
   return (
     <div className={inline ? 'vela-client-inbound-choices vela-client-inline-choices' : 'vela-client-inbound-choices vela-form-picker'}
-      role="group" aria-label={t('pages.clients.attachedInbounds')}>
+      role="group" aria-label={t('pages.clients.attachedInbounds')} aria-describedby={describedBy}>
       {!inline && options.length > 1 && <SelectAllClearButtons options={options} value={value} onChange={onChange} />}
       {options.length > 1 && (
         <input type="search" enterKeyHint="search" aria-label={t('search')}
@@ -31,7 +32,7 @@ export default function ClientInboundChoices({ options, value, onChange, inline 
           const selected = value.includes(id);
           return (
             <ClientMobileEntry key={id} next={false} pressed={selected}
-              detail={selected ? t('pages.clients.inboundRemoveAction') : undefined}
+              detail={selected ? t('pages.clients.inboundRemoveAction') : inline ? t('pages.clients.inboundAddAction') : undefined}
               onClick={() => onChange(selected ? value.filter((entry) => entry !== id) : [...value, id])}>
               {label}
             </ClientMobileEntry>

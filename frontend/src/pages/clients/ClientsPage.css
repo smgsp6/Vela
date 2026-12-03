@@ -891,6 +891,12 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
   font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
 }
 
+.vela-client-assignment-error {
+  margin: 0 0 8px;
+  color: var(--vi-danger);
+  font-size: 15px;
+}
+
 .vela-client-host-rule-state > span {
   color: var(--vi-text);
   font-size: 16px;
