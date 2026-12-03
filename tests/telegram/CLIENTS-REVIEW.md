@@ -93,3 +93,11 @@ GitHub Actions 深浅回归、依赖校验、Go 会话与控制器测试均通�
 键盘检查使用 390 × 844 CSS px 深浅 Chromium 与合成数据。覆盖 12 个面板路由、更多目录、Telegram 入口、14 种入站协议的配置分区、用户表单、9 个设置板块、Xray 配置以及节点、主机、分组、证书表单和 API 文档查询。逐个聚焦所访问表单里的可见文字输入框，验证键盘打开前的滚动位置、第一帧可见性、候选栏变化、页头固定及收起后回到原位。测试分支回退点为 `af07e64`，VPS 和 iPhone Telegram 真机待验。
 
 候选 `d209c41f34ed28f7179993fec778eb3a039dc29f` 在本地深浅两套模拟中通过 278 个核对场景，共 512 次输入框聚焦检查。[GitHub 回归与截图](https://github.com/smgsp6/Vela/actions/runs/47030763860)
+
+## App 34 发布
+
+主人已确认发布。Linux amd64 的 `dev+velapp34` 已发布到 `vela-app-preview-2026-11-30`。本版统一了手机端的表单选项和面板选中颜色，取消了键盘弹起后的延时补滚。`#B88AF5` 仅用于 API 文档内容区。前端从已通过 GitHub Actions 的 `d209c41f34ed28f7179993fec778eb3a039dc29f` 构建，Go 后端业务代码沿用 App 33。[发布提交](https://github.com/smgsp6/Vela/commit/fef2702151db002e82712c88f7f3068cee23c6ec)
+
+从固定提交重新下载并核对了升级包 SHA-256 `143249af2bd72aa5992a50aff2f781b4426ceafc57cbd49c056639a0bc0e08e2`、内置程序 SHA-256 `a17d6b4273d07cc0c4756cc49bf41e2333f92a803647dd052bf7b0e7e4f60508` 和版本输出。
+
+深浅浏览器、依赖校验与 Go 会话和控制器测试通过。隔离环境使用 App 33 初始化的合成 SQLite 验证了启动、Telegram 登录、前端内嵌资源和数据库完整性。模拟 App 25 至 App 33 升级，验证了摘要错误拒绝、备份、启动失败自动回滚和重复运行。VPS 升级与 iPhone Telegram 真机待验。[已校验的 App 33 回退提交](https://github.com/smgsp6/Vela/commit/3884be1da8fb25da24d90718800bd721ae3bc0ae)
