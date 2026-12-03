@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 
 const origin = process.env.VELA_TEST_ORIGIN ?? 'http://127.0.0.1:5173';
+const secureOrigin = 'https://vela-fixture.example.invalid';
 const output = process.env.VELA_NOTIFICATION_TEST_OUTPUT ?? 'test-artifacts/notifications';
 const browser = await chromium.launch({ executablePath: process.env.VELA_TEST_BROWSER ?? '/usr/bin/google-chrome' });
 await mkdir(output, { recursive: true });
@@ -55,12 +56,16 @@ try {
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
-      if (url.origin !== origin) return route.abort();
+      if (url.origin !== origin && url.origin !== secureOrigin) return route.abort();
       if (url.pathname.endsWith('/csrf-token')) return route.fulfill({ json: { success: true, obj: 'synthetic' } });
       const prefix = '/panel/api/vela-notifications';
       if (!url.pathname.startsWith(prefix)) {
         const key = url.pathname.split('/panel/api/')[1];
         if (key) return route.fulfill({ json: { success: true, obj: panelData[key] ?? [] } });
+        if (url.origin === secureOrigin) {
+          const response = await route.fetch({ url: origin + url.pathname + url.search });
+          return route.fulfill({ response });
+        }
         return route.continue();
       }
       const path = url.pathname.slice(prefix.length);
@@ -285,8 +290,42 @@ try {
     await page.getByText('请在服务器配置小程序机器人').waitFor();
     assert.ok(await page.getByRole('switch', { name: '节点已离线 · Telegram' }).isDisabled());
     assert.equal(await page.locator('input[type=password]').count(), 0);
+
+    panelData['setting/all'] = {
+      webListen: '127.0.0.1', webPort: 2053, webBasePath: '/', subEnable: false, subJsonEnable: false,
+    };
+    const securityWarning = page.locator('.conf-alert');
+    const openPanelSettings = async (appOrigin) => {
+      await page.goto(appOrigin + '/panel/settings');
+      await page.getByRole('heading', { name: '面板设置', exact: true }).waitFor();
+      await page.getByRole('link', { name: '系统设置', exact: true }).waitFor();
+    };
+    await openPanelSettings(secureOrigin);
+    assert.equal(await securityWarning.count(), 0, 'HTTPS to a loopback origin may use port 2053 and /');
+    await page.screenshot({ path: `${output}/${theme}-panel-loopback.png` });
+
+    panelData['setting/all'].webListen = '0.0.0.0';
+    panelData['setting/all'].webPort = 19443;
+    await openPanelSettings(secureOrigin);
+    await securityWarning.getByText('安全提示', { exact: true }).waitFor();
+    await securityWarning.getByText(/监听非本机回环地址/).waitFor();
+    await page.screenshot({ path: `${output}/${theme}-panel-listen-warning.png` });
+
+    panelData['setting/all'].webListen = '0:0:0:0:0:0:0:1';
+    await openPanelSettings(origin);
+    await securityWarning.getByText('安全警告', { exact: true }).waitFor();
+    await securityWarning.getByText(/明文 HTTP/).waitFor();
+    assert.equal(await securityWarning.getByText(/监听非本机回环地址/).count(), 0);
+    assert.ok(await securityWarning.locator('.anticon-warning').isVisible());
+    assert.notEqual(await securityWarning.evaluate((card) => getComputedStyle(card).borderTopColor),
+      await page.locator('.vela-management-section-links .vela-client-mobile-card')
+        .evaluate((card) => getComputedStyle(card).borderTopColor));
+    const warningClose = await securityWarning.getByRole('button').boundingBox();
+    assert.ok(warningClose.width >= 44 && warningClose.height >= 44);
+    await page.screenshot({ path: `${output}/${theme}-panel-http-warning.png` });
     await context.close();
     console.log(`${theme}: notification banner and pull-to-refresh stay below the iPhone 14 title; four tabs refresh; inbox state, touch scroll, settings retry and old entry redirect passed`);
+    console.log(`${theme}: HTTPS loopback, direct listener and plain HTTP panel warnings passed`);
   }
 } finally {
   await browser.close();

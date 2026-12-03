@@ -8,8 +8,6 @@ import { HttpUtil, LanguageManager } from '@/utils';
 import type { AllSetting } from '@/models/setting';
 import { SettingListItem } from '@/components/ui';
 import { DiscordNotifications } from '@/components/ui/notifications/DiscordNotifications';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from './catTabLabel';
 import { NotifyTimeField } from './NotifyTimeField';
 import SecretInput from './SecretInput';
 
@@ -25,7 +23,6 @@ interface DiscordTestResult {
 
 export default function DiscordTab({ allSetting, updateSetting }: DiscordTabProps) {
   const { t } = useTranslation();
-  const { isMobile } = useMediaQuery();
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<DiscordTestResult | null>(null);
 
@@ -69,11 +66,8 @@ export default function DiscordTab({ allSetting, updateSetting }: DiscordTabProp
       items={[
         {
           key: '1',
-          label: catTabLabel(
-            <SettingOutlined aria-hidden />,
-            t('pages.settings.panelSettings'),
-            isMobile,
-          ),
+          icon: <SettingOutlined aria-hidden />,
+          label: t('pages.settings.panelSettings'),
           children: (
             <>
               <SettingListItem
@@ -165,11 +159,8 @@ export default function DiscordTab({ allSetting, updateSetting }: DiscordTabProp
         },
         {
           key: '2',
-          label: catTabLabel(
-            <BellOutlined aria-hidden />,
-            t('pages.settings.notifications'),
-            isMobile,
-          ),
+          icon: <BellOutlined aria-hidden />,
+          label: t('pages.settings.notifications'),
           children: (
             <>
               <SettingListItem

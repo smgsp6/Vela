@@ -3,7 +3,7 @@ import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Table, Tag, Tooltip } from 'antd';
-import { ThunderboltOutlined, LoadingOutlined } from '@ant-design/icons';
+import { ExportOutlined, ThunderboltOutlined, LoadingOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 
 import { SizeFormatter } from '@/utils';
@@ -155,7 +155,7 @@ export default function SubscriptionOutbounds({
       <>
         <ClientMobileGroup title={t('pages.xray.outboundSub.title')}>
           {rows.map((record) => (
-            <ClientMobileEntry key={record.key} detail={record.protocol} onClick={() => setMobileKey(record.key)}>
+            <ClientMobileEntry key={record.key} icon={<ExportOutlined />} detail={record.protocol} onClick={() => setMobileKey(record.key)}>
               {record.tag || '—'}
             </ClientMobileEntry>
           ))}

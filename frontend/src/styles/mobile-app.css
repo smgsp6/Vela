@@ -631,9 +631,9 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
   html body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-alert {
     align-items: flex-start;
     padding: 12px;
-    border: 1px solid var(--vi-border);
-    border-radius: 14px;
-    background: var(--vi-raised);
+    border: 1px solid var(--vela-alert-border, var(--vi-border));
+    border-radius: var(--vela-alert-radius, 14px);
+    background: var(--vela-alert-background, var(--vi-raised));
     color: var(--vi-text);
     font-size: 15px;
     line-height: 1.4;

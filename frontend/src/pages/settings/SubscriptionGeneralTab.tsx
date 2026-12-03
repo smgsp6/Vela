@@ -17,8 +17,6 @@ import type { SubProfileMode, SubHostSortMode } from '@/schemas/setting';
 import { onNumber } from '@/utils/onNumber';
 import { DefaultSettingTag, SettingListItem } from '@/components/ui';
 import { RemarkTemplateField } from '@/components/form';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from './catTabLabel';
 import { sanitizePath, normalizePath } from './uriPath';
 import HappSettingsContent from './HappSettingsContent';
 import IncySettingsContent from './IncySettingsContent';
@@ -39,7 +37,6 @@ export default function SubscriptionGeneralTab({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { isMobile } = useMediaQuery();
   // Keep the URL semantic while mapping to the legacy numeric key used by these inner tabs.
   const initialTab =
     searchParams.get('subscriptionTab') === 'happ' ? HAPP_SETTINGS_TAB : PANEL_SETTINGS_TAB;
@@ -51,11 +48,8 @@ export default function SubscriptionGeneralTab({
       items={[
         {
           key: '1',
-          label: catTabLabel(
-            <SettingOutlined aria-hidden />,
-            t('pages.settings.panelSettings'),
-            isMobile,
-          ),
+          icon: <SettingOutlined aria-hidden />,
+          label: t('pages.settings.panelSettings'),
           children: (
             <>
               <SettingListItem
@@ -177,11 +171,8 @@ export default function SubscriptionGeneralTab({
         },
         {
           key: '2',
-          label: catTabLabel(
-            <InfoCircleOutlined aria-hidden />,
-            t('pages.settings.information'),
-            isMobile,
-          ),
+          icon: <InfoCircleOutlined aria-hidden />,
+          label: t('pages.settings.information'),
           children: (
             <>
               <SettingListItem
@@ -329,7 +320,8 @@ export default function SubscriptionGeneralTab({
         },
         {
           key: '3',
-          label: catTabLabel(<IdcardOutlined aria-hidden />, t('pages.settings.profile'), isMobile),
+          icon: <IdcardOutlined aria-hidden />,
+          label: t('pages.settings.profile'),
           children: (
             <>
               <SettingListItem
@@ -424,11 +416,8 @@ export default function SubscriptionGeneralTab({
         },
         {
           key: '4',
-          label: catTabLabel(
-            <SafetyCertificateOutlined aria-hidden />,
-            t('pages.settings.certs'),
-            isMobile,
-          ),
+          icon: <SafetyCertificateOutlined aria-hidden />,
+          label: t('pages.settings.certs'),
           children: (
             <>
               <SettingListItem
@@ -456,19 +445,20 @@ export default function SubscriptionGeneralTab({
         },
         {
           key: '5',
-          label: catTabLabel(<BranchesOutlined aria-hidden />, 'Happ', isMobile),
+          icon: <BranchesOutlined aria-hidden />,
+          label: 'Happ',
           children: (
             <HappSettingsContent
               allSetting={allSetting}
               updateSetting={updateSetting}
-              isMobile={isMobile}
               remoteSourceBadge={remoteSourceBadge}
             />
           ),
         },
         {
           key: '6',
-          label: catTabLabel(<NodeIndexOutlined aria-hidden />, 'Clash / Mihomo', isMobile),
+          icon: <NodeIndexOutlined aria-hidden />,
+          label: 'Clash / Mihomo',
           children: (
             <>
               <SettingListItem
@@ -511,12 +501,12 @@ export default function SubscriptionGeneralTab({
         },
         {
           key: '7',
-          label: catTabLabel(<CompassOutlined aria-hidden />, 'Incy', isMobile),
+          icon: <CompassOutlined aria-hidden />,
+          label: 'Incy',
           children: (
             <IncySettingsContent
               allSetting={allSetting}
               updateSetting={updateSetting}
-              isMobile={isMobile}
               remoteSourceBadge={remoteSourceBadge}
             />
           ),

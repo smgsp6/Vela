@@ -13,7 +13,6 @@ import { ClipboardManager, HttpUtil, IntlUtil } from '@/utils';
 import type { AllSetting } from '@/models/setting';
 import { SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from './catTabLabel';
 import './SecurityTab.css';
 
 interface ApiMsg<T = unknown> {
@@ -220,7 +219,8 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
         items={[
           {
             key: '3',
-            label: catTabLabel(<ApiOutlined aria-hidden />, t('pages.nodes.apiToken'), isMobile),
+            icon: <ApiOutlined aria-hidden />,
+            label: t('pages.nodes.apiToken'),
             children: (
               <div className="api-token-section">
                 {mcpSetting}

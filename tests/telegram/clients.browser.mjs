@@ -1200,6 +1200,19 @@ try {
     assert.equal(new URL(page.url()).hash, '#basic');
 
     await page.goto(origin + '/panel/routing');
+    const routeEntries = ['路由测试', '基本路由', '路由规则'].map((name) =>
+      page.getByRole('button', { name, exact: true }),
+    );
+    const iconLeft = [];
+    for (const entry of routeEntries) {
+      iconLeft.push((await entry.locator('.vela-client-mobile-entry-icon').boundingBox()).x);
+    }
+    assert.ok(iconLeft.every((left) => left === iconLeft[0]), 'routing entry icons align');
+    await capture('management-routing-directory');
+    await routeEntries[1].tap();
+    const basicRouteDialog = page.getByRole('dialog', { name: '基本路由', exact: true });
+    await basicRouteDialog.getByRole('button', { name: '返回', exact: true }).tap();
+    await basicRouteDialog.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: '路由测试', exact: true }).tap();
     const routeTester = page.getByRole('dialog', { name: '路由测试', exact: true });
     assert.equal(await auditKeyboardFields(routeTester, 'routing/tester'), 2);
@@ -1256,6 +1269,10 @@ try {
       await page.goto(origin + '/panel/more');
       await page.locator(`.vela-management-directory [href$="/panel/${directory}"]`).click();
       const entry = page.locator(`.vela-management-section-links [href$="/panel/${directory}#${section}"]`);
+      await entry.waitFor();
+      const directoryLinks = page.locator('.vela-management-section-links .vela-managed-section-link');
+      assert.equal(await directoryLinks.count(),
+        await directoryLinks.locator('.vela-client-mobile-entry-icon > .anticon').count());
       if (directory === 'settings') {
         await page.getByRole('heading', { name: '面板设置', exact: true }).waitFor();
         assert.equal((await entry.innerText()).trim(), '系统设置');
@@ -1287,6 +1304,7 @@ try {
       await capture('management-' + label.replaceAll('/', '-'));
       const children = await scope.locator('.vela-managed-section-directory').getByRole('button').all();
       for (const [index, entry] of children.entries()) {
+        assert.equal(await entry.locator('.vela-client-mobile-entry-icon > .anticon').count(), 1, label);
         const title = (await entry.innerText()).trim();
         await entry.tap();
         const screen = page.getByRole('dialog', { name: title, exact: true }).last();
@@ -1379,11 +1397,36 @@ try {
     }
 
     await managementNav.getByRole('button', { name: '命令面板' }).click();
-    const managementPalette = page.locator('.command-palette-modal');
+    const managementPalette = page.getByRole('dialog', { name: '搜索', exact: true });
     await managementPalette.waitFor();
     assert.equal(await managementPalette.locator('input').evaluate((field) => field === document.activeElement), false);
-    await page.keyboard.press('Escape');
+    const searchBack = managementPalette.getByRole('button', { name: '返回', exact: true });
+    const backBounds = await searchBack.boundingBox();
+    assert.ok(backBounds.width >= 44 && backBounds.height >= 44 && backBounds.y >= 96);
+    await capture('management-global-search');
+    await searchBack.tap();
     await managementPalette.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).pathname, '/panel/more');
+    await managementNav.getByRole('button', { name: '命令面板' }).tap();
+    const searchField = managementPalette.getByRole('textbox', { name: '搜索' });
+    await searchField.fill('路由');
+    await managementPalette.getByRole('button', { name: '路由', exact: true }).waitFor();
+    await page.evaluate(() => window.setPreviewViewport(505));
+    await page.locator('html[data-vela-keyboard]').waitFor();
+    await capture('management-global-search-keyboard');
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await managementPalette.waitFor();
+    assert.equal(await searchField.inputValue(), '路由');
+    assert.equal(await searchField.evaluate((field) => field === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.locator('html[data-vela-keyboard]').waitFor({ state: 'detached' });
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await managementPalette.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).pathname, '/panel/more');
+    await managementNav.getByRole('button', { name: '命令面板' }).tap();
+    await swipe(managementPalette.locator('.vela-mobile-panel-scroll'));
+    await managementPalette.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).pathname, '/panel/more');
 
     const visibility = managementPage.getByRole('region', { name: '菜单显示' });
     const hideEntries = visibility.getByRole('switch', { name: '隐藏选中的入口' });
@@ -1444,7 +1487,7 @@ try {
       await page.goto(origin + '/panel' + path);
       await page.locator('.vela-brand-header[data-panel]').waitFor();
       await page.keyboard.press('Control+k');
-      const palette = page.locator('.command-palette-modal');
+      const palette = page.getByRole('dialog', { name: '搜索', exact: true });
       await palette.waitFor();
       assert.equal(await palette.locator('input').evaluate((field) => field === document.activeElement), false);
       assert.equal(await auditKeyboardFields(palette, 'global-search' + path), 1);

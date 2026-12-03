@@ -26,6 +26,7 @@ interface MobilePanelSurfaceProps {
   scrollKey?: string;
   id?: string;
   backPriority?: number;
+  backLabel?: string;
   nestedPage?: boolean;
   telegramBack?: boolean;
   bottomBack?: boolean;
@@ -45,6 +46,7 @@ export default function MobilePanelSurface({
   scrollKey,
   id,
   backPriority = mode === 'screen' ? 1 : 2,
+  backLabel,
   nestedPage = false,
   telegramBack = true,
   bottomBack = false,
@@ -185,7 +187,7 @@ export default function MobilePanelSurface({
                 <button
                   type="button"
                   className="vela-mobile-panel-back"
-                  aria-label={t('close')}
+                  aria-label={backLabel ?? t('close')}
                   disabled={closeDisabled}
                   onMouseDown={(event) => {
                     if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
@@ -193,6 +195,7 @@ export default function MobilePanelSurface({
                   onClick={close}
                 >
                   <LeftOutlined aria-hidden />
+                  {backLabel}
                 </button>
               )}
               <h1 id={headingId}>{title}</h1>

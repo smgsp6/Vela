@@ -614,39 +614,92 @@ body.dark .sidebar-command-trigger:hover .sidebar-command-kbd {
   color: #ffffff;
 }
 
-.command-palette-dismiss {
-  display: none;
+/* Mobile search uses the Vela panel surface and list controls. */
+.vela-global-search .vela-mobile-panel-heading .vela-mobile-panel-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 15px;
 }
 
-@media (max-width: 768px) {
-  body:not(:has(.api-docs-page)) .command-palette-header {
-    padding: 8px 12px;
-    gap: 8px;
-  }
+.vela-global-search-field {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+  min-block-size: var(--vela-list-row);
+  margin: 12px 12px 0;
+  padding-inline: 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 16px;
+  background: var(--vi-surface);
+}
 
-  body:not(:has(.api-docs-page)) .command-palette-search-icon {
-    color: var(--vi-muted);
-    font-size: 18px;
-    width: 24px;
-  }
+.vela-global-search-field:focus-within {
+  border-color: var(--vi-focus);
+}
 
-  body:not(:has(.api-docs-page)) .command-palette-input {
-    min-width: 0;
-  }
+.vela-global-search-field .command-palette-search-icon,
+.vela-global-search-field .command-palette-input::placeholder {
+  color: var(--vi-muted);
+}
 
-  body:not(:has(.api-docs-page)) .command-palette-dismiss {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
-    border: 1px solid var(--vi-border);
-    border-radius: 50%;
-    background: var(--vi-surface);
-    color: var(--vi-text);
-  }
+.vela-global-search-field .command-palette-input {
+  min-inline-size: 0;
+  color: var(--vi-text);
+  font-size: var(--vela-list-font);
+}
 
-  body:not(:has(.api-docs-page)) .command-palette-footer {
-    display: none;
-  }
+.vela-global-search .vela-mobile-panel-scroll {
+  padding-block-end: max(12px, var(--vela-overlay-safe-bottom, 0px));
+  touch-action: pan-y;
+}
+
+.vela-global-search .command-palette-group-title {
+  margin-block: 12px 4px;
+  padding-inline: 12px;
+  color: var(--vi-muted);
+  font-size: 13px;
+}
+
+.vela-global-search .command-palette-group:first-child .command-palette-group-title {
+  margin-block-start: 0;
+}
+
+.vela-global-search .command-palette-item {
+  box-sizing: border-box;
+  min-block-size: var(--vela-list-row);
+  padding-inline: 12px;
+  border: 1px solid var(--vi-border);
+  border-radius: 14px;
+  background: var(--vi-surface);
+}
+
+.vela-global-search .command-palette-group + .command-palette-group {
+  margin-block-start: 4px;
+}
+
+.vela-global-search .command-palette-item:has(.command-palette-item-subtitle) {
+  min-block-size: var(--vela-list-detail-row);
+}
+
+.vela-global-search .command-palette-item:is(:active, :focus-visible) {
+  background: var(--vi-raised);
+}
+
+.vela-global-search .command-palette-item-title {
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-global-search .command-palette-item-subtitle {
+  color: var(--vi-muted);
+  font-size: 15px;
+}
+
+.vela-global-search .command-palette-action-btn {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  color: var(--vi-text);
 }

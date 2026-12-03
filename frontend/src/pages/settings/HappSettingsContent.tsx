@@ -14,19 +14,16 @@ import type { AllSetting } from '@/models/setting';
 import { SettingListItem } from '@/components/ui';
 import { buildHappPresetDeeplink } from './happPresets';
 import HappRoutingEditorModal from './HappRoutingEditorModal';
-import { catTabLabel } from './catTabLabel';
 
 interface HappSettingsContentProps {
   allSetting: AllSetting;
   updateSetting: (patch: Partial<AllSetting>) => void;
-  isMobile: boolean;
   remoteSourceBadge: (val: string) => React.ReactNode;
 }
 
 export default function HappSettingsContent({
   allSetting,
   updateSetting,
-  isMobile,
   remoteSourceBadge,
 }: HappSettingsContentProps) {
   const { t } = useTranslation();
@@ -81,11 +78,8 @@ export default function HappSettingsContent({
         items={[
           {
             key: 'routing',
-            label: catTabLabel(
-              <BranchesOutlined aria-hidden />,
-              t('pages.settings.subHappGroupRouting'),
-              isMobile,
-            ),
+            icon: <BranchesOutlined aria-hidden />,
+            label: t('pages.settings.subHappGroupRouting'),
             children: (
               <>
                 <SettingListItem
@@ -183,11 +177,8 @@ export default function HappSettingsContent({
           },
           {
             key: 'appearance',
-            label: catTabLabel(
-              <DesktopOutlined aria-hidden />,
-              t('pages.settings.subHappGroupThemes'),
-              isMobile,
-            ),
+            icon: <DesktopOutlined aria-hidden />,
+            label: t('pages.settings.subHappGroupThemes'),
             children: (
               <>
                 <SettingListItem
@@ -328,11 +319,8 @@ export default function HappSettingsContent({
           },
           {
             key: 'network',
-            label: catTabLabel(
-              <ThunderboltOutlined aria-hidden />,
-              t('pages.settings.subHappGroupNetwork'),
-              isMobile,
-            ),
+            icon: <ThunderboltOutlined aria-hidden />,
+            label: t('pages.settings.subHappGroupNetwork'),
             children: (
               <>
                 <SettingListItem
@@ -495,11 +483,8 @@ export default function HappSettingsContent({
           },
           {
             key: 'failover',
-            label: catTabLabel(
-              <CloudSyncOutlined aria-hidden />,
-              t('pages.settings.subHappGroupFailover'),
-              isMobile,
-            ),
+            icon: <CloudSyncOutlined aria-hidden />,
+            label: t('pages.settings.subHappGroupFailover'),
             children: (
               <>
                 <SettingListItem

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { CheckOutlined } from '@ant-design/icons';
+import { CheckOutlined, ReloadOutlined, TagsOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 
 import { ClientMobileEntry, ClientMobileGroup, ClientMobileTraffic } from '@/components/clients/ClientMobileCards';
@@ -40,7 +40,7 @@ export function GroupMobileDirectory({
         {loading ? <PanelLoading /> : error ? (
           <ClientMobileGroup>
             <p className="vela-group-mobile-note" role="alert">{error}</p>
-            <ClientMobileEntry next={false} onClick={retry}>{t('refresh')}</ClientMobileEntry>
+            <ClientMobileEntry icon={<ReloadOutlined />} next={false} onClick={retry}>{t('refresh')}</ClientMobileEntry>
           </ClientMobileGroup>
         ) : (
           <>
@@ -54,7 +54,7 @@ export function GroupMobileDirectory({
             </ClientMobileGroup>
             {groups.length ? groups.map((group) => (
               <ClientMobileGroup key={group.name}>
-                <ClientMobileEntry onClick={() => onSelect(group)}
+                <ClientMobileEntry icon={<TagsOutlined />} onClick={() => onSelect(group)}
                   detail={`${t('pages.groups.clientCount')} ${group.clientCount}`}>
                   {group.name}
                 </ClientMobileEntry>

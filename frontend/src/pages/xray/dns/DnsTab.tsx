@@ -32,7 +32,6 @@ import { onNumber } from '@/utils/onNumber';
 import { SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePointerRowReorder } from '@/hooks/usePointerRowReorder';
-import { catTabLabel } from '@/pages/settings/catTabLabel';
 import DnsServerModal from './DnsServerModal';
 import DnsHostsMobileScreen from './DnsHostsMobileScreen';
 import type { DnsServerValue } from './DnsServerModal';
@@ -287,11 +286,8 @@ export default function DnsTab({
     const out = [
       {
         key: '1',
-        label: catTabLabel(
-          <SettingOutlined aria-hidden />,
-          t('pages.xray.generalConfigs'),
-          isMobile,
-        ),
+        icon: <SettingOutlined aria-hidden />,
+        label: t('pages.xray.generalConfigs'),
         children: (
           <>
             <SettingListItem
@@ -422,7 +418,8 @@ export default function DnsTab({
     if (dnsEnabled) {
       if (!isMobile) out.push({
         key: 'hosts',
-        label: catTabLabel(<ProfileOutlined aria-hidden />, t('pages.xray.dns.hosts'), isMobile),
+        icon: <ProfileOutlined aria-hidden />,
+        label: t('pages.xray.dns.hosts'),
         children: hostsList.length === 0 ? (
             <Empty description={t('pages.xray.dns.hostsEmpty')}>
               <Button
@@ -483,7 +480,8 @@ export default function DnsTab({
 
       out.push({
         key: '2',
-        label: catTabLabel(<DatabaseOutlined aria-hidden />, 'DNS', isMobile),
+        icon: <DatabaseOutlined aria-hidden />,
+        label: 'DNS',
         children:
           dnsServers.length === 0 ? (
             <Empty description={t('emptyDnsDesc')}>
@@ -519,7 +517,7 @@ export default function DnsTab({
                 {isMobile ? (
                   <ClientMobileGroup>
                     {dnsServers.map(({ server, key }) => (
-                      <ClientMobileEntry key={key} onClick={() => setMobileServer(key)}
+                      <ClientMobileEntry key={key} icon={<DatabaseOutlined />} onClick={() => setMobileServer(key)}
                         detail={domainsFor(server)}>{addrFor(server)}</ClientMobileEntry>
                     ))}
                   </ClientMobileGroup>
@@ -543,7 +541,8 @@ export default function DnsTab({
 
       out.push({
         key: '3',
-        label: catTabLabel(<ExperimentOutlined aria-hidden />, 'Fake DNS', isMobile),
+        icon: <ExperimentOutlined aria-hidden />,
+        label: 'Fake DNS',
         children:
           fakeDnsList.length === 0 ? (
             <Empty description={t('emptyFakeDnsDesc')}>

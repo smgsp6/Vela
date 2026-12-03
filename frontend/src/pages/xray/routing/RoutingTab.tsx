@@ -15,7 +15,6 @@ import {
   UnorderedListOutlined,
 } from '@ant-design/icons';
 
-import { catTabLabel } from '@/pages/settings/catTabLabel';
 import PromptModal from '@/components/feedback/PromptModal';
 import TextModal from '@/components/feedback/TextModal';
 import { isBalancerLoopbackTag } from '../balancers/balancer-loopback';
@@ -327,7 +326,7 @@ export default function RoutingTab({
       {isMobile && (
         <div className="vela-managed-tool-entry">
           <ClientMobileGroup>
-            <ClientMobileEntry icon={<AimOutlined />} onClick={() => setTesterOpen(true)}>
+            <ClientMobileEntry icon={<AimOutlined aria-hidden />} onClick={() => setTesterOpen(true)}>
               {t('pages.xray.routeTester')}
             </ClientMobileEntry>
           </ClientMobileGroup>
@@ -338,11 +337,8 @@ export default function RoutingTab({
         items={[
           {
             key: 'basic',
-            label: catTabLabel(
-              <ControlOutlined aria-hidden />,
-              t('pages.xray.basicRouting'),
-              isMobile,
-            ),
+            icon: <ControlOutlined aria-hidden />,
+            label: t('pages.xray.basicRouting'),
             children: (
               <RoutingBasic
                 templateSettings={templateSettings}
@@ -352,11 +348,8 @@ export default function RoutingTab({
           },
           {
             key: 'rules',
-            label: catTabLabel(
-              <UnorderedListOutlined aria-hidden />,
-              t('pages.xray.Routings'),
-              isMobile,
-            ),
+            icon: <UnorderedListOutlined aria-hidden />,
+            label: t('pages.xray.Routings'),
             children: (
               <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                 {isMobile ? (
@@ -438,7 +431,8 @@ export default function RoutingTab({
           },
           ...(!isMobile ? [{
             key: 'tester',
-            label: catTabLabel(<AimOutlined aria-hidden />, t('pages.xray.routeTester'), false),
+            icon: <AimOutlined aria-hidden />,
+            label: t('pages.xray.routeTester'),
             children: <RouteTester inboundTags={inboundTagOptions} />,
           }] : []),
         ]}

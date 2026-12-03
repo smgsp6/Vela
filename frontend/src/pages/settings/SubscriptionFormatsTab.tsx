@@ -18,7 +18,6 @@ import { SettingListItem } from '@/components/ui';
 import { ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import { GoRegexInput, selectTagRender } from '@/components/form';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from './catTabLabel';
 import { sanitizePath, normalizePath } from './uriPath';
 import { remoteSourceBadge } from './subscriptionShared';
 import SubJsonFinalMaskForm from './SubJsonFinalMaskForm';
@@ -171,11 +170,8 @@ export default function SubscriptionFormatsTab({
       items={[
         {
           key: '1',
-          label: catTabLabel(
-            <SettingOutlined aria-hidden />,
-            t('pages.settings.panelSettings'),
-            isMobile,
-          ),
+          icon: <SettingOutlined aria-hidden />,
+          label: t('pages.settings.panelSettings'),
           children: (
             <div className={isMobile ? 'vela-client-mobile-stack' : 'subscription-format-sections'}>
               {isMobile && !allSetting.subJsonEnable && !allSetting.subClashEnable && (
@@ -346,11 +342,8 @@ export default function SubscriptionFormatsTab({
         },
         {
           key: '2',
-          label: catTabLabel(
-            <RocketOutlined aria-hidden />,
-            t('pages.settings.subFormats.finalMask'),
-            isMobile,
-          ),
+          icon: <RocketOutlined aria-hidden />,
+          label: t('pages.settings.subFormats.finalMask'),
           children: (
             <>
               <SettingListItem
@@ -367,7 +360,8 @@ export default function SubscriptionFormatsTab({
         },
         {
           key: '3',
-          label: catTabLabel(<PartitionOutlined aria-hidden />, t('pages.settings.mux'), isMobile),
+          icon: <PartitionOutlined aria-hidden />,
+          label: t('pages.settings.mux'),
           children: (
             <>
               <SettingListItem
@@ -422,7 +416,8 @@ export default function SubscriptionFormatsTab({
         },
         {
           key: '4',
-          label: catTabLabel(<SendOutlined aria-hidden />, t('pages.settings.direct'), isMobile),
+          icon: <SendOutlined aria-hidden />,
+          label: t('pages.settings.direct'),
           children: (
             <>
               <SettingListItem
@@ -473,7 +468,8 @@ export default function SubscriptionFormatsTab({
         },
         {
           key: '5',
-          label: catTabLabel(<StopOutlined aria-hidden />, t('pages.settings.block'), isMobile),
+          icon: <StopOutlined aria-hidden />,
+          label: t('pages.settings.block'),
           children: (
             <>
               <SettingListItem

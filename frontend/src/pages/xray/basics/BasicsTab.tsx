@@ -17,7 +17,6 @@ import { OutboundDomainStrategies } from '@/schemas/primitives';
 import { HappyEyeballsSchema } from '@/schemas/protocols/stream/sockopt';
 import { SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from '@/pages/settings/catTabLabel';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import type { XraySettingsValue, SetTemplate } from '@/hooks/useXraySetting';
 import './BasicsTab.css';
@@ -174,7 +173,8 @@ export default function BasicsTab({
   const items = [
     {
       key: '1',
-      label: catTabLabel(<SettingOutlined aria-hidden />, t('pages.xray.generalConfigs'), isMobile),
+      icon: <SettingOutlined aria-hidden />,
+      label: t('pages.xray.generalConfigs'),
       children: (
         <>
           <Alert
@@ -302,7 +302,8 @@ export default function BasicsTab({
     },
     {
       key: '2',
-      label: catTabLabel(<BarChartOutlined aria-hidden />, t('pages.xray.statistics'), isMobile),
+      icon: <BarChartOutlined aria-hidden />,
+      label: t('pages.xray.statistics'),
       children: (
         <>
           {[
@@ -357,11 +358,8 @@ export default function BasicsTab({
     },
     {
       key: 'connection',
-      label: catTabLabel(
-        <ClockCircleOutlined aria-hidden />,
-        t('pages.xray.connectionLimits'),
-        isMobile,
-      ),
+      icon: <ClockCircleOutlined aria-hidden />,
+      label: t('pages.xray.connectionLimits'),
       children: (
         <>
           <Alert
@@ -405,7 +403,8 @@ export default function BasicsTab({
     },
     {
       key: '3',
-      label: catTabLabel(<FileTextOutlined aria-hidden />, t('pages.xray.logConfigs'), isMobile),
+      icon: <FileTextOutlined aria-hidden />,
+      label: t('pages.xray.logConfigs'),
       children: (
         <>
           <Alert
@@ -511,11 +510,8 @@ export default function BasicsTab({
     },
     {
       key: 'reset',
-      label: catTabLabel(
-        <ReloadOutlined aria-hidden />,
-        t('pages.settings.resetDefaultConfig'),
-        isMobile,
-      ),
+      icon: <ReloadOutlined aria-hidden />,
+      label: t('pages.settings.resetDefaultConfig'),
       children: isMobile ? (
         <ClientMobileGroup>
           <ClientMobileEntry icon={<ReloadOutlined />} danger next={false}

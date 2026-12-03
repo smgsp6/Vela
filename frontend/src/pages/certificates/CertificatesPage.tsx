@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { SafetyCertificateOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, ConfigProvider, Form, Input, Layout, Skeleton } from 'antd';
 import { useTranslation } from 'react-i18next';
 
@@ -187,10 +187,10 @@ export default function CertificatesPage() {
                 {certificates.isLoading ? <PanelLoading /> : certificates.error ? (
                   <>
                     <p className="vela-management-note" role="alert">{certificates.error.message}</p>
-                    <ClientMobileEntry next={false} onClick={() => void certificates.refetch()}>{t('refresh')}</ClientMobileEntry>
+                    <ClientMobileEntry icon={<ReloadOutlined />} next={false} onClick={() => void certificates.refetch()}>{t('refresh')}</ClientMobileEntry>
                   </>
                 ) : certificates.data?.length ? certificates.data.map(({ domain, state, expiresAt }) => (
-                  <ClientMobileEntry key={domain}
+                  <ClientMobileEntry key={domain} icon={<SafetyCertificateOutlined />}
                     detail={expiresAt
                       ? `${t('pages.certificates.expires')} ${expirationTime.format(new Date(expiresAt))}`
                       : certificateStates.has(state) ? t(`pages.certificates.${state}`) : state}
