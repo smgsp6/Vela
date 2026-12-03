@@ -210,8 +210,8 @@ try {
     const informationBlue = theme === 'dark' ? 'rgb(138, 170, 199)' : 'rgb(80, 106, 128)';
     const panelLink = await homeScroll.evaluate((scroll) => getComputedStyle(scroll).getPropertyValue('--ant-color-link').trim());
     assert.equal(panelLink, theme === 'dark' ? '#58a6ff' : '#245e94');
-    const panelColors = await homeScroll.evaluate((scroll) => {
-      const appearance = getComputedStyle(scroll);
+    const panelColors = await page.evaluate(() => {
+      const appearance = getComputedStyle(document.documentElement);
       return ['--vi-selected', '--vi-focus'].map((name) => appearance.getPropertyValue(name).trim());
     });
     const panelSelection = theme === 'dark' ? '#58a6ff' : '#68418f';
