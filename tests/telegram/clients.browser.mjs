@@ -747,7 +747,7 @@ try {
     const profile = surface.locator('[data-client-profile="overview"]');
     await assertMobilePage(profile);
     const quotaValues = profile.locator('.vela-client-mobile-group').filter({
-      has: profile.locator('.vela-client-mobile-traffic'),
+      has: page.locator('.vela-client-mobile-traffic'),
     }).locator('.vela-client-mobile-value');
     assert.deepEqual(await quotaValues.evaluateAll((rows) => rows.map((row) =>
       [...row.children].map((part) => part.textContent.trim()))), [
