@@ -1,6 +1,10 @@
 import hashlib
 import importlib.util
+import io
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -12,6 +16,9 @@ module = Path(__file__).resolve().parents[2] / "scripts" / "vela-install.py"
 spec = importlib.util.spec_from_file_location("vela_install", module)
 install = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(install)
+maintenance_spec = importlib.util.spec_from_file_location("vela_maintain", module.with_name("vela-maintain.py"))
+maintain = importlib.util.module_from_spec(maintenance_spec)
+maintenance_spec.loader.exec_module(maintain)
 
 
 class CloudflareFixture:
@@ -137,6 +144,98 @@ class InstallerTests(unittest.TestCase):
         for bad in ["127.0.0.1", "https://vela.example.test", "vela.example.test:443", "vela.example.test/foo"]:
             with self.assertRaises(install.SetupError):
                 install.checked_hostname(bad)
+
+    def test_help_and_argument_errors_are_chinese_in_default_terminal(self):
+        env = {**os.environ, "LC_ALL": "C"}
+        help_result = subprocess.run([sys.executable, str(module), "--help"],
+                                     capture_output=True, text=True, env=env, check=True)
+        self.assertIn("用法：", help_result.stdout)
+        self.assertIn("安装选项", help_result.stdout)
+        self.assertNotIn("usage:", help_result.stdout)
+        invalid = subprocess.run([sys.executable, str(module), "--access", "synthetic-invalid-value"],
+                                 capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(invalid.returncode, 2)
+        self.assertIn("安装参数有误", invalid.stderr)
+        self.assertNotIn("synthetic-invalid-value", invalid.stderr)
+        self.assertNotIn("invalid choice", invalid.stderr)
+
+    def test_interactive_menu_selects_either_access_mode(self):
+        self.enterContext(patch.object(install.os, "geteuid", return_value=0))
+        self.enterContext(patch.object(install.platform, "system", return_value="Linux"))
+        self.enterContext(patch.object(install.sys.stdin, "isatty", return_value=True))
+        self.enterContext(patch.object(install, "INSTALL_RUNTIME", self.state))
+        self.enterContext(patch.object(install, "secure_dir"))
+        connect = self.enterContext(patch.object(install, "connect", return_value=0))
+        for selection, mode, preparation in [
+            (["9", ""], "tunnel", "编辑该区域 DNS"),
+            (["2"], "reverse-proxy", "本机可对公网提供 HTTP 和 HTTPS"),
+        ]:
+            with self.subTest(mode=mode), patch("builtins.input", side_effect=selection) as prompt, \
+                    patch.object(install.sys, "stdout", new_callable=io.StringIO) as stdout:
+                self.assertEqual(install.setup(["--hostname", "vela.example.test"]), 0)
+                self.assertEqual(prompt.call_count, len(selection))
+                self.assertEqual(connect.call_args.args[0].access, mode)
+                self.assertEqual(connect.call_args.args[1], "vela.example.test")
+                self.assertIn("选择 Telegram 小程序的接入方式", stdout.getvalue())
+                self.assertIn(preparation, stdout.getvalue())
+        with patch("builtins.input") as prompt, patch.object(install.sys, "stdout", new_callable=io.StringIO):
+            self.assertEqual(install.setup(["--access", "tunnel", "--hostname", "vela.example.test"]), 0)
+            prompt.assert_not_called()
+
+    def test_launcher_reports_missing_files_in_chinese(self):
+        launcher = module.with_name("vela-install-launcher.sh")
+        result = subprocess.run(["bash", str(launcher)], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Vela 安装包不完整", result.stderr)
+
+    def test_token_input_aborts_instead_of_echoing(self):
+        import warnings
+
+        with patch.object(install.getpass, "getpass", side_effect=lambda _prompt: warnings.warn(
+                "test warning", install.getpass.GetPassWarning)):
+            with self.assertRaisesRegex(install.SetupError, "无法隐藏令牌输入"):
+                install.read_hidden("合成输入提示：")
+
+    def test_maintenance_menu_preserves_existing_unrelated_file(self):
+        with patch.object(install, "PANEL_DIR", self.state):
+            menu = self.state / "vela"
+            install.install_maintenance_menu(b"fixture")
+            install.install_maintenance_menu(b"fixture")
+            with self.assertRaisesRegex(install.SetupError, "路径已被其他文件占用"):
+                install.install_maintenance_menu(b"other")
+            self.assertEqual(menu.read_bytes(), b"fixture")
+            self.assertEqual(menu.stat().st_mode & 0o777, 0o755)
+
+    def test_chinese_maintenance_menu_dispatches_only_vela_unit_actions(self):
+        self.enterContext(patch.object(maintain.platform, "system", return_value="Linux"))
+        self.enterContext(patch.object(maintain.os, "geteuid", return_value=0))
+        self.enterContext(patch.object(maintain.sys.stdin, "isatty", return_value=True))
+        self.enterContext(patch.object(maintain, "verify_service", return_value="dev+vela-test"))
+        properties = {"ActiveState": "active", "UnitFileState": "enabled"}
+        self.enterContext(patch.object(maintain, "service_property", side_effect=properties.__getitem__))
+        action = self.enterContext(patch.object(maintain, "command"))
+        with patch("builtins.input", side_effect=["28", "2", "6", "8", "0"]), \
+                patch.object(maintain.sys, "stdout", new_callable=io.StringIO) as stdout:
+            maintain.run_menu()
+        self.assertIn("查看当前设置", stdout.getvalue())
+        self.assertIn("请输入菜单中显示的序号", stdout.getvalue())
+        self.assertIn("运行状态：正在运行", stdout.getvalue())
+        self.assertIn("开机启动：已开启", stdout.getvalue())
+        self.assertEqual([call.args for call in action.call_args_list], [
+            (maintain.SYSTEMCTL, "kill", "--kill-who=main", "--signal=USR1", maintain.SERVICE),
+            (maintain.SYSTEMCTL, "enable", maintain.SERVICE),
+        ])
+
+    def test_service_verification_refuses_upstream_binary(self):
+        self.enterContext(patch.object(maintain.Path, "lstat", return_value=SimpleNamespace(st_uid=0, st_mode=0o755)))
+        self.enterContext(patch.object(maintain.Path, "is_symlink", return_value=False))
+        self.enterContext(patch.object(maintain.Path, "is_file", return_value=True))
+        self.enterContext(patch.object(maintain.Path, "is_dir", return_value=True))
+        self.enterContext(patch.object(maintain, "service_property", return_value=f"{{ path={maintain.PROGRAM} ; }}"))
+        action = self.enterContext(patch.object(maintain, "command", return_value="3.4.0"))
+        with self.assertRaisesRegex(maintain.MaintenanceError, "未识别为 Vela"):
+            maintain.verify_service()
+        action.assert_called_once_with(str(maintain.PROGRAM), "-v")
 
 
 if __name__ == "__main__":

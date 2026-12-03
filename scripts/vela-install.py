@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install Vela access using a Cloudflare Tunnel or Caddy reverse proxy."""
+"""安装 Vela，或为已有 Vela 配置 Telegram 小程序接入。"""
 
 import argparse
 import fcntl
@@ -20,6 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import warnings
 import zipfile
 from pathlib import Path
 
@@ -55,6 +56,19 @@ CF_API = "https://api.cloudflare.com/client/v4"
 
 class SetupError(Exception):
     pass
+
+
+class InstallerArgumentParser(argparse.ArgumentParser):
+    def format_usage(self):
+        return f"用法：{self.prog} [选项]\n"
+
+    def format_help(self):
+        return self.format_usage() + "\n" + super().format_help()
+
+    def error(self, _message):
+        # argparse can quote an entire invalid argument. Keep error output
+        # localized and avoid echoing anything a user pasted by mistake.
+        self.exit(2, self.format_usage() + "安装参数有误，请用 --help 查看中文说明。\n")
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -161,7 +175,7 @@ def checked_hostname(value):
     if len(hostname) > 253 or len(parts) < 3 or not all(HOST_LABEL.fullmatch(p) for p in parts):
         raise SetupError("请输入小程序域名，例如 vela.example.com")
     if not parts[-1][0].isalpha():
-        raise SetupError("请输入域名，域名需要处于 Cloudflare 托管区域")
+        raise SetupError("小程序入口需要使用域名。")
     return hostname
 
 
@@ -367,8 +381,17 @@ def telegram_request(token, method, body=None):
     return result["result"]
 
 
+def read_hidden(prompt):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        try:
+            return getpass.getpass(prompt).strip()
+        except getpass.GetPassWarning:
+            raise SetupError("当前终端无法隐藏令牌输入，请使用支持隐藏输入的终端重试。") from None
+
+
 def read_bot_settings():
-    token = getpass.getpass("Telegram 机器人令牌（隐藏输入）：").strip()
+    token = read_hidden("Telegram 机器人令牌（隐藏输入）：")
     admins = input("Telegram 管理员数字 ID（多个用逗号分隔）：").replace(" ", "")
     if not re.fullmatch(r"[0-9]{5,20}:[A-Za-z0-9_-]{20,100}", token):
         raise SetupError("Telegram 机器人令牌格式不正确")
@@ -376,6 +399,14 @@ def read_bot_settings():
         raise SetupError("请输入有效的管理员数字 ID")
     telegram_request(token, "getMe")
     return token, admins
+
+
+def install_maintenance_menu(content):
+    menu = PANEL_DIR / "vela"
+    if menu.is_symlink() or (menu.exists() and (not menu.is_file() or menu.read_bytes() != content)):
+        raise SetupError("Vela 维护菜单的安装路径已被其他文件占用。")
+    if not menu.exists():
+        write_file(menu, content, 0o755)
 
 
 def fresh_panel(options):
@@ -386,6 +417,10 @@ def fresh_panel(options):
     panel = options.vela_binary.read_bytes()
     if hashlib.sha256(panel).hexdigest() != options.vela_sha256:
         raise SetupError("Vela 程序校验失败")
+    maintenance = Path(__file__).with_name("vela-maintain.py")
+    if not maintenance.is_file() or maintenance.is_symlink():
+        raise SetupError("缺少 Vela 维护菜单文件，请完整解压安装包。")
+    maintenance_content = maintenance.read_bytes()
     arch = platform.machine()
     if arch not in XRAY_ASSETS:
         raise SetupError("此安装包只支持 Linux x86_64 和 arm64")
@@ -395,6 +430,7 @@ def fresh_panel(options):
                  "path": options.path, "access": options.access}
     if marker.is_file() and not marker.is_symlink() and json.loads(marker.read_bytes()) == selection:
         if file_digest(PANEL_DIR / "x-ui") == options.vela_sha256:
+            install_maintenance_menu(maintenance_content)
             return
     paths_to_check = (PANEL_DIR, PANEL_DATA, PANEL_CONFIG, Path("/etc/x-ui/x-ui.db"),
                       *(UNIT_DIR / unit for unit in unit_names))
@@ -428,6 +464,7 @@ def fresh_panel(options):
         os.chown(xray_dir, user.pw_uid, group.gr_gid)
         binary = PANEL_DIR / "x-ui"
         write_file(binary, panel, mode=0o755)
+        install_maintenance_menu(maintenance_content)
         for name, blob in assets.items():
             target = xray_dir / (f"xray-linux-{ASSETS[arch][0]}" if name == "xray" else name)
             write_file(target, blob, 0o755 if name == "xray" else 0o644)
@@ -544,15 +581,36 @@ def current_bot_token():
                 return token
     raise SetupError("HTTPS 已配置，Vela 服务尚未配置 Telegram 机器人")
 
-def setup():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--access", choices=("tunnel", "reverse-proxy"), default="tunnel")
-    parser.add_argument("--vela-binary", type=Path, help="新机安装用的已验证 Vela 发布版程序")
-    parser.add_argument("--vela-sha256", help="Vela 发布版程序的固定 SHA-256")
-    parser.add_argument("--hostname", help="小程序对外使用的域名")
-    parser.add_argument("--port", type=int, default=2053, help="现有 Vela 监听的本机端口")
-    parser.add_argument("--path", default="/", help="现有 Vela 面板路径")
-    args = parser.parse_args()
+
+def select_access():
+    print("选择 Telegram 小程序的接入方式")
+    print("  1. Cloudflare 隧道（默认）")
+    print("  2. 本机 HTTPS 反向代理（Caddy）")
+    while True:
+        selected = input("请输入序号 [1]：").strip()
+        if selected in ("", "1"):
+            return "tunnel"
+        if selected == "2":
+            return "reverse-proxy"
+        print("请输入 1 或 2。")
+
+
+def setup(argv=None):
+    parser = InstallerArgumentParser(
+        description=__doc__, add_help=False, usage=argparse.SUPPRESS, allow_abbrev=False,
+        formatter_class=lambda prog: argparse.HelpFormatter(prog, max_help_position=8),
+        epilog="打开维护菜单可运行 sudo bash ./install.sh --maintenance。",
+    )
+    options = parser.add_argument_group("安装选项")
+    options.add_argument("-h", "--help", action="help", help="显示中文帮助并退出")
+    options.add_argument("--access", choices=("tunnel", "reverse-proxy"), metavar="方式",
+                         help="用 tunnel 选择 Cloudflare 隧道，用 reverse-proxy 选择本机反向代理。省略时显示选择菜单")
+    options.add_argument("--vela-binary", type=Path, metavar="文件路径", help="新机安装用的已验证 Vela 发布版程序")
+    options.add_argument("--vela-sha256", metavar="校验值", help="Vela 发布版程序的固定 SHA-256")
+    options.add_argument("--hostname", metavar="域名", help="小程序对外使用的域名")
+    options.add_argument("--port", type=int, default=2053, metavar="端口", help="Vela 监听的本机端口，默认 2053")
+    options.add_argument("--path", default="/", metavar="访问路径", help="Vela 面板访问路径，默认 /。首尾都须为斜线")
+    args = parser.parse_args(argv)
     if os.geteuid() != 0 or platform.system() != "Linux":
         raise SetupError("请在 Linux VPS 的 root 终端运行")
     if not sys.stdin.isatty():
@@ -560,12 +618,23 @@ def setup():
     if (not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*", args.path) or
             len(args.path) > 256):
         raise SetupError("面板路径应以斜线开头和结尾")
-    hostname = checked_hostname(args.hostname or input("小程序域名："))
+    print("Vela 小程序安装" if args.vela_binary else "Vela 小程序接入设置")
+    if args.access is None:
+        args.access = select_access()
     if not 1 <= args.port <= 65535 or (args.access == "reverse-proxy" and args.port in (80, 443, 8053)):
         raise SetupError("本机面板端口不符合接入要求")
+    if args.access == "tunnel":
+        print("请准备 Cloudflare 托管的域名，以及能管理隧道、读取目标区域并编辑该区域 DNS 的 API 令牌。")
+    else:
+        print("请准备已配置 DNS 的小程序域名，并确保本机可对公网提供 HTTP 和 HTTPS。")
+    hostname = checked_hostname(args.hostname or input("小程序入口域名："))
+    print(f"本机监听端口：{args.port}。面板访问路径：{args.path}。")
     secure_dir(INSTALL_RUNTIME)
     with (INSTALL_RUNTIME / "install.lock").open("a") as install_lock:
-        fcntl.flock(install_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        try:
+            fcntl.flock(install_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SetupError("已有安装正在运行，请等待完成后再试。") from None
         return connect(args, hostname)
 
 
@@ -585,26 +654,33 @@ def wait_for_local_panel(options):
 def connect(args, hostname):
     api = None
     if args.access == "tunnel":
-        token = getpass.getpass("Cloudflare API 令牌（隐藏输入）：").strip()
+        token = read_hidden("Cloudflare API 令牌（隐藏输入）：")
         if not re.fullmatch(r"[A-Za-z0-9_-]{20,256}", token):
             raise SetupError("Cloudflare API 令牌格式不正确")
         api = Cloudflare(token)
         zone = api.zone(hostname)
     if args.vela_binary:
+        print(f"正在安装 Vela，程序目录：{PANEL_DIR}。配置目录：{PANEL_CONFIG}。")
         fresh_panel(args)
+    print("正在核对本机 Vela 服务。")
     origin = wait_for_local_panel(args)
     if api is not None:
+        print("正在配置 Cloudflare 隧道和 DNS。")
         secure_dir(STATE)
         install_binary()
         url = provision(api, hostname, origin, zone) + args.path
     else:
+        print("正在配置本机 HTTPS 反向代理。")
         url = install_caddy(hostname, origin) + args.path
+    print("正在验证公网 HTTPS 并设置 Telegram 小程序入口。")
     for attempt in range(12):
         try:
             if is_vela_page(http_body(url)):
                 telegram_request(current_bot_token(), "setChatMenuButton",
                                  {"menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}}})
                 print(f"小程序 HTTPS 入口和 Telegram 菜单已配置：{url}")
+                if args.vela_binary:
+                    print(f"本机维护菜单：sudo {PANEL_DIR / 'vela'}")
                 return 0
         except (OSError, ValueError):
             pass
@@ -620,5 +696,8 @@ if __name__ == "__main__":
         sys.exit(setup())
     except SetupError as error:
         sys.exit(str(error))
+    except (EOFError, KeyboardInterrupt):
+        print("\n安装已中止。", file=sys.stderr)
+        sys.exit(130)
     except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
-        sys.exit("安装未完成。请核对 VPS 权限、systemd 状态和 Cloudflare 资源，修复后重跑。")
+        sys.exit("安装未完成。请核对服务器权限、系统服务和接入配置，修复后重跑。")
