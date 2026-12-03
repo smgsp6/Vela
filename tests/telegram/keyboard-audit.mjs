@@ -9,6 +9,7 @@ const editable = [
 
 export async function auditKeyboardFields(scope, label) {
   await scope.evaluate(async (surface) => {
+    await document.fonts.ready;
     await Promise.allSettled(surface.getAnimations({ subtree: true })
       .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
       .map((animation) => animation.finished));

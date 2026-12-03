@@ -1,9 +1,10 @@
 import FormSelect from '@/components/form/FormSelect';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import ManagementTabs from '@/components/form/ManagementTabs';
 import { useCallback } from 'react';
 import { onNumber } from '@/utils/onNumber';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Input, InputNumber, Modal, Space, Switch, } from 'antd';
+import { Alert, Button, Input, InputNumber, Modal, Space, Switch, message } from 'antd';
 import {
   BarChartOutlined,
   ClockCircleOutlined,
@@ -18,7 +19,6 @@ import { SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { catTabLabel } from '@/pages/settings/catTabLabel';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
-import { message } from 'antd';
 import type { XraySettingsValue, SetTemplate } from '@/hooks/useXraySetting';
 import './BasicsTab.css';
 
@@ -516,7 +516,14 @@ export default function BasicsTab({
         t('pages.settings.resetDefaultConfig'),
         isMobile,
       ),
-      children: (
+      children: isMobile ? (
+        <ClientMobileGroup>
+          <ClientMobileEntry icon={<ReloadOutlined />} danger next={false}
+            onClick={confirmResetDefault}>
+            {t('pages.settings.resetDefaultConfig')}
+          </ClientMobileEntry>
+        </ClientMobileGroup>
+      ) : (
         <Space style={{ padding: '0 20px' }}>
           <Button
             type="primary"

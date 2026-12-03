@@ -1120,6 +1120,8 @@ try {
     assert.equal(await routeTester.getByRole('textbox').inputValue(), 'fixture.example.invalid');
     await routeTester.getByRole('button', { name: '测试路由', exact: true }).tap();
     await routeTester.getByText('fixture-outbound', { exact: true }).waitFor();
+    await capture('management-routing-test-result');
+    await routeTester.evaluate((panel) => { panel.closest('.content-area').scrollTop = 0; });
     await capture('management-routing-test');
 
     await page.goto(origin + '/panel/xray#dns');
