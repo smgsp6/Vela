@@ -820,8 +820,8 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
 }
 
 .vela-client-inline-choices .vela-client-mobile-entry[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--vi-meter) 22%, var(--vi-surface));
-  box-shadow: inset 3px 0 var(--vi-meter);
+  background: color-mix(in srgb, var(--vi-text) 14%, var(--vi-surface));
+  box-shadow: inset 3px 0 var(--vi-text);
 }
 
 .vela-client-inbound-indicator {
@@ -835,8 +835,8 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
 }
 
 .vela-client-inline-choices [aria-pressed='true'] .vela-client-inbound-indicator {
-  border-color: var(--vi-meter);
-  background: var(--vi-meter);
+  border-color: var(--vi-text);
+  background: var(--vi-text);
   color: var(--vi-surface);
 }
 
