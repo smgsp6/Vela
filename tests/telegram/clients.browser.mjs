@@ -50,6 +50,8 @@ try {
     let groupAddAttempts = 0;
     let certificateAttempts = 0;
     let bbrEnabled = false;
+    let bbrPersisted = false;
+    let bbrSaveFails = false;
     let dnsSaveAttempts = 0;
     let savedDnsHosts = {};
     const certificateResponse = Promise.withResolvers();
@@ -127,8 +129,17 @@ try {
             method: 'http-01', issuer: 'Synthetic Evidence CA' }];
         }
       } else if (key === 'server/velaBbr') {
-        if (request.method() === 'POST') bbrEnabled = true;
-        obj = { available: true, enabled: bbrEnabled, persisted: bbrEnabled, algorithm: bbrEnabled ? 'bbr' : 'cubic' };
+        if (request.method() === 'POST') {
+          if (bbrSaveFails) {
+            return route.fulfill({ json: {
+              success: false, msg: ' (Vela 没有保存系统 BBR 配置的权限)',
+              obj: { available: true, enabled: true, persisted: false, algorithm: 'bbr' },
+            } });
+          }
+          bbrEnabled = true;
+          bbrPersisted = true;
+        }
+        obj = { available: true, enabled: bbrEnabled, persisted: bbrPersisted, algorithm: bbrEnabled ? 'bbr' : 'cubic' };
       } else if (key === 'hosts/list') {
         obj = [{ groupId: 'fixture-host', remark: '合成主机规则', inboundIds: [1], hosts: ['fixture.example.invalid'] }];
       } else if (key === 'hosts/raw') {
@@ -1138,6 +1149,20 @@ try {
     await bbr.getByRole('button', { name: '开启 BBR' }).tap();
     await bbr.getByText('已保存', { exact: true }).waitFor();
     await capture('management-bbr-enabled');
+    bbrPersisted = false;
+    bbrSaveFails = true;
+    await page.reload();
+    await bbr.getByText('未保存', { exact: true }).waitFor();
+    const saveBbr = bbr.getByRole('button', { name: '保存开机设置' });
+    const bootSetting = bbr.locator('.vela-client-mobile-value').filter({ hasText: '重启后保留' });
+    await saveBbr.tap();
+    await bootSetting.getByRole('alert').getByText('保存失败', { exact: true }).waitFor();
+    await bbr.getByText('已开启', { exact: true }).waitFor();
+    assert.doesNotMatch(await bbr.innerText(), /没有保存系统 BBR/);
+    await capture('management-bbr-save-failure');
+    bbrSaveFails = false;
+    await saveBbr.tap();
+    await bootSetting.getByText('已保存', { exact: true }).waitFor();
     await bbr.getByRole('button', { name: '返回', exact: true }).tap();
     await page.waitForURL((url) => url.pathname === '/panel/more');
 

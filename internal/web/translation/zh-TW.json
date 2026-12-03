@@ -11,6 +11,7 @@
     "unsaved": "未儲存",
     "enable": "開啟 BBR",
     "persist": "儲存開機設定",
+    "persistError": "儲存失敗",
     "help": "僅作用於本機的新建 TCP 連線。",
     "readError": "無法讀取 BBR 狀態",
     "enableError": "無法開啟 BBR"

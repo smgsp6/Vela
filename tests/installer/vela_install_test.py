@@ -94,6 +94,62 @@ class InstallerTests(unittest.TestCase):
         install.provision(cf, "vela.example.test", "http://127.0.0.1:2053", cf.zone)
         self.assertEqual(len([call for call in cf.calls if call[0] == "POST" and call[1].endswith("cfd_tunnel")]), 1)
 
+    def test_full_tunnel_flow_verifies_https_before_setting_the_telegram_menu(self):
+        hostname = "vela.example.test"
+        origin = "http://127.0.0.1:2053"
+        cf = CloudflareFixture()
+        zone = cf.zone
+        cf.zone = lambda _hostname: zone
+        options = SimpleNamespace(access="tunnel", vela_binary=Path("fixture"), port=2053, path="/panel/")
+        url = "https://" + hostname + options.path
+        self.enterContext(patch.object(install, "read_hidden", return_value="fixture_cloudflare_token"))
+        self.enterContext(patch.object(install, "Cloudflare", return_value=cf))
+        self.enterContext(patch.object(install, "install_binary"))
+        self.enterContext(patch.object(install, "wait_for_local_panel", return_value=origin))
+        self.enterContext(patch.object(install, "current_bot_token", return_value="fixture_bot_token"))
+        boot = self.enterContext(patch.object(install, "verify_boot_bbr"))
+        wait = self.enterContext(patch.object(install, "wait_for_public_panel", side_effect=[False, True]))
+        telegram = self.enterContext(patch.object(install, "telegram_request"))
+        panel = self.enterContext(patch.object(install, "fresh_panel"))
+        with patch.object(install.sys, "stdout", new_callable=io.StringIO), \
+                patch.object(install.sys, "stderr", new_callable=io.StringIO):
+            self.assertEqual(install.connect(options, hostname), 2)
+            telegram.assert_not_called()
+            self.assertEqual(install.connect(options, hostname), 0)
+        self.assertEqual(wait.call_args.args, (url,))
+        telegram.assert_called_once_with("fixture_bot_token", "setChatMenuButton", {
+            "menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}},
+        })
+        self.assertEqual(panel.call_count, 2)
+        self.assertEqual(boot.call_count, 2)
+        self.assertEqual(len([call for call in cf.calls if call[0] == "POST"]), 2)
+
+    def test_tunnel_preflight_checks_conflicts_before_installing_the_panel(self):
+        cf = CloudflareFixture()
+        zone = cf.zone
+        cf.zone = lambda _hostname: zone
+        cf.records = [{"type": "A", "content": "192.0.2.15"}]
+        options = SimpleNamespace(access="tunnel", vela_binary=Path("fixture"), port=2053, path="/")
+        with patch.object(install, "read_hidden", return_value="fixture_cloudflare_token"), \
+                patch.object(install, "Cloudflare", return_value=cf), \
+                patch.object(install, "fresh_panel") as panel:
+            with self.assertRaisesRegex(install.SetupError, "已有 DNS 记录"):
+                install.connect(options, "vela.example.test")
+        panel.assert_not_called()
+        self.assertEqual(cf.calls, [])
+
+    def test_bbr_boot_verification_requires_enabled_and_saved(self):
+        for persisted in (True, False):
+            self.systemctl.return_value = json.dumps({"status": {
+                "enabled": True, "persisted": persisted, "available": True,
+            }})
+            with patch.object(install.sys, "stdout", new_callable=io.StringIO) as stdout, \
+                    patch.object(install.sys, "stderr", new_callable=io.StringIO) as stderr:
+                install.verify_boot_bbr()
+                self.assertEqual("重启后保留" in stdout.getvalue(), persisted)
+                self.assertEqual("未能确认" in stderr.getvalue(), not persisted)
+        self.assertEqual(self.systemctl.call_args.args[:4], ("/usr/sbin/runuser", "-u", "vela", "--"))
+
     def test_fresh_install_rolls_back_a_failed_panel_start(self):
         root = self.state.parent
         panel = root / "panel"

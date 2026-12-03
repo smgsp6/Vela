@@ -11,6 +11,7 @@
     "unsaved": "Unsaved",
     "enable": "Enable BBR",
     "persist": "Save boot setting",
+    "persistError": "Save failed",
     "help": "Applies to new TCP connections on this server.",
     "readError": "Could not read BBR status",
     "enableError": "Could not enable BBR"

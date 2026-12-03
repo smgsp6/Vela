@@ -53,6 +53,16 @@ ID = re.compile(r"[a-f0-9]{32}")
 UUID = re.compile(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 HOST_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?")
 CF_API = "https://api.cloudflare.com/client/v4"
+PUBLIC_WAIT_SECONDS = 180
+BBR_PROBE = """import socket
+import sys
+
+with socket.socket(socket.AF_UNIX) as connection:
+    connection.settimeout(12)
+    connection.connect('/run/vela-bbr.sock')
+    with connection.makefile('rb') as result:
+        sys.stdout.buffer.write(result.readline(4096))
+"""
 
 
 class SetupError(Exception):
@@ -233,29 +243,53 @@ WantedBy=multi-user.target
 """.encode()
 
 
-def provision(api, hostname, origin, zone):
+def tunnel_selection(hostname, origin, zone):
     account, zone_id = zone["account"]["id"], zone["id"]
     if not ID.fullmatch(account) or not ID.fullmatch(zone_id):
         raise SetupError("Cloudflare 返回的区域信息无效")
-    if hostname.removesuffix("." + zone["name"]).count("."):
+    prefix, separator, suffix = hostname.rpartition("." + zone["name"])
+    if not separator or suffix or not HOST_LABEL.fullmatch(prefix):
         raise SetupError("请输入 Cloudflare 区域下的一层子域名，以便使用默认 HTTPS 证书")
 
     record_state = STATE / "setup.json"
     info = {"hostname": hostname, "origin": origin, "account": account, "zone": zone_id}
+    if STATE.exists() or STATE.is_symlink():
+        secure_dir(STATE)
+    if record_state.is_symlink():
+        raise SetupError("Tunnel 安装记录的权限不正确")
     if record_state.exists():
         saved = json.loads(record_state.read_text())
         if any(saved.get(key) != value for key, value in info.items()):
             raise SetupError("此 VPS 已有其他 Vela Tunnel 配置")
         info = saved
-    records = api.dns(zone_id, hostname)
-    tunnel_path = f"/accounts/{account}/cfd_tunnel"
+    return info
+
+
+def tunnel_dns(api, selection):
+    records = api.dns(selection["zone"], selection["hostname"])
+    if not isinstance(records, list):
+        raise SetupError("Cloudflare 未返回有效 DNS 记录，无法核对域名")
+    tunnel_id = selection.get("tunnel")
+    if tunnel_id is None and records:
+        raise SetupError("这个域名已有 DNS 记录，请使用空闲的小程序域名")
+    if tunnel_id is not None and (not isinstance(tunnel_id, str) or not UUID.fullmatch(tunnel_id)):
+        raise SetupError("本地 Tunnel ID 无效")
+    if records and (len(records) != 1 or records[0].get("type") != "CNAME"
+                    or records[0].get("content", "").rstrip(".") != tunnel_id + ".cfargotunnel.com"
+                    or records[0].get("proxied") is not True):
+        raise SetupError("发现已有不同的 DNS 记录，已保留原记录")
+    return records
+
+
+def provision(api, hostname, origin, zone):
+    info = tunnel_selection(hostname, origin, zone)
+    records = tunnel_dns(api, info)
+    tunnel_path = f"/accounts/{info['account']}/cfd_tunnel"
     tunnel_id = info.get("tunnel")
     unit = unit_contents()
     if UNIT.is_symlink() or (UNIT.exists() and (not tunnel_id or UNIT.read_bytes() != unit)):
         raise SetupError("本机已有同名 Tunnel 服务，请核对原服务")
     if not tunnel_id:
-        if records:
-            raise SetupError("这个域名已有 DNS 记录，请使用空闲的小程序域名")
         tunnel_name = "vela-" + hashlib.sha256(hostname.encode()).hexdigest()[:16]
         match = api.request("GET", tunnel_path + "?" + urllib.parse.urlencode(
             {"name": tunnel_name, "is_deleted": "false"}))
@@ -265,13 +299,8 @@ def provision(api, hostname, origin, zone):
         if not UUID.fullmatch(tunnel_id):
             raise SetupError("Cloudflare 返回的 Tunnel ID 无效")
         info["tunnel"] = tunnel_id
-        write_file(record_state, json.dumps(info).encode())
-    if not UUID.fullmatch(tunnel_id):
-        raise SetupError("本地 Tunnel ID 无效")
+        write_file(STATE / "setup.json", json.dumps(info).encode())
     cname = tunnel_id + ".cfargotunnel.com"
-    if records and (len(records) != 1 or records[0].get("type") != "CNAME"
-                    or records[0].get("content", "").rstrip(".") != cname or not records[0].get("proxied")):
-        raise SetupError("发现已有不同的 DNS 记录，已保留原记录")
     tunnel = tunnel_path + "/" + tunnel_id
     api.request("PUT", tunnel + "/configurations", {"config": {"ingress": [
         {"hostname": hostname, "service": origin},
@@ -286,7 +315,7 @@ def provision(api, hostname, origin, zone):
     command(SYSTEMCTL, "enable", "--now", "vela-tunnel.service")
     command(SYSTEMCTL, "is-active", "--quiet", "vela-tunnel.service")
     if not records:
-        api.request("POST", f"/zones/{zone_id}/dns_records",
+        api.request("POST", f"/zones/{info['zone']}/dns_records",
                     {"type": "CNAME", "name": hostname, "content": cname, "proxied": True})
     return f"https://{hostname}"
 
@@ -677,6 +706,36 @@ def wait_for_local_panel(options):
             time.sleep(1)
 
 
+def verify_boot_bbr():
+    try:
+        output = command("/usr/sbin/runuser", "-u", "vela", "--", sys.executable, "-c", BBR_PROBE)
+        reply = json.loads(output)
+        state = reply["status"]
+        if not reply.get("error") and state["enabled"] is True and state["persisted"] is True:
+            print("Linux 官方 BBR 已开启，重启后保留。")
+            return
+        if state["available"] is False:
+            print("当前内核未确认支持 BBR，请在小程序的 BBR 页面核对。", file=sys.stderr)
+            return
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        pass
+    print("未能确认 BBR 开机设置，Vela 接入继续。请在小程序的 BBR 页面核对。", file=sys.stderr)
+
+
+def wait_for_public_panel(url):
+    end = time.monotonic() + PUBLIC_WAIT_SECONDS
+    while True:
+        try:
+            if is_vela_page(http_body(url)):
+                return True
+        except (OSError, ValueError):
+            pass
+        remaining = end - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(5, remaining))
+
+
 def connect(args, hostname):
     api = None
     if args.access == "tunnel":
@@ -685,11 +744,15 @@ def connect(args, hostname):
             raise SetupError("Cloudflare API 令牌格式不正确")
         api = Cloudflare(token)
         zone = api.zone(hostname)
+        tunnel_dns(api, tunnel_selection(hostname, f"http://127.0.0.1:{args.port}", zone))
+        print("Cloudflare 区域和小程序域名已核对。")
     if args.vela_binary:
         print(f"正在安装 Vela，程序目录：{PANEL_DIR}。配置目录：{PANEL_CONFIG}。")
         fresh_panel(args)
     print("正在核对本机 Vela 服务。")
     origin = wait_for_local_panel(args)
+    if args.vela_binary:
+        verify_boot_bbr()
     if api is not None:
         print("正在配置 Cloudflare 隧道和 DNS。")
         secure_dir(STATE)
@@ -698,20 +761,14 @@ def connect(args, hostname):
     else:
         print("正在配置本机 HTTPS 反向代理。")
         url = install_caddy(hostname, origin) + args.path
-    print("正在验证公网 HTTPS 并设置 Telegram 小程序入口。")
-    for attempt in range(12):
-        try:
-            if is_vela_page(http_body(url)):
-                telegram_request(current_bot_token(), "setChatMenuButton",
-                                 {"menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}}})
-                print(f"小程序 HTTPS 入口和 Telegram 菜单已配置：{url}")
-                if args.vela_binary:
-                    print("在 root 终端输入 vela 可打开本机维护菜单。")
-                return 0
-        except (OSError, ValueError):
-            pass
-        if attempt < 11:
-            time.sleep(3)
+    print("正在等待公网 HTTPS，最多等待 3 分钟，验证后自动设置 Telegram 小程序入口。")
+    if wait_for_public_panel(url):
+        telegram_request(current_bot_token(), "setChatMenuButton",
+                         {"menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}}})
+        print(f"小程序 HTTPS 入口和 Telegram 菜单已配置：{url}")
+        if args.vela_binary:
+            print("在 root 终端输入 vela 可打开本机维护菜单。")
+        return 0
     print(f"接入已配置，公网 HTTPS 暂未验证通过：{url}", file=sys.stderr)
     print("请核对 DNS 和证书，配置完成后使用相同参数重跑。", file=sys.stderr)
     return 2
