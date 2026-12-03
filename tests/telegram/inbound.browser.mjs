@@ -998,7 +998,15 @@ try {
       await taskSurface.getByRole('button', { name, exact: true }).click();
     };
     await openRowActions();
-    assert.equal(await rowActions.getByRole('heading', { level: 1 }).textContent(), '日常使用');
+    const inboundHeading = rowActions.getByRole('heading', { level: 1 });
+    assert.equal(await inboundHeading.locator('strong').textContent(), '日常使用');
+    assert.equal(await inboundHeading.locator('small').textContent(), `${records[0].protocol.toUpperCase()}·${records[0].port}`);
+    const headingAlignment = await inboundHeading.evaluate((heading) => {
+      const title = heading.querySelector('strong').getBoundingClientRect();
+      const protocol = heading.querySelector('small').getBoundingClientRect();
+      return Math.abs(title.left - protocol.left);
+    });
+    assert.ok(headingAlignment < 1);
     assert.deepEqual(await rowAppearance(rowActions.getByRole('button', { name: '修改入站', exact: true })), operationAppearance);
     const rowActionSizes = await rowActions.evaluate((surface) => {
       const groups = Array.from(surface.querySelectorAll('.vela-inbound-operation-links'));

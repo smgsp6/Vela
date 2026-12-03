@@ -53,6 +53,7 @@ import { useInbounds } from './useInbounds';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
 import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
+import InboundMobileIdentity from './InboundMobileIdentity';
 import InboundMobileFailure from './InboundMobileFailure';
 import { InboundList } from './list';
 import { isInboundMultiUser } from './list/helpers';
@@ -1022,6 +1023,9 @@ export default function InboundsPage() {
     'record-users': mobileText('users', 'Inbound users'),
     'record-maintenance': recordName,
   }[taskName as 'record-actions' | 'record-share' | 'record-users' | 'record-maintenance'];
+  const recordHeading = showingRowActions && rowActionsRecord
+    ? <InboundMobileIdentity name={recordName} protocol={rowActionsRecord.protocol} port={rowActionsRecord.port} />
+    : recordTitle;
 
   const taskContent = (
     <>
@@ -1060,14 +1064,16 @@ export default function InboundsPage() {
       )}
       {recordTask && (
         <MobilePanelSurface mode="screen" className={`vela-inbound-operations${showingRowActions ? ' vela-inbound-row-actions' : ''}`}
-          title={fetched && rowActionsRecord ? recordTitle : t('pages.inbounds.inboundInfo')}
+          title={fetched && rowActionsRecord ? recordHeading : t('pages.inbounds.inboundInfo')}
           onClose={closeTaskPage} telegramBack={false} scrollKey={entryKey}>
           {!fetched ? <PanelLoading /> : rowActionsRecord ? (
             <div className="vela-inbound-operation-directory">
-              <p className="vela-inbound-record-scope">
-                {!showingRowActions && <strong>{recordName}</strong>}
-                <span>{rowActionsRecord.protocol.toUpperCase()} · {rowActionsRecord.port}</span>
-              </p>
+              {!showingRowActions && (
+                <p className="vela-inbound-record-scope">
+                  <strong>{recordName}</strong>
+                  <span>{rowActionsRecord.protocol.toUpperCase()} · {rowActionsRecord.port}</span>
+                </p>
+              )}
               {showingRowActions && (
                 <>
                   <MobileInboundOperationGroup>

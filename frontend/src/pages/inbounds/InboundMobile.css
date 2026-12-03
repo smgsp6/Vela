@@ -817,7 +817,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   grid-column: 2;
 }
 
-.vela-inbound-phone-name strong {
+.vela-inbound-phone-name-copy > strong {
   overflow: hidden;
   color: var(--vi-text);
   font-size: var(--vela-list-font);
@@ -827,7 +827,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   text-overflow: ellipsis;
 }
 
-.vela-inbound-phone-list small,
+.vela-inbound-phone-name-copy > small,
 .vela-inbound-phone-state {
   min-inline-size: 0;
   color: var(--vi-muted);
@@ -835,7 +835,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   line-height: var(--vela-list-line-height);
 }
 
-.vela-inbound-phone-name small,
+.vela-inbound-phone-name-copy > small,
 .vela-inbound-phone-state {
   display: flex;
   align-items: center;
@@ -858,10 +858,13 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   text-overflow: ellipsis;
 }
 
-.vela-inbound-phone-name .inbound-host-remarks {
-  color: var(--vi-muted);
-  font-size: 15px;
-  font-weight: 400;
+.vela-inbound-row-actions .vela-inbound-phone-name-copy {
+  padding-block: 6px;
+}
+
+.vela-inbound-row-actions .vela-inbound-phone-name-copy > strong {
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .vela-inbound-batch-bar {

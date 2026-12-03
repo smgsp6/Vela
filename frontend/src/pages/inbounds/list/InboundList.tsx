@@ -10,12 +10,11 @@ import {
   Space,
   Table,
   Tag,
-  Tooltip,
   type MenuProps,
 } from 'antd';
 import Select from '@/components/form/FormSelect';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
-import { COUNTRY_FLAG_RE } from '@/lib/inbounds/label';
+import InboundMobileIdentity from '../InboundMobileIdentity';
 import {
   PlusOutlined,
   CloseOutlined,
@@ -32,21 +31,11 @@ import {
 } from '@ant-design/icons';
 
 import { useInboundColumns } from './useInboundColumns';
-import { buildHostRemarksByInboundId, formatHostRemarksLabel } from './helpers';
+import { buildHostRemarksByInboundId } from './helpers';
 import type { DBInboundRecord, GeneralAction, InboundListProps } from './types';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import './InboundList.css';
-
-function HostRemarksSuffix({ remarks }: { remarks: string[] }) {
-  if (remarks.length === 0) return null;
-  const { display, full } = formatHostRemarksLabel(remarks);
-  return (
-    <Tooltip title={full}>
-      <span className="inbound-host-remarks"> ({display})</span>
-    </Tooltip>
-  );
-}
 
 export default function InboundList({
   dbInbounds,
@@ -301,23 +290,7 @@ export default function InboundList({
           {visibleInbounds.map((record) => {
             const checked = selectedRowKeys.includes(record.id);
             const name = record.remark || String(record.id);
-            const flagAtStart = name.match(COUNTRY_FLAG_RE);
-            const flag = flagAtStart?.index === 0 ? flagAtStart[0] : '';
-            const nameWithoutFlag = flag ? name.slice(flag.length).trimStart() : name;
-            const remarks = hostRemarksByInboundId.get(record.id) ?? [];
-            const copy = (
-              <span className="vela-inbound-phone-name-copy" data-has-flag={Boolean(flag) || undefined}>
-                {flag && <span className="vela-inbound-phone-flag">{flag}</span>}
-                <strong title={name}>{nameWithoutFlag}<HostRemarksSuffix remarks={remarks} /></strong>
-                <small>
-                  <span className="vela-inbound-phone-protocol" title={record.protocol}>
-                    {String(record.protocol).toUpperCase()}
-                  </span>
-                  <span className="vela-inline-divider" aria-hidden>·</span>
-                  <span>{record.port}</span>
-                </small>
-              </span>
-            );
+            const copy = <InboundMobileIdentity name={name} protocol={record.protocol} port={record.port} />;
             return (
               <li key={record.id} className="vela-inbound-phone-row" data-inbound-id={record.id}>
                 {selecting ? (
