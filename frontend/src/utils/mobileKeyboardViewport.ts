@@ -52,6 +52,17 @@ export function installMobileKeyboardViewport(): void {
     if (!keyboard || focusedField() !== field) return;
     const control = field.closest(CONTROL) ?? field;
     const wrapper = control.getBoundingClientRect();
+    const pickerResults = field.closest('.vela-form-picker')
+      ?.querySelector<HTMLElement>('.vela-form-picker-options');
+    const firstResult = pickerResults?.firstElementChild;
+    let resultBottom = 0;
+    if (pickerResults && firstResult) {
+      const results = pickerResults.getBoundingClientRect();
+      resultBottom = Math.min(
+        results.bottom,
+        results.top + pickerResults.clientTop + firstResult.getBoundingClientRect().height,
+      );
+    }
     const visibleTop = visual?.offsetTop ?? 0;
     const safeTop = Number.parseFloat(root.style.getPropertyValue('--vela-telegram-top')) || 0;
     const visibleBottom = visibleTop + viewportHeight;
@@ -68,10 +79,12 @@ export function installMobileKeyboardViewport(): void {
       const bottom = Math.min(box.bottom, visibleBottom) - 8;
       if (bottom <= top) continue;
       const input = wrapper.height <= bottom - top ? wrapper : field.getBoundingClientRect();
+      const withResult = Math.max(input.bottom, resultBottom);
+      const targetBottom = withResult - input.top <= bottom - top ? withResult : input.bottom;
       const delta =
         input.height > bottom - top || input.top < top
           ? input.top - top
-          : Math.max(0, input.bottom - bottom);
+          : Math.max(0, targetBottom - bottom);
       if (Math.abs(delta) >= 1) parent.scrollTop += delta;
       return;
     }

@@ -852,6 +852,9 @@ try {
     assert.ok(await inboundSearch.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16));
     await page.evaluate(() => window.setPreviewViewport(450, 26));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
+    const firstOptionBounds = await inboundOption.boundingBox();
+    const createFooterBounds = await surface.locator('footer').boundingBox();
+    assert.ok(firstOptionBounds.y + firstOptionBounds.height < createFooterBounds.y);
     await inboundSearch.fill('');
     await touch.send('Input.imeSetComposition', { text: 'hecheng', selectionStart: 7, selectionEnd: 7 });
     await touch.send('Input.insertText', { text: '合成' });
