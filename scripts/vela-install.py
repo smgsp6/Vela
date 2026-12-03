@@ -7,12 +7,14 @@ import fcntl
 import getpass
 import grp
 import hashlib
+import ipaddress
 import json
 import os
 import platform
 import re
 import pwd
 import shutil
+import socket
 import subprocess
 import sys
 import tarfile
@@ -23,6 +25,7 @@ import urllib.parse
 import urllib.request
 import warnings
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 
 RELEASE = "2026.11.2"
@@ -215,6 +218,58 @@ def http_body(url):
 
 def is_vela_page(content):
     return b"<title>vela</title>" in content.lower()
+
+
+def tunnel_edge_page(url):
+    hostname = urllib.parse.urlsplit(url).hostname
+    query = urllib.parse.urlencode({"name": hostname, "type": "A"})
+    curl = ("/usr/bin/curl", "-q", "-sS", "--noproxy", "*", "--proto", "=https",
+            "--max-time", "8", "--max-filesize", "65536")
+    answer = json.loads(command(*curl, "-f", "--resolve", "cloudflare-dns.com:443:1.1.1.1",
+                                "-H", "accept: application/dns-json",
+                                f"https://cloudflare-dns.com/dns-query?{query}"))
+    if answer.get("Status") != 0:
+        raise SetupError("Cloudflare 公共 DNS 暂未解析出小程序域名，请核对该子域名的 CNAME 和区域状态。")
+    addresses = []
+    for record in answer.get("Answer", []):
+        if record.get("type") != 1:
+            continue
+        try:
+            address = ipaddress.IPv4Address(record["data"])
+        except (KeyError, ValueError):
+            continue
+        if address.is_global and not address.is_multicast:
+            addresses.append(address)
+    if not addresses:
+        raise SetupError("Cloudflare 公共 DNS 暂未返回小程序域名的 IPv4 记录。")
+    last_error = None
+    for address in addresses[:2]:
+        try:
+            result = command(*curl, "--resolve", f"{hostname}:443:{address}", "--write-out", "\n%{http_code}", url)
+            content, _, status = result.rpartition("\n")
+            if status == "200" and is_vela_page(content.encode()):
+                return
+            if re.fullmatch(r"[1-5][0-9]{2}", status or result):
+                last_error = SetupError(f"Cloudflare 公网 HTTPS 返回 HTTP {status or result}，未确认 Vela 页面。")
+        except SetupError as exc:
+            last_error = exc
+    raise last_error or SetupError("Cloudflare 公网 HTTPS 未返回 Vela 页面。")
+
+
+def verify_public_panel(url, tunnel):
+    try:
+        if is_vela_page(http_body(url)):
+            return
+    except urllib.error.HTTPError as exc:
+        raise SetupError(f"公网 HTTPS 返回 HTTP {exc.code}，未确认 Vela 页面。") from None
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, socket.gaierror):
+            if tunnel:
+                tunnel_edge_page(url)
+                return
+            raise SetupError("本机 DNS 暂未解析出小程序域名。") from None
+        raise SetupError("公网 HTTPS 连接或证书校验失败。") from None
+    raise SetupError("公网 HTTPS 未返回 Vela 页面。")
 
 
 def vela_base(port):
@@ -697,6 +752,17 @@ def select_access():
         print("请输入 1 或 2。")
 
 
+@contextmanager
+def install_lock():
+    secure_dir(INSTALL_RUNTIME)
+    with (INSTALL_RUNTIME / "install.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SetupError("已有安装正在运行，请等待完成后再试。") from None
+        yield
+
+
 def setup(argv=None):
     parser = InstallerArgumentParser(
         description=__doc__, add_help=False, usage=argparse.SUPPRESS, allow_abbrev=False,
@@ -712,9 +778,13 @@ def setup(argv=None):
     options.add_argument("--hostname", metavar="域名", help="小程序对外使用的域名")
     options.add_argument("--port", type=int, default=2053, metavar="端口", help="Vela 监听的本机端口，默认 2053")
     options.add_argument("--path", default="/", metavar="访问路径", help="Vela 面板访问路径，默认 /。首尾都须为斜线")
+    options.add_argument("--finish-tunnel", action="store_true", help="读取本机已有的 Cloudflare 配置，仅续办小程序入口")
     args = parser.parse_args(argv)
     if os.geteuid() != 0 or platform.system() != "Linux":
         raise SetupError("请在 Linux VPS 的 root 终端运行")
+    if args.finish_tunnel:
+        with install_lock():
+            return finish_tunnel()
     if not sys.stdin.isatty():
         raise SetupError("请在交互式终端运行，Cloudflare 令牌需隐藏输入")
     if (not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*", args.path) or
@@ -731,12 +801,7 @@ def setup(argv=None):
         print("请准备已配置 DNS 的小程序域名，并确保本机可对公网提供 HTTP 和 HTTPS。")
     hostname = checked_hostname(args.hostname or input("小程序入口域名："))
     print(f"本机监听端口：{args.port}。面板访问路径：{args.path}。")
-    secure_dir(INSTALL_RUNTIME)
-    with (INSTALL_RUNTIME / "install.lock").open("a") as install_lock:
-        try:
-            fcntl.flock(install_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SetupError("已有安装正在运行，请等待完成后再试。") from None
+    with install_lock():
         return connect(args, hostname)
 
 
@@ -769,16 +834,48 @@ def verify_boot_bbr():
     print("未能确认 BBR 开机设置，Vela 接入继续。请在小程序的 BBR 页面核对。", file=sys.stderr)
 
 
-def wait_for_public_panel(url):
+def set_telegram_menu(url):
+    telegram_request(current_bot_token(), "setChatMenuButton",
+                     {"menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}}})
+    print(f"小程序 HTTPS 入口和 Telegram 菜单已配置：{url}")
+
+
+def finish_tunnel():
+    marker, tunnel_state = PANEL_CONFIG / "installed.json", STATE / "setup.json"
+    if any(not path.is_file() or path.is_symlink() for path in (marker, tunnel_state)):
+        raise SetupError("本机还没有完整的 Vela Cloudflare 安装记录。")
+    panel = json.loads(marker.read_bytes())
+    tunnel = json.loads(tunnel_state.read_bytes())
+    if panel.get("access") != "tunnel" or not UUID.fullmatch(tunnel.get("tunnel", "")):
+        raise SetupError("本机安装记录不是已配置的 Vela Cloudflare 隧道。")
+    path = panel["path"]
+    if not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*", path) or len(path) > 256:
+        raise SetupError("本机保存的 Vela 面板路径无效。")
+    hostname = checked_hostname(tunnel["hostname"])
+    origin = vela_base(panel["port"])
+    if tunnel.get("origin") != origin:
+        raise SetupError("本机面板和 Tunnel 的配置不一致，请核对之前填的端口。")
+    command(SYSTEMCTL, "is-active", "--quiet", "vela-tunnel.service")
+    url = f"https://{hostname}{path}"
+    print("正在验证已配置域名的公网 HTTPS。")
+    verify_public_panel(url, tunnel=True)
+    set_telegram_menu(url)
+    return 0
+
+
+def wait_for_public_panel(url, tunnel=False):
     end = time.monotonic() + PUBLIC_WAIT_SECONDS
     while True:
         try:
-            if is_vela_page(http_body(url)):
-                return True
+            verify_public_panel(url, tunnel=tunnel)
+            return True
+        except SetupError as exc:
+            last_error = str(exc)
         except (OSError, ValueError):
-            pass
+            last_error = "公网 HTTPS 请求未取得可用响应。"
         remaining = end - time.monotonic()
         if remaining <= 0:
+            print(last_error, file=sys.stderr)
             return False
         time.sleep(min(5, remaining))
 
@@ -809,15 +906,16 @@ def connect(args, hostname):
         print("正在配置本机 HTTPS 反向代理。")
         url = install_caddy(hostname, origin) + args.path
     print("正在等待公网 HTTPS，最多等待 3 分钟，验证后自动设置 Telegram 小程序入口。")
-    if wait_for_public_panel(url):
-        telegram_request(current_bot_token(), "setChatMenuButton",
-                         {"menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}}})
-        print(f"小程序 HTTPS 入口和 Telegram 菜单已配置：{url}")
+    if wait_for_public_panel(url, tunnel=api is not None):
+        set_telegram_menu(url)
         if args.vela_binary:
             print("在 root 终端输入 vela 可打开本机维护菜单。")
         return 0
     print(f"接入已配置，公网 HTTPS 暂未验证通过：{url}", file=sys.stderr)
-    print("请核对 DNS 和证书，配置完成后使用相同参数重跑。", file=sys.stderr)
+    if args.vela_binary and api is not None:
+        print("公网就绪后，可用本安装器的 --finish-tunnel 续办小程序入口。", file=sys.stderr)
+    else:
+        print("请核对 DNS 和证书，配置完成后使用相同参数重跑。", file=sys.stderr)
     return 2
 
 
