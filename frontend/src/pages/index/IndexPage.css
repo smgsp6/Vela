@@ -876,7 +876,7 @@ html
 
 .ov-page-mobile .ov-phone-network .ov-legend-label {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
   justify-content: start;
   padding: 9px;
   border-radius: 12px;
@@ -934,11 +934,11 @@ html
   border-inline-start: 1px solid var(--vi-border);
 }
 
-.ov-page-mobile .ov-phone-network [data-direction='upload'] {
+.ov-page-mobile .ov-phone-network .ov-legend-label[data-direction='upload'] {
   border-block-start: 2px solid var(--vi-upload);
 }
 
-.ov-page-mobile .ov-phone-network [data-direction='download'] {
+.ov-page-mobile .ov-phone-network .ov-legend-label[data-direction='download'] {
   border-block-start: 2px solid var(--vi-download);
 }
 

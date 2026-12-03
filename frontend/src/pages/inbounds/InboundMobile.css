@@ -393,60 +393,18 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   font-family: var(--vela-list-font-family);
 }
 
-.vela-inbound-summary :is(dl, dt, dd) {
+.vela-inbound-summary-meta,
+.vela-inbound-summary-meta :is(dt, dd) {
   margin: 0;
   line-height: var(--vela-list-line-height);
 }
 
-.vela-inbound-summary-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding-block-end: 12px;
+.vela-inbound-summary > .vela-traffic-breakdown {
+  padding: 0 0 12px;
 }
 
-.vela-inbound-summary-metric {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-inline-size: 0;
-}
-
-.vela-inbound-summary-metric + .vela-inbound-summary-metric {
-  padding-inline-start: 14px;
-  border-inline-start: 1px solid var(--vi-border);
-}
-
-.vela-inbound-summary dt {
-  color: var(--vi-muted);
-  font-size: 15px;
-}
-
-.vela-inbound-summary-metric dd {
-  font-size: 20px;
-  font-weight: 680;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.vela-inbound-stats > .vela-inbound-summary-pair {
+.vela-inbound-stats > .vela-traffic-breakdown {
   border-block-end: 1px solid var(--vi-border);
-}
-
-.vela-inbound-summary-metric .vela-inbound-summary-rate {
-  color: var(--vi-muted);
-  font-size: 14px;
-  font-weight: 400;
-}
-
-.vela-inbound-stats .traffic-amount {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.vela-inbound-stats .traffic-amount > span {
-  flex: 0 0 14px;
-  font-size: 15px;
 }
 
 .vela-inbound-stats .stat-row {
@@ -566,6 +524,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 .vela-inbound-summary-meta {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
   border-block-start: 1px solid var(--vi-border);
 }
 
@@ -574,11 +533,12 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 8px;
-  padding-block: 10px;
+  padding: 10px 6px;
 }
 
-.vela-inbound-summary-meta > div + div {
-  padding-inline-start: 14px;
+.vela-inbound-summary-meta dt {
+  color: var(--vi-muted);
+  font-size: 15px;
 }
 
 .vela-inbound-summary-meta dd {

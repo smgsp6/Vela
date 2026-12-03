@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Card } from 'antd';
-import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
+import TrafficAmount from '@/components/utility/TrafficAmount';
 
 import { SizeFormatter } from '@/utils';
 import { Sparkline } from '@/components/viz';
@@ -75,17 +75,15 @@ export default function ThroughputCard({
         </div>
         <div className="ov-wide-legend">
           <div className="ov-legend-label" data-direction="download">
-            <ArrowDownOutlined aria-hidden style={{ color: DOWNLOAD_COLOR }} />
             {t('pages.index.download')}
             <span className="ov-legend-num">
-              {available ? SizeFormatter.speedFormat(status.netIO.down) : '—'}
+              <TrafficAmount direction="download">{available ? SizeFormatter.speedFormat(status.netIO.down) : '—'}</TrafficAmount>
             </span>
           </div>
           <div className="ov-legend-label" data-direction="upload">
-            <ArrowUpOutlined aria-hidden style={{ color: UPLOAD_COLOR }} />
             {t('pages.index.upload')}
             <span className="ov-legend-num">
-              {available ? SizeFormatter.speedFormat(status.netIO.up) : '—'}
+              <TrafficAmount direction="upload">{available ? SizeFormatter.speedFormat(status.netIO.up) : '—'}</TrafficAmount>
             </span>
           </div>
         </div>
@@ -118,14 +116,14 @@ export default function ThroughputCard({
         <div>
           <div className="ov-kicker">{t('pages.index.received')}</div>
           <div className="ov-foot-value">
-            {available ? SizeFormatter.sizeFormat(status.netTraffic.recv) : '—'}
+            <TrafficAmount direction="download">{available ? SizeFormatter.sizeFormat(status.netTraffic.recv) : '—'}</TrafficAmount>
           </div>
         </div>
         <span className="ov-foot-sep" />
         <div>
           <div className="ov-kicker">{t('pages.index.sent')}</div>
           <div className="ov-foot-value">
-            {available ? SizeFormatter.sizeFormat(status.netTraffic.sent) : '—'}
+            <TrafficAmount direction="upload">{available ? SizeFormatter.sizeFormat(status.netTraffic.sent) : '—'}</TrafficAmount>
           </div>
         </div>
         <span className="ov-foot-sep" />
@@ -133,11 +131,10 @@ export default function ThroughputCard({
           <div className="ov-kicker">{t('pages.index.avgWindow')}</div>
           <div className="ov-foot-value">
             <span className="ov-foot-part">
-              <span style={{ color: DOWNLOAD_COLOR }}>↓</span>{' '}
-              {SizeFormatter.speedFormat(mean(down))}
+              <TrafficAmount direction="download">{SizeFormatter.speedFormat(mean(down))}</TrafficAmount>
             </span>{' '}
             <span className="ov-foot-part">
-              <span style={{ color: UPLOAD_COLOR }}>↑</span> {SizeFormatter.speedFormat(mean(up))}
+              <TrafficAmount direction="upload">{SizeFormatter.speedFormat(mean(up))}</TrafficAmount>
             </span>
           </div>
         </div>

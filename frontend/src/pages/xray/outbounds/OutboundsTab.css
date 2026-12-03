@@ -209,21 +209,6 @@
   gap: 8px;
 }
 
-.traffic-up {
-  color: var(--vi-upload);
-  font-size: 12px;
-}
-
-.traffic-down {
-  color: var(--vi-download);
-  font-size: 12px;
-}
-
-.traffic-sep {
-  display: inline-block;
-  width: 4px;
-}
-
 .pill-ok,
 .pill-fail {
   display: inline-flex;

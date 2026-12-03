@@ -658,6 +658,10 @@ export default function ClientsPage() {
     for (const c of clients) map.set(c.email, c);
     return map;
   }, [clients]);
+  const liveInfoTraffic = infoClient ? rowsByEmail.current.get(infoClient.email)?.traffic : undefined;
+  const currentInfoClient = useMemo(() => infoClient && liveInfoTraffic
+    ? { ...infoClient, traffic: { ...infoClient.traffic, ...liveInfoTraffic } }
+    : infoClient, [infoClient, liveInfoTraffic]);
 
   const onlineSet = useMemo(() => new Set(onlines || []), [onlines]);
   const inboundsById = useMemo(() => {
@@ -1781,10 +1785,11 @@ export default function ClientsPage() {
         <LazyMount when={infoOpen && (!isMobile || (task === 'info'))}>
           <ClientInfoModal
             open={infoOpen}
-            client={infoClient}
+            client={currentInfoClient}
             inboundsById={inboundsById}
             tunnelAllowedIPs={viewingTunnelAllowedIPs}
             isOnline={infoClient ? isOnline(infoClient.email) : false}
+            speed={infoClient ? clientSpeed[infoClient.email] : undefined}
             subSettings={subSettings}
             hosts={hosts}
             onOpenChange={closeDialog(setInfoOpen)}

@@ -1,6 +1,6 @@
 import { Tag, Tooltip } from 'antd';
 
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import TrafficAmount, { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 
 import { SizeFormatter } from '@/utils';
 import { SPEED_TAG_CLASS_NAME, SPEED_TAG_STYLE } from '@/components/utility/speedTagStyle';
@@ -29,9 +29,8 @@ export function InboundSpeedTag({
       className={tableCell ? SPEED_TAG_CLASS_NAME : undefined}
       style={tableCell ? SPEED_TAG_STYLE : undefined}
     >
-      <TrafficAmount direction="download">{SizeFormatter.speedFormat(speed.down)}</TrafficAmount>
-      {' / '}
-      <TrafficAmount direction="upload">{SizeFormatter.speedFormat(speed.up)}</TrafficAmount>
+      <TrafficInlinePair download={SizeFormatter.speedFormat(speed.down)}
+        upload={SizeFormatter.speedFormat(speed.up)} />
     </Tag>
   );
   if (!withTooltip) return tag;

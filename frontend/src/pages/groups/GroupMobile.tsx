@@ -1,8 +1,9 @@
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 import { useState, type ReactNode } from 'react';
 import { CheckOutlined, ReloadOutlined, TagsOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 
-import { ClientMobileEntry, ClientMobileGroup, ClientMobileTraffic } from '@/components/clients/ClientMobileCards';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
@@ -45,7 +46,7 @@ export function GroupMobileDirectory({
         ) : (
           <>
             <ClientMobileGroup>
-              <ClientMobileTraffic download={traffic.download} upload={traffic.upload} />
+              <TrafficBreakdown download={traffic.download} upload={traffic.upload} />
               <dl className="vela-group-mobile-totals">
                 <div><dt>{t('pages.groups.totalGroups')}</dt><dd>{counts.groups}</dd></div>
                 <div><dt>{t('pages.groups.totalGroupedClients')}</dt><dd>{counts.clients}</dd></div>
@@ -58,7 +59,7 @@ export function GroupMobileDirectory({
                   detail={`${t('pages.groups.clientCount')} ${group.clientCount}`}>
                   {group.name}
                 </ClientMobileEntry>
-                <ClientMobileTraffic download={group.down} upload={group.up} />
+                <TrafficBreakdown download={group.down} upload={group.up} />
               </ClientMobileGroup>
             )) : <p className="vela-group-mobile-note" role="status">{t('noData')}</p>}
           </>

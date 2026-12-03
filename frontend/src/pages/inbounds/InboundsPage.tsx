@@ -16,7 +16,7 @@ import {
   message,
 } from 'antd';
 
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 
 import { setMessageInstance } from '@/utils/messageBus';
 import {
@@ -1351,13 +1351,8 @@ export default function InboundsPage() {
                               value={0}
                               formatter={() => (
                                 <span>
-                                  <TrafficAmount direction="download">
-                                    {SizeFormatter.sizeFormat(totals.down)}
-                                  </TrafficAmount>
-                                  {' / '}
-                                  <TrafficAmount direction="upload">
-                                    {SizeFormatter.sizeFormat(totals.up)}
-                                  </TrafficAmount>
+                                  <TrafficInlinePair download={SizeFormatter.sizeFormat(totals.down)}
+                                    upload={SizeFormatter.sizeFormat(totals.up)} />
                                 </span>
                               )}
                             />

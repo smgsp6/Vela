@@ -11,10 +11,20 @@ export default function TrafficAmount({ direction, children }: TrafficAmountProp
 
   return (
     <bdi className="traffic-amount" data-direction={direction}>
-      <span role="img" aria-label={t(direction)}>
+      <span role="img" aria-label={t(`pages.clients.${direction}`)}>
         {direction === 'download' ? '↓' : '↑'}
       </span>{' '}
       {children}
     </bdi>
+  );
+}
+
+export function TrafficInlinePair({ download, upload }: { download: ReactNode; upload: ReactNode }) {
+  return (
+    <span className="traffic-inline-pair">
+      <TrafficAmount direction="download">{download}</TrafficAmount>
+      <span aria-hidden>/</span>
+      <TrafficAmount direction="upload">{upload}</TrafficAmount>
+    </span>
   );
 }

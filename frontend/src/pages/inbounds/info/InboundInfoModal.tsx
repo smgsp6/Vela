@@ -7,7 +7,8 @@ import { Button, Divider, Space, Tabs, Tag, Tooltip } from 'antd';
 import { CopyOutlined, SyncOutlined, DeleteOutlined, DownloadOutlined } from '@ant-design/icons';
 import PanelLink from '@/components/utility/PanelLink';
 
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 
 import { HttpUtil, IntlUtil, SizeFormatter, ColorUtils, Wireguard } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
@@ -337,6 +338,7 @@ export default function InboundInfoModal({
 
   const clientTab = (
     <>
+      {page && clientStats && <TrafficBreakdown download={clientStats.down} upload={clientStats.up} />}
       <table className="info-table block">
         <tbody>
           <tr>
@@ -404,15 +406,10 @@ export default function InboundInfoModal({
                 <Tag color="green">
                   {SizeFormatter.sizeFormat(clientStats.up + clientStats.down)}
                 </Tag>
-                <Tag>
-                  <TrafficAmount direction="download">
-                    {SizeFormatter.sizeFormat(clientStats.down)}
-                  </TrafficAmount>
-                  {' / '}
-                  <TrafficAmount direction="upload">
-                    {SizeFormatter.sizeFormat(clientStats.up)}
-                  </TrafficAmount>
-                </Tag>
+                {!page && <Tag>
+                  <TrafficInlinePair download={SizeFormatter.sizeFormat(clientStats.down)}
+                    upload={SizeFormatter.sizeFormat(clientStats.up)} />
+                </Tag>}
               </td>
             </tr>
           )}

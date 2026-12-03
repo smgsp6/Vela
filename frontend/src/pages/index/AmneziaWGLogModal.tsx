@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useId } from 'react'
 import { useTranslation } from 'react-i18next';
 import { Button, Checkbox, Empty, Form, Input, Modal, Select, Tag } from 'antd';
 import { DownloadOutlined, SyncOutlined } from '@ant-design/icons';
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 
 import { HttpUtil, FileManager, IntlUtil, PromiseUtil, SizeFormatter } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
@@ -199,12 +200,10 @@ export default function AmneziaWGLogModal({ open, onClose }: AmneziaWGLogModalPr
                   </span>
                 )}
                 <span className="log-meta-pair">
-                  <span className="log-meta-key">
-                    <span style={{ color: 'var(--vi-download)' }}>↓</span>
-                    <span style={{ color: 'var(--vi-upload)' }}>↑</span>
-                  </span>
+                  <span className="log-meta-key">{t('pages.inbounds.traffic')}</span>
                   <span className="log-meta-val">
-                    {`${SizeFormatter.sizeFormat(peer.down ?? 0)} / ${SizeFormatter.sizeFormat(peer.up ?? 0)}`}
+                    <TrafficInlinePair download={SizeFormatter.sizeFormat(peer.down ?? 0)}
+                      upload={SizeFormatter.sizeFormat(peer.up ?? 0)} />
                   </span>
                 </span>
               </div>
@@ -220,11 +219,7 @@ export default function AmneziaWGLogModal({ open, onClose }: AmneziaWGLogModalPr
                 <th>Email</th>
                 <th>{t('pages.index.amneziawgEndpoint')}</th>
                 <th>{t('pages.clients.amneziaWgAllowedIPs')}</th>
-                <th>
-                  <span style={{ color: 'var(--vi-download)' }}>↓</span>
-                  {' / '}
-                  <span style={{ color: 'var(--vi-upload)' }}>↑</span>
-                </th>
+                <th>{t('pages.inbounds.traffic')}</th>
               </tr>
             </thead>
             <tbody>
@@ -238,7 +233,8 @@ export default function AmneziaWGLogModal({ open, onClose }: AmneziaWGLogModalPr
                   <td>{peer.email}</td>
                   <td>{peer.endpoint || '—'}</td>
                   <td>{peer.allowedIPs}</td>
-                  <td>{`${SizeFormatter.sizeFormat(peer.down ?? 0)} / ${SizeFormatter.sizeFormat(peer.up ?? 0)}`}</td>
+                  <td><TrafficInlinePair download={SizeFormatter.sizeFormat(peer.down ?? 0)}
+                    upload={SizeFormatter.sizeFormat(peer.up ?? 0)} /></td>
                 </tr>
               ))}
             </tbody>

@@ -1,0 +1,68 @@
+.vela-traffic-breakdown {
+  --traffic-column-gap: 24px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--traffic-column-gap);
+  margin: 0;
+  padding: 12px 14px;
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-traffic-breakdown > div {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+}
+
+.vela-traffic-breakdown > div + div {
+  position: relative;
+}
+
+.vela-traffic-breakdown > div + div::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--traffic-column-gap) / -2);
+  border-inline-start: 1px solid var(--vi-border);
+  content: '';
+}
+
+.vela-traffic-breakdown dt,
+.vela-traffic-breakdown dd {
+  margin: 0;
+  padding-inline: 6px;
+  overflow-wrap: anywhere;
+}
+
+.vela-traffic-breakdown dt {
+  color: var(--vi-muted);
+  font-size: 15px;
+}
+
+.vela-traffic-breakdown dd {
+  margin-block-start: 2px;
+  color: var(--vi-text);
+  font-size: 17px;
+  font-weight: 620;
+}
+
+.vela-traffic-breakdown .vela-traffic-live {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-block-size: 44px;
+  margin-block-start: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vi-download) 10%, var(--vi-surface));
+  font-size: 16px;
+  line-height: 1.22;
+}
+
+.vela-traffic-breakdown [data-traffic-direction='upload'] .vela-traffic-live {
+  background: color-mix(in srgb, var(--vi-upload) 10%, var(--vi-surface));
+}
+
+.vela-traffic-live > small {
+  color: var(--vi-muted);
+  font-size: 13px;
+  font-weight: 400;
+}

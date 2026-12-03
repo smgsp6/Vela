@@ -240,6 +240,8 @@ try {
     assert.notEqual(udpColor, 'rgba(0, 0, 0, 0)');
     const throughputLabels = homeScroll.locator('.ov-legend-label[data-direction]');
     assert.deepEqual(await throughputLabels.evaluateAll((labels) => labels.map((label) => label.dataset.direction)), ['download', 'upload']);
+    assert.deepEqual(await throughputLabels.locator('.traffic-amount').evaluateAll((amounts) =>
+      amounts.map((amount) => amount.dataset.direction)), ['download', 'upload']);
     const powerActions = homeScroll.locator('.ov-mobile-power-actions');
     await powerActions.click();
     const offlineDot = page.locator('.ov-state[data-state="stop"] .ov-state-dot');
@@ -1120,6 +1122,7 @@ try {
     await selectAction('流量');
     await openTask('stats');
     await taskSurface.getByText('4100', { exact: true }).waitFor();
+    assert.equal(await taskSurface.locator('.vela-traffic-live').getByText('实时', { exact: true }).count(), 2);
     const stats = await taskSurface.locator('.vela-inbound-stats').evaluate((card) => {
       const down = card.querySelector('[data-direction="download"]').getBoundingClientRect();
       const up = card.querySelector('[data-direction="upload"]').getBoundingClientRect();
@@ -1130,7 +1133,15 @@ try {
       const header = heading.getBoundingClientRect();
       const title = heading.querySelector('h1').getBoundingClientRect();
       const back = card.closest('.vela-mobile-panel-pane').querySelector('footer .vela-mobile-panel-back').getBoundingClientRect();
+      const [left, right] = card.querySelectorAll('.vela-traffic-breakdown > div');
+      const [leftRate, rightRate] = Array.from(card.querySelectorAll('.vela-traffic-live'), (rate) => rate.getBoundingClientRect());
+      const alignedRates = Math.abs(leftRate.width - rightRate.width) <= 1 && Math.abs(leftRate.top - rightRate.top) <= 1 &&
+        [left, right].every((column) => {
+          const [totalArrow, liveArrow] = column.querySelectorAll('.traffic-amount > span');
+          return totalArrow.getBoundingClientRect().left === liveArrow.getBoundingClientRect().left;
+        });
       return {
+        alignedRates,
         downBeforeUp: down.top === up.top && down.right <= up.left,
         rowHeight: row.height,
         labelSize: label.fontSize,
@@ -1141,6 +1152,7 @@ try {
       };
     });
     assert.deepEqual(stats, {
+      alignedRates: true,
       downBeforeUp: true,
       rowHeight: 52,
       labelSize: '17px',

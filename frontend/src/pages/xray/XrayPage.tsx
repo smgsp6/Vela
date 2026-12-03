@@ -63,7 +63,14 @@ export default function XrayPage() {
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
-  const xs = useXraySetting();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pathSection = location.pathname === '/outbound' ? 'outbound'
+    : location.pathname === '/routing' ? 'routing' : '';
+  const hashSection = location.hash.replace(/^#/, '');
+  const activeSection = SECTION_SLUGS.find((key) => key === hashSection)
+    ?? (pathSection || 'basic');
+  const xs = useXraySetting(activeSection === 'outbound');
   const {
     fetched,
     spinning,
@@ -96,17 +103,6 @@ export default function XrayPage() {
   const [nordOpen, setNordOpen] = useState(false);
   const [piaOpen, setPiaOpen] = useState(false);
   const [advSettings, setAdvSettings] = useState<AdvKey>('xraySetting');
-  const location = useLocation();
-  const navigate = useNavigate();
-  const pathSection =
-    location.pathname === '/outbound'
-      ? 'outbound'
-      : location.pathname === '/routing'
-        ? 'routing'
-        : '';
-  const hashSection = location.hash.replace(/^#/, '');
-  const sectionSlug = SECTION_SLUGS.find((key) => key === hashSection) ?? pathSection;
-  const activeSection = SECTION_SLUGS.find((key) => key === sectionSlug) ?? 'basic';
 
   const mutate = useCallback(
     (mutator: (next: XraySettingsValue) => void) => {

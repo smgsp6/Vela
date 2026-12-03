@@ -6,7 +6,7 @@ import { Button } from 'antd';
 import { SizeFormatter, IntlUtil, ColorUtils } from '@/utils';
 import { InfinityIcon } from '@/components/ui';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
-import { InboundTrafficPair } from '../InboundMobileSummary';
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 
 import {
   readStreamHints,
@@ -71,7 +71,7 @@ export default function InboundStatsModal({
     >
       {record && (
         <div className="vela-inbound-summary vela-inbound-stats">
-          <InboundTrafficPair down={record.down} up={record.up}
+          <TrafficBreakdown download={record.down} upload={record.up}
             speed={inboundSpeed[record.id] ?? { down: 0, up: 0 }} />
           <div className="stat-row">
             <span className="stat-label">{t('pages.inbounds.protocol')}</span>

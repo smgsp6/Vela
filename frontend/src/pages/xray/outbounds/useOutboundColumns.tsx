@@ -1,3 +1,4 @@
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Dropdown, Tag, Tooltip } from 'antd';
@@ -301,11 +302,8 @@ export function useOutboundColumns({
         render: (_v, record) => {
           const tr = trafficFor(outboundsTraffic, record);
           return (
-            <>
-              <span className="traffic-down">↓ {SizeFormatter.sizeFormat(tr.down)}</span>
-              <span className="traffic-sep" />
-              <span className="traffic-up">↑ {SizeFormatter.sizeFormat(tr.up)}</span>
-            </>
+            <TrafficInlinePair download={SizeFormatter.sizeFormat(tr.down)}
+              upload={SizeFormatter.sizeFormat(tr.up)} />
           );
         },
       },

@@ -130,7 +130,27 @@
 }
 
 .traffic-amount {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.traffic-amount > span {
+  flex: 0 0 12px;
+  font-size: 0.85em;
+  text-align: center;
+}
+
+.traffic-inline-pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.traffic-inline-pair > span {
+  color: var(--vi-muted);
 }
 
 .traffic-amount[data-direction='download'] > span {

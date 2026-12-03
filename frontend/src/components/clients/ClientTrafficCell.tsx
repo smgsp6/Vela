@@ -1,3 +1,5 @@
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
+import TrafficAmount from '@/components/utility/TrafficAmount';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Popover, Progress } from 'antd';
@@ -6,7 +8,6 @@ import InfinityIcon from '@/components/ui/InfinityIcon';
 import { useTheme } from '@/hooks/useTheme';
 import { computeTrafficDisplay } from '@/lib/clients/traffic-display';
 import { SizeFormatter } from '@/utils';
-import { ClientMobileTraffic } from './ClientMobileCards';
 import './ClientTrafficCell.css';
 
 export interface ClientTrafficCellProps {
@@ -52,7 +53,7 @@ const ClientTrafficCell = memo(function ClientTrafficCell({
             percent={display.percent} showInfo={false} strokeColor={display.strokeColor}
             status={display.status} size={[-1, 3]} />
         )}
-        <ClientMobileTraffic download={down} upload={up} speed={speed} />
+        <TrafficBreakdown download={down} upload={up} speed={speed} />
       </div>
     );
   }
@@ -61,15 +62,13 @@ const ClientTrafficCell = memo(function ClientTrafficCell({
     <table className="client-traffic-popover">
       <tbody>
         <tr>
-          <td style={{ color: 'var(--vi-download)' }}>↓</td>
-          <td>{SizeFormatter.sizeFormat(down)}</td>
-          <td style={{ color: 'var(--vi-upload)' }}>↑</td>
-          <td>{SizeFormatter.sizeFormat(up)}</td>
+          <td><TrafficAmount direction="download">{SizeFormatter.sizeFormat(down)}</TrafficAmount></td>
+          <td><TrafficAmount direction="upload">{SizeFormatter.sizeFormat(up)}</TrafficAmount></td>
         </tr>
         {!display.isUnlimited && (
           <tr>
-            <td colSpan={2}>{t('remained')}</td>
-            <td colSpan={2}>{SizeFormatter.sizeFormat(display.remaining)}</td>
+            <td>{t('remained')}</td>
+            <td>{SizeFormatter.sizeFormat(display.remaining)}</td>
           </tr>
         )}
       </tbody>

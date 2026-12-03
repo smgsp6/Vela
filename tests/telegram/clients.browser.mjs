@@ -366,7 +366,7 @@ try {
     await trafficCards.last().getByText('无限制', { exact: true }).waitFor();
     assert.equal(await trafficCards.last().getByRole('progressbar').count(), 0);
     assert.equal(await trafficCards.first().getByRole('progressbar').count(), 1);
-    const traffic = trafficCards.last().locator('.vela-client-mobile-traffic');
+    const traffic = trafficCards.last().locator('.vela-traffic-breakdown');
     const download = await traffic.getByText('下载', { exact: true }).boundingBox();
     const upload = await traffic.getByText('上传', { exact: true }).boundingBox();
     assert.ok(download.x < upload.x && Math.abs(download.y - upload.y) <= 1);
@@ -393,8 +393,8 @@ try {
       type: 'traffic', payload: { onlineClients: [records[0].email],
         clientTrafficIntervalMs: 1000, clientTraffics: [liveTraffic] },
     }));
-    const liveCard = trafficCards.first().locator('.vela-client-mobile-traffic');
-    const rates = liveCard.locator('.vela-client-mobile-rate');
+    const liveCard = trafficCards.first().locator('.vela-traffic-breakdown');
+    const rates = liveCard.locator('.vela-traffic-live');
     await rates.first().filter({ hasText: '12.77 KB/s' }).waitFor();
     const headerLayout = (record) => record.evaluate((row) => {
       const center = ({ top, height }) => top + height / 2;
@@ -425,12 +425,12 @@ try {
       return inside(down) && inside(up) &&
         Math.abs(down.getBoundingClientRect().width - up.getBoundingClientRect().width) <= 1 &&
         Math.abs(line(down, 'dd') - line(up, 'dd')) <= 1 &&
-        Math.abs(line(down, '.vela-client-mobile-rate') - line(up, '.vela-client-mobile-rate')) <= 1 &&
+        Math.abs(line(down, '.vela-traffic-live') - line(up, '.vela-traffic-live')) <= 1 &&
         [down, up].every((column) => {
           const arrows = [...column.querySelectorAll('.traffic-amount > span')]
             .map((arrow) => arrow.getBoundingClientRect().left);
           const cumulative = column.querySelector('dd').getBoundingClientRect();
-          const rate = column.querySelector('.vela-client-mobile-rate').getBoundingClientRect();
+          const rate = column.querySelector('.vela-traffic-live').getBoundingClientRect();
           return arrows.length === 2 && Math.abs(arrows[0] - arrows[1]) <= 1 && rate.top - cumulative.bottom >= 11;
         });
     }));
@@ -765,6 +765,8 @@ try {
     await surface.getByRole('button', { name: '用量与变更记录', exact: true }).click();
     const history = surface.locator('[data-client-history="summary"]');
     await assertMobilePage(history);
+    assert.deepEqual(await history.locator('.vela-traffic-breakdown > div').evaluateAll((columns) =>
+      columns.map((column) => column.dataset.trafficDirection)), ['download', 'upload', 'download', 'upload']);
     await capture('history');
     for (const [label, key] of [['各节点用量', 'nodes'], ['过往周期', 'windows'], ['变更', 'changes']]) {
       await history.getByRole('button', { name: new RegExp(label) }).click();
@@ -783,7 +785,7 @@ try {
     const profile = surface.locator('[data-client-profile="overview"]');
     await assertMobilePage(profile);
     const quotaValues = profile.locator('.vela-client-mobile-group').filter({
-      has: page.locator('.vela-client-mobile-traffic'),
+      has: page.locator('.vela-traffic-breakdown'),
     }).locator('.vela-client-mobile-value');
     assert.deepEqual(await quotaValues.evaluateAll((rows) => rows.map((row) =>
       [...row.children].map((part) => part.textContent.trim()))), [
@@ -791,6 +793,21 @@ try {
       ['流量上限', '953.67 MB'],
       ['剩余', '953.40 MB'],
     ]);
+    const detailTraffic = profile.locator('.vela-traffic-breakdown');
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: {
+      onlineClients: [records[0].email], clientTrafficIntervalMs: 1000, clientTraffics: [liveTraffic],
+    } }));
+    await detailTraffic.locator('.vela-traffic-live').first().getByText('12.77 KB/s', { exact: false }).waitFor();
+    liveTrafficSocket.send(JSON.stringify({ type: 'client_stats', payload: {
+      clients: [{ email: records[0].email, up: 0, down: 1048576 }],
+    } }));
+    await quotaValues.filter({ hasText: '已用流量' }).getByText('1.00 MB', { exact: true }).waitFor();
+    await capture('detail-live');
+    liveTrafficSocket.send(JSON.stringify({ type: 'client_stats', payload: {
+      clients: [{ email: records[0].email, ...records[0].traffic }],
+    } }));
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineClients: [], clientTraffics: [] } }));
+    await detailTraffic.locator('.vela-traffic-live').first().waitFor({ state: 'hidden' });
     await capture('detail');
     for (const [label, key] of [['基本', 'basic'], ['凭据', 'credentials'], ['到期时间', 'limits'], ['链接', 'links']]) {
       await profile.getByRole('button', { name: label, exact: true }).click();
@@ -1087,6 +1104,7 @@ try {
       await groupLink().click();
       const profile = visibleGroupFlow();
       await profile.getByRole('button', { name: '主机规则' }).waitFor();
+      assert.deepEqual(await profile.locator('.vela-traffic-breakdown dt').allTextContents(), ['下载', '上传']);
       assert.equal(await profile.getByRole('button').count() >= 9, true);
       assert.equal(await profile.locator('table, .ant-dropdown, .ant-modal').count(), 0);
       await capture('groups-record');
