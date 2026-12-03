@@ -3,7 +3,6 @@ import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { LinkOutlined, ProfileOutlined, SafetyCertificateOutlined } from '@ant-design/icons';
 import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import ClientTaskModal from '@/components/clients/ClientTaskModal';
-import { useClientDetail } from '@/components/clients/useClientDetail';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -264,8 +263,8 @@ export default function ClientFormModal({
 }: ClientFormModalProps) {
   const { t } = useTranslation();
   const uid = useId();
-  const inboundDetail = useClientDetail('clientInbound');
-  const inboundPickerOpen = mobileSection === 'basic' && inboundDetail.detail === 'pick';
+  const [choosingInbound, setChoosingInbound] = useState(false);
+  const inboundPickerOpen = open && mobileSection === 'basic' && choosingInbound;
   const returnToInbound = useRef(false);
   useEffect(() => {
     if (inboundPickerOpen || mobileSection !== 'basic' || !returnToInbound.current) return;
@@ -627,10 +626,10 @@ export default function ClientFormModal({
   // Prune only bindings whose inbound was just deselected, never on
   // disabled state, so a temporarily disabled host survives untouched.
   function handleInboundChange(next: number[]) {
-    const prevSelected = new Set(inboundIds || []);
+    const prevSelected = new Set(methods.getValues('inboundIds') || []);
     const nextSelected = new Set(next || []);
     const removed = new Set([...prevSelected].filter((id) => !nextSelected.has(id)));
-    methods.setValue('inboundIds', next);
+    methods.setValue('inboundIds', next, { shouldDirty: true });
     if (removed.size === 0) return;
     const current = methods.getValues('clientHostRuleIds') || [];
     if (current.length === 0) return;
@@ -992,7 +991,7 @@ export default function ClientFormModal({
           <ClientMobileEntry detail={associatedInboundNames || t('pages.clients.selectInbound')}
             onClick={() => {
               returnToInbound.current = true;
-              inboundDetail.openDetail('pick');
+              setChoosingInbound(true);
             }}>
             {t('pages.clients.attachedInbounds')}
           </ClientMobileEntry>
@@ -1616,7 +1615,8 @@ export default function ClientFormModal({
             <MobilePanelSurface mode="screen"
               title={inboundPickerOpen ? t('pages.clients.attachedInbounds') : sections.find((section) => section.key === mobileSection)?.label ??
                 (isEdit ? t('pages.clients.editClient') : t('pages.clients.addClient'))}
-              onClose={submitting ? undefined : inboundPickerOpen ? inboundDetail.closeDetail : mobileSection ? () => onMobileSectionChange('') : close}
+              onClose={submitting ? undefined : inboundPickerOpen ? () => setChoosingInbound(false) : mobileSection ? () => onMobileSectionChange('') : close}
+              telegramPageBack={inboundPickerOpen}
               footer={!inboundPickerOpen && <button type="button" aria-busy={submitting || undefined} disabled={submitting}
                 onClick={onSubmit}>{isEdit ? t('save') : t('create')}</button>}
               scrollKey={inboundPickerOpen ? 'basic-inbounds' : mobileSection}>
@@ -1624,7 +1624,7 @@ export default function ClientFormModal({
                 <ClientInboundChoices options={inboundOptions} value={inboundIds}
                   onChange={(next) => {
                     handleInboundChange(next);
-                    inboundDetail.closeDetail();
+                    setChoosingInbound(false);
                   }} />
               ) : mobileSection ? (
                 <div className={`vela-client-task-body${mobileSection === 'basic' ? ' vela-client-basic-page' : ''}`}>

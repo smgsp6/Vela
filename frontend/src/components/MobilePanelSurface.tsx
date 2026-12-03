@@ -29,6 +29,7 @@ interface MobilePanelSurfaceProps {
   backLabel?: string;
   nestedPage?: boolean;
   telegramBack?: boolean;
+  telegramPageBack?: boolean;
   bottomBack?: boolean;
   visible?: boolean;
 }
@@ -49,6 +50,7 @@ export default function MobilePanelSurface({
   backLabel,
   nestedPage = false,
   telegramBack = true,
+  telegramPageBack = false,
   bottomBack = false,
   visible = true,
 }: MobilePanelSurfaceProps) {
@@ -135,9 +137,9 @@ export default function MobilePanelSurface({
   const isClosable = Boolean(onClose);
   const showFooterBack = (page && isClosable) || bottomBack;
   useEffect(() => {
-    if (!visible || !isClosable || page || !telegramBack) return;
+    if (!visible || !isClosable || !telegramBack || (page && !telegramPageBack)) return;
     return registerTelegramBackAction(() => closeFromTelegram(), backPriority);
-  }, [visible, isClosable, backPriority, page, telegramBack]);
+  }, [visible, isClosable, backPriority, page, telegramBack, telegramPageBack]);
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;

@@ -860,8 +860,14 @@ try {
     const linkedInbounds = surface.locator('.vela-client-basic-assignment');
     const openInbounds = () => linkedInbounds.getByRole('button', { name: /关联入站/ }).tap();
     const choices = surface.locator('.vela-client-inbound-choices');
+    const basicURL = page.url();
     await openInbounds();
     await surface.getByRole('heading', { name: '关联入站', exact: true }).waitFor();
+    assert.equal(page.url(), basicURL);
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await linkedInbounds.getByText('选择一个或多个入站', { exact: true }).waitFor();
+    assert.equal(await email.inputValue(), 'fixture-created');
+    await openInbounds();
     assert.equal(await surface.getByRole('button', { name: '创建', exact: true }).count(), 0);
     assert.equal(await choices.getByRole('checkbox').count(), 0);
     await capture('inbound-picker');
@@ -881,6 +887,7 @@ try {
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     await linkedInbounds.getByText('合成入站', { exact: true }).waitFor();
+    assert.equal(page.url(), basicURL);
     await surface.getByText('已关联的入站暂无可选主机规则。', { exact: true }).waitFor();
     await capture('inbound-associated');
     await openInbounds();
