@@ -601,7 +601,7 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
       <ManagementTabs defaultActiveKey="1" items={items} />
       {isMobile && mobileServer !== null && dnsServers[mobileServer] && (
         <MobilePanelSurface mode="screen" title={addrFor(dnsServers[mobileServer].server)}
-          className="vela-management-task" onClose={() => setMobileServer(null)}>
+          className="vela-management-task" bottomBack onClose={() => setMobileServer(null)}>
           <div className="vela-client-mobile-stack">
             <ClientMobileGroup>
               <ClientMobileValue label={t('pages.xray.dns.domains')}>{domainsFor(dnsServers[mobileServer].server)}</ClientMobileValue>

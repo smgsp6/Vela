@@ -389,7 +389,7 @@ export default function SubscriptionBalancersTab({
       />
       {isMobile && mobileRecord && (
         <MobilePanelSurface mode="screen" title={mobileRecord.remark || '#' + mobileRecord.sortOrder}
-          className="vela-management-task" onClose={() => setMobileId(null)}>
+          className="vela-management-task" bottomBack onClose={() => setMobileId(null)}>
           <div className="vela-client-mobile-stack">
             <ClientMobileGroup>
               <div className="vela-management-switch-row">

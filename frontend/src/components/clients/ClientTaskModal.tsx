@@ -43,6 +43,7 @@ export default function ClientTaskModal({ detail, mobileOverlay, scrollKey, ...p
     <MobilePanelPageContext value={!detail && !mobileOverlay}>
       <MobilePanelSurface
         mode="screen"
+        bottomBack={mobileOverlay}
         title={props.title}
         onClose={submitting ? undefined : props.onCancel}
         footer={footer}

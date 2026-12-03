@@ -377,7 +377,7 @@ export default function HostList(props: HostListProps) {
         ) : <p className="vela-management-note">{t('noData')}</p>}
         {active && (
           <MobilePanelSurface mode="screen" title={active.remark || active.groupId}
-            className="vela-management-task" onClose={() => setDetailId(null)}>
+            className="vela-management-task" bottomBack onClose={() => setDetailId(null)}>
             <div className="vela-client-mobile-stack">
               <ClientMobileGroup>
                 <div className="vela-management-switch-row">
@@ -413,7 +413,7 @@ export default function HostList(props: HostListProps) {
         )}
         {batch && (
           <MobilePanelSurface mode="screen" title={t('pages.hosts.selectedCount', { count: chosen.length })}
-            className="vela-management-task" onClose={() => { setBatch(false); onSelectionChange([]); }}>
+            className="vela-management-task" bottomBack onClose={() => { setBatch(false); onSelectionChange([]); }}>
             <div className="vela-client-mobile-stack">
               <ClientMobileGroup>
                 {sorted.map((host) => {

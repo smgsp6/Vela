@@ -607,7 +607,7 @@ export default function NodeList({
         ) : <p className="vela-management-note">{t('noData')}</p>}
         {record && (
           <MobilePanelSurface mode="screen" title={record.name || String(record.key)}
-            className="vela-management-task" onClose={() => mobileHistory ? setMobileHistory(false) : setMobileKey(null)}
+            className="vela-management-task" bottomBack onClose={() => mobileHistory ? setMobileHistory(false) : setMobileKey(null)}
             scrollKey={mobileHistory ? 'history' : 'detail'}>
             {mobileHistory ? <NodeHistoryPanel node={record} /> : (
               <div className="vela-client-mobile-stack">
@@ -674,7 +674,7 @@ export default function NodeList({
         )}
         {mobileBatch && (
           <MobilePanelSurface mode="screen" title={t('pages.nodes.updatePanel')}
-            className="vela-management-task" onClose={() => { setMobileBatch(false); onSelectionChange([]); }}
+            className="vela-management-task" bottomBack onClose={() => { setMobileBatch(false); onSelectionChange([]); }}
             footer={<button type="button" disabled={!selected.length} onClick={onUpdateSelected}>
               {t('pages.nodes.updateSelected', { count: selected.length })}
             </button>}>

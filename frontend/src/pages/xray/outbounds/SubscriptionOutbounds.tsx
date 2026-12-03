@@ -161,7 +161,7 @@ export default function SubscriptionOutbounds({
           ))}
         </ClientMobileGroup>
         {selected && traffic && (
-          <MobilePanelSurface mode="screen" title={key || '—'} className="vela-management-task"
+          <MobilePanelSurface mode="screen" title={key || '—'} className="vela-management-task" bottomBack
             onClose={() => setMobileKey(null)}>
             <div className="vela-client-mobile-stack">
               <ClientMobileGroup>

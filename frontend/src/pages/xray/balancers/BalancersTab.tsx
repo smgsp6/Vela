@@ -577,7 +577,7 @@ export default function BalancersTab({
 
       {isMobile && mobileRecord && (
         <MobilePanelSurface mode="screen" title={mobileRecord.tag}
-          className="vela-management-task" onClose={() => setMobileTag(null)}>
+          className="vela-management-task" bottomBack onClose={() => setMobileTag(null)}>
           <div className="vela-client-mobile-stack">
             <ClientMobileGroup>
               <ClientMobileValue label="Strategy">{STRATEGY_LABELS[mobileRecord.strategy] || mobileRecord.strategy}</ClientMobileValue>

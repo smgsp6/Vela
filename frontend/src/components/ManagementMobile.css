@@ -187,3 +187,53 @@ html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen'
 .vela-management-tools > .vela-slide-add {
   margin-block-end: 0;
 }
+
+.vela-management-task[data-bottom-back] .vela-mobile-panel-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-inline: 16px;
+}
+
+.vela-management-task[data-bottom-back] .vela-mobile-panel-heading h1 {
+  grid-column: 1;
+}
+
+.vela-management-task[data-bottom-back] .vela-mobile-panel-footer {
+  padding-inline: 20px;
+  border-block-start: 0;
+}
+
+.vela-management-footer-bar {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 56px;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 1px solid var(--vi-border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vi-surface) var(--vela-bar-bottom-opacity), var(--vi-page));
+}
+
+.vela-management-task .vela-management-footer-bar button {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-block-size: 44px;
+  padding-inline: 12px;
+  border: 0;
+  background: transparent;
+}
+
+.vela-management-task .vela-management-footer-bar button:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .vela-management-footer-bar {
+    background: var(--vi-surface);
+  }
+}

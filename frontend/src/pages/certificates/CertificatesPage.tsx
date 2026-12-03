@@ -108,7 +108,7 @@ export default function CertificatesPage() {
             </ManagementMobileDirectory>
           </main>
           {requestOpen && (
-            <MobilePanelSurface mode="screen" title={t('pages.certificates.request')} className="vela-management-task"
+            <MobilePanelSurface mode="screen" title={t('pages.certificates.request')} className="vela-management-task" bottomBack
               onClose={submitting ? undefined : () => { setRequestOpen(false); form.resetFields(); }}
               footer={<button type="button" disabled={!secure || submitting} aria-busy={submitting || undefined}
                 onClick={() => form.submit()}>{t('pages.certificates.request')}</button>}>

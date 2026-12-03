@@ -27,6 +27,7 @@ interface MobilePanelSurfaceProps {
   backPriority?: number;
   nestedPage?: boolean;
   telegramBack?: boolean;
+  bottomBack?: boolean;
 }
 
 export default function MobilePanelSurface({
@@ -43,6 +44,7 @@ export default function MobilePanelSurface({
   backPriority = mode === 'screen' ? 1 : 2,
   nestedPage = false,
   telegramBack = true,
+  bottomBack = false,
 }: MobilePanelSurfaceProps) {
   const { t } = useTranslation();
   const inlinePage = useContext(MobilePanelPageContext);
@@ -124,6 +126,7 @@ export default function MobilePanelSurface({
   }, [page, nestedHost]);
 
   const isClosable = Boolean(onClose);
+  const showFooterBack = (page && isClosable) || bottomBack;
   useEffect(() => {
     if (!isClosable || page || !telegramBack) return;
     return registerTelegramBackAction(() => closeFromTelegram(), backPriority);
@@ -139,7 +142,7 @@ export default function MobilePanelSurface({
         <div
           className={[page ? 'vela-mobile-panel-page' : 'vela-mobile-panel-layer', className].filter(Boolean).join(' ')}
           data-mode={page ? 'page' : mode}
-          data-bottom-back={(page && isClosable) || undefined}
+          data-bottom-back={showFooterBack || undefined}
           style={{ zIndex }}
         >
           <section
@@ -172,7 +175,7 @@ export default function MobilePanelSurface({
             }}
           >
             <header className="vela-mobile-panel-heading">
-              {onClose && !page && !confirmation && (
+              {onClose && !page && !confirmation && !bottomBack && (
                 <button
                   type="button"
                   className="vela-mobile-panel-back"
@@ -201,26 +204,38 @@ export default function MobilePanelSurface({
             <div id={descriptionId} ref={scroll} className="vela-mobile-panel-scroll">
               {children}
             </div>
-            {(footer || (page && isClosable)) && (
+            {(footer || showFooterBack) && (
               <footer className={page ? 'vela-mobile-panel-footer vela-mobile-bottom-bar' : 'vela-mobile-panel-footer'}
                 onPointerDown={(event) => {
                   if (document.documentElement.hasAttribute('data-vela-keyboard') &&
                       event.target instanceof Element && event.target.closest('button')) event.preventDefault();
                 }}>
-                {page && isClosable && (
-                  <button
-                    type="button"
-                    className="vela-mobile-panel-back"
-                    onMouseDown={(event) => {
-                      if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
-                    }}
-                    onClick={close}
-                  >
-                    <LeftOutlined aria-hidden />
-                    {t('appearance.back', { defaultValue: 'Back' })}
-                  </button>
+                {bottomBack ? (
+                  <div className="vela-management-footer-bar">
+                    <button type="button" className="vela-mobile-panel-back" disabled={!isClosable} onClick={close}>
+                      <LeftOutlined aria-hidden />
+                      {t('appearance.back', { defaultValue: 'Back' })}
+                    </button>
+                    {footer}
+                  </div>
+                ) : (
+                  <>
+                    {showFooterBack && (
+                      <button
+                        type="button"
+                        className="vela-mobile-panel-back"
+                        onMouseDown={(event) => {
+                          if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
+                        }}
+                        onClick={close}
+                      >
+                        <LeftOutlined aria-hidden />
+                        {t('appearance.back', { defaultValue: 'Back' })}
+                      </button>
+                    )}
+                    {footer}
+                  </>
                 )}
-                {footer}
               </footer>
             )}
           </section>

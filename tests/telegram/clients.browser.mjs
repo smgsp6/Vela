@@ -982,8 +982,13 @@ try {
         const record = page.getByRole('dialog', { name: recordName });
         await record.waitFor();
         assert.equal(await record.locator('table, .ant-modal, .ant-dropdown').count(), 0);
+        const switchBackground = await record.getByRole('switch').evaluate((element) => [
+          getComputedStyle(element).backgroundColor,
+          getComputedStyle(element).getPropertyValue('--vela-switch-on').trim(),
+        ]);
+        assert.deepEqual(switchBackground, theme === 'dark' ? ['rgb(255, 241, 224)', '#fff1e0'] : ['rgb(99, 62, 39)', '#633e27']);
         await capture('management-' + captureName + '-record');
-        await record.getByRole('button', { name: '关闭', exact: true }).click();
+        await record.getByRole('button', { name: '返回', exact: true }).click();
         await record.waitFor({ state: 'hidden' });
       }
     }
@@ -1033,7 +1038,7 @@ try {
     await certificateFields.nth(1).fill('synthetic-zone');
     await certificateFields.nth(2).fill('synthetic-token');
     await capture('management-certificate-request');
-    const requestCertificate = certificateRequest.locator('footer button');
+    const requestCertificate = certificateRequest.locator('footer button').last();
     await requestCertificate.click();
     await certificateRequest.getByRole('alert').waitFor();
     assert.equal(await certificateFields.nth(0).inputValue(), 'edge.example.invalid');
@@ -1042,7 +1047,7 @@ try {
     await requestCertificate.click();
     await certificateRequest.getByRole('status').waitFor();
     assert.equal(certificateAttempts, 2);
-    await certificateRequest.getByRole('button', { name: '关闭', exact: true }).click();
+    await certificateRequest.getByRole('button', { name: '返回', exact: true }).click();
     await page.getByText('edge.example.invalid', { exact: true }).waitFor();
     await capture('management-certificates');
 

@@ -42,7 +42,7 @@ export default function RuleCardList({ rows, openEdit, moveUp, moveDown, confirm
         ))}
       </ClientMobileGroup>
       {active && (
-        <MobilePanelSurface mode="screen" title={title(active, index)} className="vela-management-task"
+        <MobilePanelSurface mode="screen" title={title(active, index)} className="vela-management-task" bottomBack
           onClose={() => setActiveKey(null)}>
           <div className="vela-client-mobile-stack">
             <ClientMobileGroup>

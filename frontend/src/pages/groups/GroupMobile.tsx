@@ -81,7 +81,7 @@ export function GroupMobileScreen({
 }) {
   const { t } = useTranslation();
   return (
-    <MobilePanelSurface mode="screen" className="vela-management-task" title={title}
+    <MobilePanelSurface mode="screen" className="vela-management-task" bottomBack title={title}
       onClose={busy ? undefined : onClose} footer={save && (
         <button type="button" data-danger={danger || undefined} aria-busy={busy || undefined}
           onClick={save} disabled={disabled || busy}>{action ?? t('save')}</button>

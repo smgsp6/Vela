@@ -53,7 +53,7 @@ export default function OutboundCardList({
         ))}
       </ClientMobileGroup>
       {active && traffic && (
-        <MobilePanelSurface mode="screen" className="vela-management-task" title={title(active)}
+        <MobilePanelSurface mode="screen" className="vela-management-task" bottomBack title={title(active)}
           onClose={() => setActiveKey(null)}>
           <div className="vela-client-mobile-stack">
             <ClientMobileGroup>
