@@ -47,3 +47,5 @@
 | 批量操作 | 附加、分离、分组、限额调整、追加外部订阅、订阅导出和取消 |
 
 二维码的选中项按身份保留，异步加载连接链接后仍显示点开的配置。「前往设置」返回恢复原用户的 Happ 页。深浅 Chromium 使用 390 × 844 CSS px、合成数据和模拟 Telegram 安全区。回退点为 `658a6498fd8e6b4fa266802ac79c26c6d82a2a24`，正式版仍为 App 31，真实账号和 iPhone Telegram 真机待验。
+
+候选 `b364c934dca41818745f6fd2337e8d3af5627e19` 本地通过用户深浅回归、前端构建、Telegram 桥接测试及桌面抽查。用户回归保存了 82 张合成截图。预览上浅下深，从左到右是附加、分离、分组、续期预览、AmneziaWG 配置、TUIC 二维码和 Happ 已启用二维码。[深浅预览](previews/vela-iphone14-client-layer-audit.png) · [GitHub 回归](https://github.com/smgsp6/Vela/actions/runs/47014883487)
