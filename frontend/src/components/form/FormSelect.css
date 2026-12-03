@@ -41,7 +41,7 @@
 
 .vela-form-choice:focus-visible,
 .vela-form-picker :is(button, input):focus-visible {
-  outline: 2px solid var(--vi-link);
+  outline: 2px solid var(--vela-picker-accent, var(--vi-link));
   outline-offset: -2px;
 }
 
@@ -109,12 +109,12 @@
   block-size: 20px;
   border: 1px solid var(--vi-input-border);
   border-radius: 5px;
-  color: var(--vi-link);
+  color: var(--vela-picker-accent, var(--vi-link));
   font-size: 14px;
 }
 
 .vela-form-picker-options button[aria-pressed='true'] .vela-form-picker-check {
-  border-color: var(--vi-link);
+  border-color: var(--vela-picker-accent, var(--vi-link));
 }
 
 .vela-form-picker-options button:disabled {

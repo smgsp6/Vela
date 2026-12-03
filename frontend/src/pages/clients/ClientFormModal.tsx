@@ -1169,6 +1169,7 @@ export default function ClientFormModal({
           )}
 
           <Form.Item
+            className="vela-client-inbound-field"
             label={t('pages.clients.attachedInbounds')}
             required={!isEdit}
             htmlFor={`${uid}-inbounds`}

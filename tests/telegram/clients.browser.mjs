@@ -845,11 +845,17 @@ try {
     await inboundOption.tap();
     assert.equal(await inboundOption.getAttribute('aria-pressed'), 'true');
     await selectionCheck.locator('.anticon-check').waitFor();
+    assert.equal(await selectionCheck.evaluate((mark) => getComputedStyle(mark).color),
+      await inboundChoice.evaluate((button) => getComputedStyle(button).color));
     await selectionCheck.tap();
     assert.equal(await inboundOption.getAttribute('aria-pressed'), 'false');
     const inboundSearch = picker.getByRole('searchbox');
     await inboundSearch.fill('合成');
     assert.ok(await inboundSearch.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16));
+    assert.ok(await inboundSearch.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return style.outlineStyle === 'solid' && style.outlineColor === style.color;
+    }));
     await page.evaluate(() => window.setPreviewViewport(450, 26));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
     const firstOptionBounds = await inboundOption.boundingBox();

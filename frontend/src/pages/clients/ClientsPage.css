@@ -823,6 +823,10 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
   font-size: 16px;
 }
 
+.vela-client-subpage .vela-client-inbound-field {
+  --vela-picker-accent: var(--vi-text);
+}
+
 html body .vela-client-subpage .vela-mobile-panel-footer .ant-btn:not(.ant-btn-dangerous) {
   border-color: transparent;
   background: transparent;
