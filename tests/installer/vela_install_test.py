@@ -20,6 +20,7 @@ spec.loader.exec_module(install)
 maintenance_spec = importlib.util.spec_from_file_location("vela_maintain", module.with_name("vela-maintain.py"))
 maintain = importlib.util.module_from_spec(maintenance_spec)
 maintenance_spec.loader.exec_module(maintain)
+run_command = install.command
 
 
 class CloudflareFixture:
@@ -149,6 +150,30 @@ class InstallerTests(unittest.TestCase):
                 self.assertEqual("重启后保留" in stdout.getvalue(), persisted)
                 self.assertEqual("未能确认" in stderr.getvalue(), not persisted)
         self.assertEqual(self.systemctl.call_args.args[:4], ("/usr/sbin/runuser", "-u", "vela", "--"))
+
+    def test_xray_from_install_package_is_verified_and_used_without_network(self):
+        package = self.state / "Xray-linux-64.zip"
+        fixtures = {name: f"fixture {name}".encode() for name in ("xray", "geoip.dat", "geosite.dat")}
+        with zipfile.ZipFile(package, "w") as archive:
+            for name, content in fixtures.items():
+                archive.writestr(name, content)
+        checksum = hashlib.sha256(package.read_bytes()).hexdigest()
+        with patch.object(install, "__file__", str(self.state / "vela-install.py")), \
+                patch.dict(install.XRAY_ASSETS, {"x86_64": (package.name, checksum)}), \
+                patch.object(install, "fetch_asset") as download:
+            self.assertEqual(install.prepare_xray("x86_64"), fixtures)
+            package.write_bytes(b"incorrect checksum")
+            with self.assertRaisesRegex(install.SetupError, "Xray 校验失败"):
+                install.prepare_xray("x86_64")
+            download.assert_not_called()
+
+    def test_failed_system_command_reports_step_without_printing_details(self):
+        args = [install.SYSTEMCTL, "enable", "fixture-private-argument"]
+        problem = subprocess.CalledProcessError(1, args, stderr="fixture-private-stderr")
+        with patch.object(install.subprocess, "run", side_effect=problem):
+            with self.assertRaisesRegex(install.SetupError, r"systemctl enable.*退出码 1") as failure:
+                run_command(*args)
+        self.assertNotIn("fixture-private", str(failure.exception))
 
     def test_fresh_install_rolls_back_a_failed_panel_start(self):
         root = self.state.parent
