@@ -399,7 +399,8 @@ try {
     }));
     await capture('client-live-traffic');
     liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [], onlineClients: [] } }));
-    await rates.first().waitFor({ state: 'hidden' });
+    await rates.first().filter({ hasText: '0 B/s' }).waitFor();
+    assert.match(await rates.last().textContent(), /^↑\s*0 B\/s$/);
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
     assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
     assert.equal(await disabledRow.locator('.vela-client-state').textContent(), '关闭');
