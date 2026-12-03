@@ -97,6 +97,26 @@
   color: var(--vi-link);
 }
 
+.vela-form-picker-options[data-multiple] button[aria-pressed] {
+  touch-action: manipulation;
+}
+
+.vela-form-picker-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border: 1px solid var(--vi-input-border);
+  border-radius: 5px;
+  color: var(--vi-link);
+  font-size: 14px;
+}
+
+.vela-form-picker-options button[aria-pressed='true'] .vela-form-picker-check {
+  border-color: var(--vi-link);
+}
+
 .vela-form-picker-options button:disabled {
   color: var(--vi-disabled);
 }

@@ -838,6 +838,15 @@ try {
       return input.left >= card.left && input.right <= card.right && card.right <= window.innerWidth;
     }), true);
     await capture('inbound-picker');
+    const inboundOption = picker.getByRole('button', { name: '合成入站', exact: true });
+    const selectionCheck = inboundOption.locator('.vela-form-picker-check');
+    await selectionCheck.waitFor();
+    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'false');
+    await inboundOption.tap();
+    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'true');
+    await selectionCheck.locator('.anticon-check').waitFor();
+    await selectionCheck.tap();
+    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'false');
     const inboundSearch = picker.getByRole('searchbox');
     await inboundSearch.fill('合成');
     assert.ok(await inboundSearch.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16));
@@ -857,9 +866,9 @@ try {
       }, [height, offset]);
       assert.equal(await editScroll.evaluate((body) => body.scrollTop), searchScroll);
     }
-    await picker.getByRole('button', { name: '合成入站', exact: true }).tap();
+    await inboundOption.tap();
     assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), true);
-    assert.equal(await picker.getByRole('button', { name: '合成入站', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'true');
     await capture('inbound-picker-keyboard');
     await surface.locator('.vela-mobile-panel-keyboard-done').tap();
     await picker.waitFor();
@@ -867,6 +876,7 @@ try {
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     await picker.getByRole('button', { name: '完成', exact: true }).click();
     await picker.waitFor({ state: 'hidden' });
+    assert.match(await inboundChoice.innerText(), /合成入站/);
     await page.waitForFunction((expected) => {
       const trigger = document.querySelector('.vela-client-subpage button[id$="-inbounds"]');
       return Math.abs(trigger.closest('.vela-mobile-panel-scroll').scrollTop - expected) < 1;

@@ -173,10 +173,11 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     return <span key={index}>{option?.label ?? key}</span>;
   });
   const optionsList = (
-    <div className="vela-form-picker-options" aria-busy={props.loading || undefined}
+    <div className="vela-form-picker-options" data-multiple={multiple || undefined} aria-busy={props.loading || undefined}
       onPointerDown={(event) => {
-        if (document.documentElement.hasAttribute('data-vela-keyboard') &&
-            event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+        if (!(event.target instanceof Element) || !event.target.closest('button')) return;
+        if ((multiple && event.pointerType === 'touch') ||
+            document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
       }}>
       {props.allowClear && values.length > 0 && (
         <button type="button" onClick={clear}>
@@ -202,7 +203,11 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
               label: item.label,
               data: item,
             }, { index }) ?? item.label ?? item.value}</span>
-            {selected && <CheckOutlined aria-hidden />}
+            {multiple ? (
+              <span className="vela-form-picker-check" aria-hidden="true">
+                {selected && <CheckOutlined />}
+              </span>
+            ) : selected && <CheckOutlined aria-hidden />}
           </button>
         );
       })}
