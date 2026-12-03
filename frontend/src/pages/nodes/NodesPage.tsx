@@ -455,7 +455,7 @@ export default function NodesPage() {
 
         {isMobile ? mtlsOpen && (
           <MobilePanelSurface mode="screen" title={t('pages.nodes.mtls.title')}
-            className="vela-management-task" bottomBack onClose={savingTrustCa ? undefined : () => setMtlsOpen(false)}
+            className="vela-management-task" bottomBack onClose={() => setMtlsOpen(false)} closeDisabled={savingTrustCa}
             footer={<button type="button" disabled={savingTrustCa || !trustCa.trim()}
               onClick={() => void onSaveTrustCa()}>{t('pages.nodes.mtls.save')}</button>}>
             <div className="vela-client-mobile-stack">

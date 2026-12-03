@@ -18,6 +18,7 @@ interface MobileEditorProps {
   title: string;
   footer: ReactNode;
   onClose: () => void;
+  closeDisabled?: boolean;
   afterClose?: () => void;
   zIndex?: number;
   className?: string;
@@ -32,6 +33,7 @@ export default function MobileEditor({
   title,
   footer,
   onClose,
+  closeDisabled,
   afterClose,
   zIndex,
   className,
@@ -58,6 +60,7 @@ export default function MobileEditor({
       className={['vela-mobile-editor', 'vela-management-task', className].filter(Boolean).join(' ')}
       title={title}
       onClose={onClose}
+      closeDisabled={closeDisabled}
       footer={footer}
       zIndex={zIndex}
       scrollKey={visibleKey}

@@ -36,7 +36,7 @@ export default function ManagementDialog(props: Props) {
 
   return (
     <MobilePanelSurface mode="screen" className="vela-management-task" bottomBack title={props.title}
-      onClose={busy ? undefined : props.onCancel} footer={footer} zIndex={props.zIndex}>
+      onClose={props.onCancel} closeDisabled={busy} footer={footer} zIndex={props.zIndex}>
       <div className="vela-management-dialog-content">{props.children}</div>
     </MobilePanelSurface>
   );

@@ -1,11 +1,14 @@
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import ManagementDialog from '@/components/ManagementDialog';
 import ManagementTabs from '@/components/form/ManagementTabs';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import PanelLoading from '@/components/feedback/PanelLoading';
 import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Empty, Form, Input, Modal, Spin, Switch, Tag, message } from 'antd';
-import { ApiOutlined } from '@ant-design/icons';
+import { ApiOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { ClipboardManager, HttpUtil, IntlUtil } from '@/utils';
 import type { AllSetting } from '@/models/setting';
 import { SettingListItem } from '@/components/ui';
@@ -56,6 +59,8 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
   const [createScope, setCreateScope] = useState<ApiTokenScope>('admin');
   const [creating, setCreating] = useState(false);
   const [createdToken, setCreatedToken] = useState<{ name: string; token: string } | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const selectedToken = apiTokens.find(({ id }) => id === selectedId);
 
   const fetchApiTokens = useCallback(async () => {
     try {
@@ -125,7 +130,12 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
         const msg = (await HttpUtil.post(`/panel/api/setting/apiTokens/delete/${row.id}`, {
           expectedScope: row.scope,
         })) as ApiMsg;
-        if (msg?.success) await loadApiTokens();
+        if (msg?.success) {
+          setSelectedId(null);
+          await loadApiTokens();
+        } else if (isMobile) {
+          throw new Error('API token deletion failed');
+        }
       },
     });
   }
@@ -169,12 +179,43 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
     },
   };
 
+  const mcpSetting = (
+    <SettingListItem
+      paddings="small"
+      title={t('pages.settings.security.mcpEnable')}
+      description={t('pages.settings.security.mcpEnableDesc')}
+    >
+      <Switch checked={allSetting.mcpEnable}
+        onChange={(v) => updateSetting({ mcpEnable: v })} />
+    </SettingListItem>
+  );
+
   return (
     <>
       {messageContextHolder}
       {modalContextHolder}
       {mobileConfirmation}
-      <ManagementTabs
+      {isMobile ? (
+        <div className="vela-client-mobile-stack">
+          <ClientMobileGroup>{mcpSetting}</ClientMobileGroup>
+          <ClientMobileGroup title={t('pages.nodes.apiToken')}>
+            <p className="vela-management-note">{t('pages.nodes.apiTokenHint')}</p>
+            <ClientMobileEntry icon={<PlusOutlined />} onClick={openCreateModal}>
+              {t('pages.settings.security.apiTokenNew')}
+            </ClientMobileEntry>
+          </ClientMobileGroup>
+          {apiTokensLoading ? <PanelLoading /> : (
+            <ClientMobileGroup>
+              {apiTokens.length ? apiTokens.map((row) => (
+                <ClientMobileEntry key={row.id} icon={<ApiOutlined />}
+                  detail={scopeMeta[row.scope].label} onClick={() => setSelectedId(row.id)}>
+                  {row.name}
+                </ClientMobileEntry>
+              )) : <p className="vela-management-note">{t('pages.settings.security.apiTokenEmpty')}</p>}
+            </ClientMobileGroup>
+          )}
+        </div>
+      ) : <ManagementTabs
         defaultActiveKey="3"
         items={[
           {
@@ -182,16 +223,7 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
             label: catTabLabel(<ApiOutlined aria-hidden />, t('pages.nodes.apiToken'), isMobile),
             children: (
               <div className="api-token-section">
-                <SettingListItem
-                  paddings="small"
-                  title={t('pages.settings.security.mcpEnable')}
-                  description={t('pages.settings.security.mcpEnableDesc')}
-                >
-                  <Switch
-                    checked={allSetting.mcpEnable}
-                    onChange={(v) => updateSetting({ mcpEnable: v })}
-                  />
-                </SettingListItem>
+                {mcpSetting}
                 <div className="api-token-header">
                   <p className="api-token-hint">{t('pages.nodes.apiTokenHint')}</p>
                   <Button type="primary" size="small" onClick={openCreateModal}>
@@ -244,7 +276,30 @@ export default function SecurityTab({ allSetting, updateSetting }: SecurityTabPr
             ),
           },
         ]}
-      />
+      />}
+
+      {isMobile && selectedToken && (
+        <MobilePanelSurface mode="screen" className="vela-management-task" bottomBack
+          title={selectedToken.name} onClose={() => setSelectedId(null)}>
+          <div className="vela-client-mobile-stack">
+            <ClientMobileGroup>
+              <div className="vela-management-switch-row">
+                <span>{t('enable')}</span>
+                <Switch aria-label={t('enable')} checked={selectedToken.enabled}
+                  onChange={() => void toggleTokenEnabled(selectedToken)} />
+              </div>
+              <ClientMobileValue label={t('pages.settings.security.apiTokenScope')}>
+                {scopeMeta[selectedToken.scope].label}
+              </ClientMobileValue>
+              <p className="vela-management-note">{formatTokenDate(selectedToken.createdAt)}</p>
+            </ClientMobileGroup>
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<DeleteOutlined />} next={false} danger
+                onClick={() => confirmDeleteToken(selectedToken)}>{t('delete')}</ClientMobileEntry>
+            </ClientMobileGroup>
+          </div>
+        </MobilePanelSurface>
+      )}
 
       <ManagementDialog
         open={createOpen}

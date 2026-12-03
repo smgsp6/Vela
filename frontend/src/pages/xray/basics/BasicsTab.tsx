@@ -1,8 +1,9 @@
+import FormSelect from '@/components/form/FormSelect';
 import ManagementTabs from '@/components/form/ManagementTabs';
 import { useCallback } from 'react';
 import { onNumber } from '@/utils/onNumber';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Input, InputNumber, Modal, Select, Space, Switch, } from 'antd';
+import { Alert, Button, Input, InputNumber, Modal, Space, Switch, } from 'antd';
 import {
   BarChartOutlined,
   ClockCircleOutlined,
@@ -16,6 +17,8 @@ import { HappyEyeballsSchema } from '@/schemas/protocols/stream/sockopt';
 import { SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { catTabLabel } from '@/pages/settings/catTabLabel';
+import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
+import { message } from 'antd';
 import type { XraySettingsValue, SetTemplate } from '@/hooks/useXraySetting';
 import './BasicsTab.css';
 
@@ -52,6 +55,8 @@ export default function BasicsTab({
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
+  const [messageApi, messageContextHolder] = message.useMessage();
+  const { confirm, dialog } = useInboundConfirmation(isMobile, modal, messageApi, true);
 
   const mutate = useCallback(
     (mutator: (next: XraySettingsValue) => void) => {
@@ -108,7 +113,7 @@ export default function BasicsTab({
   );
 
   function confirmResetDefault() {
-    modal.confirm({
+    confirm({
       title: t('pages.settings.resetDefaultConfig'),
       okText: t('reset'),
       okType: 'danger',
@@ -183,7 +188,7 @@ export default function BasicsTab({
             description={t('pages.xray.FreedomStrategyDesc')}
             paddings="small"
             control={
-              <Select
+              <FormSelect
                 value={freedomStrategy}
                 disabled={directTagTaken}
                 style={{ width: '100%' }}
@@ -249,7 +254,7 @@ export default function BasicsTab({
             description={t('pages.xray.RoutingStrategyDesc')}
             paddings="small"
             control={
-              <Select
+              <FormSelect
                 value={routingStrategy}
                 style={{ width: '100%' }}
                 options={ROUTING_DOMAIN_STRATEGIES.map((s) => ({ value: s, label: s }))}
@@ -414,7 +419,7 @@ export default function BasicsTab({
             description={t('pages.xray.logLevelDesc')}
             paddings="small"
             control={
-              <Select
+              <FormSelect
                 value={((log.logLevel ?? log.loglevel) as string) || 'warning'}
                 style={{ width: '100%' }}
                 options={LOG_LEVELS.map((s) => ({ value: s, label: s }))}
@@ -434,7 +439,7 @@ export default function BasicsTab({
             description={t('pages.xray.accessLogDesc')}
             paddings="small"
             control={
-              <Select
+              <FormSelect
                 value={(log.access as string) || ''}
                 style={{ width: '100%' }}
                 options={ACCESS_LOG.map((s) => ({ value: s, label: s }))}
@@ -451,7 +456,7 @@ export default function BasicsTab({
             description={t('pages.xray.errorLogDesc')}
             paddings="small"
             control={
-              <Select
+              <FormSelect
                 value={(log.error as string) || ''}
                 style={{ width: '100%' }}
                 options={[
@@ -471,7 +476,7 @@ export default function BasicsTab({
             description={t('pages.xray.maskAddressDesc')}
             paddings="small"
             control={
-              <Select
+              <FormSelect
                 value={(log.maskAddress as string) || ''}
                 style={{ width: '100%' }}
                 options={[
@@ -529,7 +534,9 @@ export default function BasicsTab({
   return (
     <>
       {modalContextHolder}
+      {messageContextHolder}
       <ManagementTabs defaultActiveKey="1" items={items} />
+      {dialog}
     </>
   );
 }

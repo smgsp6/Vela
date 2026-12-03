@@ -359,6 +359,7 @@ function MobileTags<Value, Option extends DefaultOptionType>({
           spellCheck={false}
           disabled={disabled}
           aria-label={props['aria-label']}
+          aria-labelledby={props['aria-labelledby']}
           aria-describedby={props['aria-describedby']}
           aria-invalid={props['aria-invalid']}
           placeholder={typeof props.placeholder === 'string' ? props.placeholder : undefined}

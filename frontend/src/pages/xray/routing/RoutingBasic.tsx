@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Select, Switch } from 'antd';
+import { Alert, Switch } from 'antd';
 
 import { selectTagRender } from '@/components/form';
 import { SettingListItem } from '@/components/ui';
@@ -73,7 +74,7 @@ export default function RoutingBasic({ templateSettings, setTemplateSettings }: 
         description={t('pages.xray.defaultOutboundDesc')}
         paddings="small"
         control={
-          <Select
+          <FormSelect
             value={defaultOutboundTag}
             style={{ width: '100%' }}
             options={defaultOutboundOptions}
@@ -104,7 +105,7 @@ export default function RoutingBasic({ templateSettings, setTemplateSettings }: 
         title={t('pages.xray.blockips')}
         paddings="small"
         control={
-          <Select
+          <FormSelect
             mode="tags"
             tagRender={selectTagRender}
             value={blockedIPs}
@@ -119,7 +120,7 @@ export default function RoutingBasic({ templateSettings, setTemplateSettings }: 
         title={t('pages.xray.blockdomains')}
         paddings="small"
         control={
-          <Select
+          <FormSelect
             mode="tags"
             tagRender={selectTagRender}
             value={blockedDomains}
@@ -141,7 +142,7 @@ export default function RoutingBasic({ templateSettings, setTemplateSettings }: 
         title={t('pages.xray.directips')}
         paddings="small"
         control={
-          <Select
+          <FormSelect
             mode="tags"
             tagRender={selectTagRender}
             value={directIPs}
@@ -161,7 +162,7 @@ export default function RoutingBasic({ templateSettings, setTemplateSettings }: 
         title={t('pages.xray.directdomains')}
         paddings="small"
         control={
-          <Select
+          <FormSelect
             mode="tags"
             tagRender={selectTagRender}
             value={directDomains}
@@ -182,7 +183,7 @@ export default function RoutingBasic({ templateSettings, setTemplateSettings }: 
         description={t('pages.xray.ipv4RoutingDesc')}
         paddings="small"
         control={
-          <Select
+          <FormSelect
             mode="tags"
             tagRender={selectTagRender}
             value={ipv4Domains}

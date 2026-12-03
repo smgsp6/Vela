@@ -1,8 +1,11 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Col, Input, InputNumber, Row, Select, Space, Tag } from 'antd';
+import { Alert, Button, Col, Input, InputNumber, Row, Space, Tag } from 'antd';
 import { AimOutlined } from '@ant-design/icons';
 
+import { ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import { SettingListItem } from '@/components/ui';
 import { HttpUtil } from '@/utils';
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
 import { buildRemarkByTag, formatInboundTag } from './helpers';
@@ -58,81 +61,142 @@ export default function RouteTester({ inboundTags, isMobile }: RouteTesterProps)
     }
   }
 
-  const fieldSpan = isMobile ? 24 : undefined;
+  const fields = [
+    {
+      label: t('pages.xray.routeTesterDest'),
+      span: 7,
+      control: (
+        <Input
+          aria-label={t('pages.xray.routeTesterDest')}
+          placeholder={t('pages.xray.routeTesterDest')}
+          value={dest}
+          onChange={(e) => setDest(e.target.value)}
+          onPressEnter={run}
+          allowClear
+        />
+      ),
+    },
+    {
+      label: t('pages.xray.routeTesterPort'),
+      span: 3,
+      control: (
+        <InputNumber
+          aria-label={t('pages.xray.routeTesterPort')}
+          style={{ width: '100%' }}
+          min={0}
+          max={65535}
+          placeholder={t('pages.xray.routeTesterPort')}
+          value={port}
+          onChange={(v) => setPort(v)}
+        />
+      ),
+    },
+    {
+      label: t('pages.inbounds.network'),
+      span: 3,
+      control: (
+        <FormSelect
+          aria-label={t('pages.inbounds.network')}
+          style={{ width: '100%' }}
+          value={network}
+          onChange={setNetwork}
+          options={[
+            { label: 'TCP', value: 'tcp' },
+            { label: 'UDP', value: 'udp' },
+          ]}
+        />
+      ),
+    },
+    {
+      label: t('pages.xray.routeTesterInbound'),
+      span: 4,
+      control: (
+        <FormSelect
+          aria-label={t('pages.xray.routeTesterInbound')}
+          style={{ width: '100%' }}
+          placeholder={t('pages.xray.routeTesterInbound')}
+          allowClear
+          value={inboundTag}
+          onChange={setInboundTag}
+          options={inboundTags
+            .filter(Boolean)
+            .map((tag) => ({ label: formatInboundTag(tag, remarkByTag), value: tag }))}
+        />
+      ),
+    },
+    {
+      label: t('pages.xray.routeTesterProtocol'),
+      span: 4,
+      control: (
+        <FormSelect
+          aria-label={t('pages.xray.routeTesterProtocol')}
+          style={{ width: '100%' }}
+          placeholder={t('pages.xray.routeTesterProtocol')}
+          allowClear
+          value={protocol}
+          onChange={setProtocol}
+          options={PROTOCOL_OPTIONS}
+        />
+      ),
+    },
+  ];
+  const action = (
+    <Button
+      type="primary"
+      icon={<AimOutlined aria-hidden />}
+      loading={testing}
+      disabled={!dest.trim()}
+      onClick={run}
+      block
+    >
+      {t('pages.xray.routeTesterTest')}
+    </Button>
+  );
+
+  if (isMobile) {
+    return (
+      <div className="vela-client-mobile-stack">
+        <ClientMobileGroup>
+          <p className="vela-management-note">{t('pages.xray.routeTesterDesc')}</p>
+          {fields.map(({ label, control }) => (
+            <SettingListItem key={label} title={label} control={control} paddings="small" />
+          ))}
+          <div className="vela-management-field">{action}</div>
+        </ClientMobileGroup>
+        {result && (
+          <ClientMobileGroup>
+            <div role="status">
+              {result.matched ? (
+                <>
+                  <ClientMobileValue label={t('pages.xray.routeTesterMatchedOutbound')}>
+                    {result.outboundTag || '—'}
+                  </ClientMobileValue>
+                  {Boolean(result.groupTags?.length) && (
+                    <ClientMobileValue label={t('pages.xray.routeTesterViaBalancer')}>
+                      {result.groupTags?.join(' · ')}
+                    </ClientMobileValue>
+                  )}
+                </>
+              ) : (
+                <p className="vela-management-note">{t('pages.xray.routeTesterDefaultOutbound')}</p>
+              )}
+            </div>
+          </ClientMobileGroup>
+        )}
+      </div>
+    );
+  }
 
   return (
     <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Alert type="info" showIcon title={t('pages.xray.routeTesterDesc')} />
       <Row gutter={[8, 8]} align="bottom">
-        <Col xs={fieldSpan} sm={7}>
-          <Input
-            aria-label={t('pages.xray.routeTesterDest')}
-            placeholder={t('pages.xray.routeTesterDest')}
-            value={dest}
-            onChange={(e) => setDest(e.target.value)}
-            onPressEnter={run}
-            allowClear
-          />
-        </Col>
-        <Col xs={12} sm={3}>
-          <InputNumber
-            aria-label={t('pages.xray.routeTesterPort')}
-            style={{ width: '100%' }}
-            min={0}
-            max={65535}
-            placeholder={t('pages.xray.routeTesterPort')}
-            value={port}
-            onChange={(v) => setPort(v)}
-          />
-        </Col>
-        <Col xs={12} sm={3}>
-          <Select
-            aria-label={t('pages.inbounds.network')}
-            style={{ width: '100%' }}
-            value={network}
-            onChange={setNetwork}
-            options={[
-              { label: 'TCP', value: 'tcp' },
-              { label: 'UDP', value: 'udp' },
-            ]}
-          />
-        </Col>
-        <Col xs={12} sm={4}>
-          <Select
-            aria-label={t('pages.xray.routeTesterInbound')}
-            style={{ width: '100%' }}
-            placeholder={t('pages.xray.routeTesterInbound')}
-            allowClear
-            value={inboundTag}
-            onChange={setInboundTag}
-            options={inboundTags
-              .filter(Boolean)
-              .map((tag) => ({ label: formatInboundTag(tag, remarkByTag), value: tag }))}
-          />
-        </Col>
-        <Col xs={12} sm={4}>
-          <Select
-            aria-label={t('pages.xray.routeTesterProtocol')}
-            style={{ width: '100%' }}
-            placeholder={t('pages.xray.routeTesterProtocol')}
-            allowClear
-            value={protocol}
-            onChange={setProtocol}
-            options={PROTOCOL_OPTIONS}
-          />
-        </Col>
-        <Col xs={fieldSpan} sm={3}>
-          <Button
-            type="primary"
-            icon={<AimOutlined aria-hidden />}
-            loading={testing}
-            disabled={!dest.trim()}
-            onClick={run}
-            block
-          >
-            {t('pages.xray.routeTesterTest')}
-          </Button>
-        </Col>
+        {fields.map(({ label, span, control }) => (
+          <Col key={label} xs={span === 7 ? undefined : 12} sm={span}>
+            {control}
+          </Col>
+        ))}
+        <Col sm={3}>{action}</Col>
       </Row>
 
       {result &&

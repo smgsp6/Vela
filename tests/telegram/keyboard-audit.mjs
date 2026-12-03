@@ -80,12 +80,13 @@ export async function auditKeyboardFields(scope, label) {
   return fields.length;
 }
 
-export async function auditKeyboardTabs(scope, label) {
+export async function auditKeyboardTabs(scope, label, captureTab) {
   const tabs = await scope.getByRole('tablist').first().getByRole('tab').all();
   if (!tabs.length) return auditKeyboardFields(scope, label);
-  for (const tab of tabs) {
+  for (const [index, tab] of tabs.entries()) {
     const title = (await tab.innerText()).trim();
     await tab.tap();
     await auditKeyboardFields(scope, label + '/' + title);
+    await captureTab?.(index + 1, title);
   }
 }

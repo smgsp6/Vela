@@ -632,6 +632,7 @@ export default function HostFormModal({
           open={open}
           title={title}
           onClose={() => onOpenChange(false)}
+          closeDisabled={loading}
           afterClose={() => setMobileSection('basic')}
           activeKey={mobileSection}
           onSectionChange={setMobileSection}

@@ -500,6 +500,7 @@ export default function NodeFormModal({
         {isMobile ? (
           <MobileEditor
             open={open}
+            closeDisabled={submitting}
             title={title}
             onClose={close}
             sections={sections.map(({ children, ...section }) => ({

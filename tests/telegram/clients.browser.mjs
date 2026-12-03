@@ -49,6 +49,8 @@ try {
     let groupRows = [{ id: 1, name: '合成分组', clientCount: 1, trafficUsed: 8192, up: 2048, down: 6144, hostGroupIds: [] }];
     let groupAddAttempts = 0;
     let certificateAttempts = 0;
+    const certificateResponse = Promise.withResolvers();
+    let apiTokens = [{ id: 21, name: '合成面板令牌', scope: 'monitor', enabled: true, createdAt: at }];
     const inboundResponse = Promise.withResolvers();
     const clientResponse = Promise.withResolvers();
     await context.route('**/*', async (route) => {
@@ -102,6 +104,7 @@ try {
         if (request.method() === 'POST') {
           assert.deepEqual(request.postDataJSON(), { domain: 'edge.example.invalid', zoneId: 'synthetic-zone', token: 'synthetic-token' });
           success = ++certificateAttempts > 1;
+          if (certificateAttempts === 1) await certificateResponse.promise;
           obj = {};
         } else {
           obj = [{ domain: 'edge.example.invalid', state: 'ready' }];
@@ -111,7 +114,21 @@ try {
       } else if (key === 'hosts/raw') {
         obj = [{ id: 11, remark: '合成覆盖规则', inboundId: 2, address: 'fixture.example.invalid' }];
       } else if (key === 'setting/all') {
-        obj = { tgBotEnable: true, smtpEnable: true, discordBotEnable: true, wechatEnable: true, wechatReportEnable: true };
+        obj = {
+          tgBotEnable: true, smtpEnable: true, discordBotEnable: true, wechatEnable: true,
+          wechatReportEnable: true, subJsonEnable: true, subClashEnable: true,
+        };
+      } else if (key === 'setting/apiTokens') {
+        obj = apiTokens;
+      } else if (key === 'setting/apiTokens/delete/21') {
+        assert.deepEqual(request.postDataJSON(), { expectedScope: 'monitor' });
+        apiTokens = [];
+      } else if (key === 'xray/routeTest') {
+        assert.deepEqual(request.postDataJSON(), {
+          domain: 'fixture.example.invalid', ip: '', port: '443',
+          network: 'udp', inboundTag: '', protocol: '',
+        });
+        obj = { matched: true, outboundTag: 'fixture-outbound', groupTags: ['fixture-balancer'] };
       } else if (key === 'xray/' || key === 'xray') {
         obj = JSON.stringify({
           xraySetting: { log: {}, inbounds: [], outbounds: [], routing: { rules: [] }, dns: { servers: [], hosts: {} } },
@@ -1045,6 +1062,13 @@ try {
     await capture('management-certificate-request');
     const requestCertificate = certificateRequest.locator('footer button').last();
     await requestCertificate.click();
+    const certificateBack = certificateRequest.getByRole('button', { name: '返回', exact: true });
+    await page.waitForFunction(() => document.querySelector('.vela-management-task footer button')?.disabled);
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await certificateForm.waitFor();
+    assert.equal(new URL(page.url()).pathname, '/panel/certificates');
+    assert.equal(await certificateBack.isDisabled(), true);
+    certificateResponse.resolve();
     await certificateRequest.getByRole('alert').waitFor();
     assert.equal(await certificateFields.nth(0).inputValue(), 'edge.example.invalid');
     assert.equal(await certificateFields.nth(2).inputValue(), '');
@@ -1055,6 +1079,61 @@ try {
     await certificateRequest.getByRole('button', { name: '返回', exact: true }).click();
     await page.getByText('edge.example.invalid', { exact: true }).waitFor();
     await capture('management-certificates');
+
+    await page.goto(origin + '/panel/settings#security');
+    const tokenEntry = page.getByRole('button', { name: /合成面板令牌/ });
+    await tokenEntry.waitFor();
+    await capture('management-security-tokens');
+    await tokenEntry.tap();
+    const tokenDetail = page.getByRole('dialog', { name: '合成面板令牌', exact: true });
+    await tokenDetail.getByRole('switch').waitFor();
+    assert.equal(await tokenDetail.locator('.ant-tag, table').count(), 0);
+    await capture('management-security-token-detail');
+    await tokenDetail.getByRole('button', { name: '删除', exact: true }).tap();
+    const tokenConfirmation = page.getByRole('dialog', { name: /删除.*合成面板令牌/ });
+    await tokenConfirmation.waitFor();
+    await capture('management-security-token-delete');
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await tokenConfirmation.waitFor({ state: 'hidden' });
+    await tokenDetail.getByRole('button', { name: '删除', exact: true }).tap();
+    await tokenConfirmation.getByRole('button', { name: '删除', exact: true }).tap();
+    await tokenDetail.waitFor({ state: 'hidden' });
+    await tokenEntry.waitFor({ state: 'hidden' });
+
+    await page.goto(origin + '/panel/xray#basic');
+    await page.getByRole('tab', { name: '重置为默认配置', exact: true }).tap();
+    await page.getByRole('button', { name: '重置为默认配置', exact: true }).tap();
+    const reset = page.getByRole('dialog', { name: '重置为默认配置', exact: true });
+    await reset.waitFor();
+    assert.equal(await page.locator('.ant-modal:visible').count(), 0);
+    await capture('management-xray-reset-confirmation');
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await reset.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).hash, '#basic');
+
+    await page.goto(origin + '/panel/routing');
+    await page.getByRole('tab', { name: '路由测试', exact: true }).tap();
+    const routeTester = page.getByRole('tabpanel', { name: '路由测试', exact: true });
+    await routeTester.getByRole('textbox').fill('fixture.example.invalid');
+    await routeTester.getByRole('combobox').first().tap();
+    await routeTester.getByRole('button', { name: 'UDP', exact: true }).tap();
+    assert.equal(await routeTester.getByRole('textbox').inputValue(), 'fixture.example.invalid');
+    await routeTester.getByRole('button', { name: '测试路由', exact: true }).tap();
+    await routeTester.getByText('fixture-outbound', { exact: true }).waitFor();
+    await capture('management-routing-test');
+
+    await page.goto(origin + '/panel/xray#dns');
+    await page.getByRole('tab', { name: '主机映射', exact: true }).tap();
+    const hostsPanel = page.getByRole('tabpanel', { name: '主机映射', exact: true });
+    await hostsPanel.getByRole('button').first().tap();
+    await hostsPanel.getByRole('textbox', { name: /^域名/ }).fill('fixture.example.invalid');
+    const hostValue = hostsPanel.getByRole('textbox', { name: /^IP 或域名/ });
+    await hostValue.pressSequentially('192.0.2.1');
+    await hostValue.press('Enter');
+    await hostsPanel.getByRole('button', { name: '移除 192.0.2.1' }).waitFor();
+    await capture('management-dns-host-mapping');
+    await hostsPanel.getByRole('button', { name: '删除', exact: true }).tap();
+    await hostValue.waitFor({ state: 'hidden' });
 
     for (const [directory, section] of [['settings', 'general'], ['xray', 'basic']]) {
       await page.goto(origin + '/panel/more');
@@ -1072,8 +1151,10 @@ try {
       await page.goto(origin + '/panel/settings#' + section);
       const settings = page.locator('.vela-settings-content');
       await settings.waitFor();
-      await auditKeyboardTabs(settings, 'settings/' + section);
-      await settings.getByRole('tablist').first().getByRole('tab').first().tap();
+      await auditKeyboardTabs(settings, 'settings/' + section,
+        (index) => capture('management-settings-' + section + '-tab-' + index));
+      const firstTab = settings.getByRole('tablist').first().getByRole('tab').first();
+      if (await firstTab.count()) await firstTab.tap();
       await capture('management-settings-' + section);
     }
 
@@ -1081,7 +1162,8 @@ try {
       await page.goto(origin + '/panel/xray#' + section);
       const xray = page.locator('.vela-settings-content');
       await xray.waitFor();
-      await auditKeyboardTabs(xray, 'xray/' + section);
+      await auditKeyboardTabs(xray, 'xray/' + section,
+        (index) => capture('management-xray-' + section + '-tab-' + index));
       const firstTab = xray.getByRole('tablist').first().getByRole('tab').first();
       if (await firstTab.count()) await firstTab.tap();
       await capture('management-xray-' + section);
@@ -1091,6 +1173,7 @@ try {
     await docs.getByRole('button', { name: /Synthetic read-only query/ }).first().tap();
     await docs.locator('.parameters input:visible').first().waitFor();
     assert.ok(await auditKeyboardFields(docs, 'api-docs/query') > 0);
+    await capture('management-api-docs-query');
 
     await page.goto(origin + '/panel/more');
     const managementPage = page.locator('.vela-management-page');

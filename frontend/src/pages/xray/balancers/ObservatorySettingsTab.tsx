@@ -1,6 +1,7 @@
+import FormSelect from '@/components/form/FormSelect';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Empty, Input, InputNumber, Select, Space, Switch, Tag } from 'antd';
+import { Alert, Empty, Input, InputNumber, Space, Switch, Tag } from 'antd';
 
 import { onNumber } from '@/utils/onNumber';
 import { SettingListItem } from '@/components/ui';
@@ -213,7 +214,7 @@ export default function ObservatorySettingsTab({
         title={t('pages.xray.observatory.httpMethod')}
         description={t('pages.xray.observatory.httpMethodDesc')}
       >
-        <Select<ObservatoryHttpMethod>
+        <FormSelect<ObservatoryHttpMethod>
           value={burst.pingConfig.httpMethod}
           onChange={(v) => patchPingConfig({ httpMethod: v })}
           options={ObservatoryHttpMethodSchema.options.map((m) => ({ value: m, label: m }))}

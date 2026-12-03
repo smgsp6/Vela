@@ -1,6 +1,6 @@
 import ManagementTabs from '@/components/form/ManagementTabs';
 import FormSelect from '@/components/form/FormSelect';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Input, InputNumber, Switch, } from 'antd';
 import {
@@ -15,6 +15,7 @@ import {
 import type { AllSetting } from '@/models/setting';
 import { onNumber } from '@/utils/onNumber';
 import { SettingListItem } from '@/components/ui';
+import { ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import { GoRegexInput, selectTagRender } from '@/components/form';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { catTabLabel } from './catTabLabel';
@@ -84,6 +85,16 @@ function readJson<T>(raw: string, fallback: T): T {
 function readRules(raw: string): SubJsonRule[] {
   const parsed = readJson<unknown>(raw, null);
   return Array.isArray(parsed) ? (parsed as SubJsonRule[]) : [];
+}
+
+function FormatCard({ mobile, title, children }: {
+  mobile: boolean;
+  title: ReactNode;
+  children: ReactNode;
+}) {
+  return mobile ? <ClientMobileGroup title={title}>{children}</ClientMobileGroup> : (
+    <Card size="small" className="subscription-format-card" title={title}>{children}</Card>
+  );
 }
 
 export default function SubscriptionFormatsTab({
@@ -166,11 +177,20 @@ export default function SubscriptionFormatsTab({
             isMobile,
           ),
           children: (
-            <div className="subscription-format-sections">
+            <div className={isMobile ? 'vela-client-mobile-stack' : 'subscription-format-sections'}>
+              {isMobile && !allSetting.subJsonEnable && !allSetting.subClashEnable && (
+                <ClientMobileGroup>
+                  <ClientMobileValue label={t('pages.settings.subJsonEnableTitle')}>
+                    {t('disabled')}
+                  </ClientMobileValue>
+                  <ClientMobileValue label={t('pages.settings.subClashEnableTitle')}>
+                    {t('disabled')}
+                  </ClientMobileValue>
+                </ClientMobileGroup>
+              )}
               {allSetting.subJsonEnable && (
-                <Card
-                  size="small"
-                  className="subscription-format-card"
+                <FormatCard
+                  mobile={isMobile}
                   title={
                     <span className="subscription-format-card-title">
                       <FileTextOutlined aria-hidden />
@@ -259,12 +279,11 @@ export default function SubscriptionFormatsTab({
                       autoSize={{ minRows: 2, maxRows: 6 }}
                     />
                   </SettingListItem>
-                </Card>
+                </FormatCard>
               )}
               {allSetting.subClashEnable && (
-                <Card
-                  size="small"
-                  className="subscription-format-card"
+                <FormatCard
+                  mobile={isMobile}
                   title={
                     <span className="subscription-format-card-title">
                       <NodeIndexOutlined aria-hidden />
@@ -320,7 +339,7 @@ export default function SubscriptionFormatsTab({
                       onChange={(value) => updateSetting({ subClashUserAgentRegex: value })}
                     />
                   </SettingListItem>
-                </Card>
+                </FormatCard>
               )}
             </div>
           ),

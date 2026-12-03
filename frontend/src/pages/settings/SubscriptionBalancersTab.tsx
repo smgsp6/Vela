@@ -413,7 +413,7 @@ export default function SubscriptionBalancersTab({
       )}
       {confirmRemove && mobileRecord && (
         <MobilePanelSurface mode="confirm" title={t('pages.settings.subBalancers.deleteConfirm')}
-          onClose={removing ? undefined : () => setConfirmRemove(false)} footer={
+          onClose={() => setConfirmRemove(false)} closeDisabled={removing} footer={
             <>
               <button type="button" disabled={removing} onClick={() => setConfirmRemove(false)}>{t('cancel')}</button>
               <button type="button" data-danger disabled={removing} onClick={async () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Button, Card, ConfigProvider, Form, Input, Layout, Skeleton } from 'antd';
 import { useTranslation } from 'react-i18next';
 
@@ -39,6 +39,7 @@ export default function CertificatesPage() {
   const [requestOpen, setRequestOpen] = useState(false);
   const [form] = Form.useForm<CertificateInput>();
   const [submitting, setSubmitting] = useState(false);
+  const inFlight = useRef(false);
   const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
   const certificates = useNodeCertificates(nodeId);
   const secure = window.isSecureContext;
@@ -50,7 +51,8 @@ export default function CertificatesPage() {
   ];
 
   async function request(values: CertificateInput) {
-    if (!secure) return;
+    if (!secure || inFlight.current) return;
+    inFlight.current = true;
     setSubmitting(true);
     setFeedback(null);
     try {
@@ -68,6 +70,7 @@ export default function CertificatesPage() {
       setFeedback({ error: true, text: t('pages.certificates.requestFailed') });
     } finally {
       form.resetFields(['token']);
+      inFlight.current = false;
       setSubmitting(false);
     }
   }
@@ -109,7 +112,7 @@ export default function CertificatesPage() {
           </main>
           {requestOpen && (
             <MobilePanelSurface mode="screen" title={t('pages.certificates.request')} className="vela-management-task" bottomBack
-              onClose={submitting ? undefined : () => { setRequestOpen(false); form.resetFields(); }}
+              onClose={() => { setRequestOpen(false); form.resetFields(); }} closeDisabled={submitting}
               footer={<button type="button" disabled={!secure || submitting} aria-busy={submitting || undefined}
                 onClick={() => form.submit()}>{t('pages.certificates.request')}</button>}>
               <div className="vela-client-mobile-stack">

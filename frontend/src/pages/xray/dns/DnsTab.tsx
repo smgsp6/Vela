@@ -1,3 +1,4 @@
+import FormSelect from '@/components/form/FormSelect';
 import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { message } from 'antd';
@@ -12,7 +13,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
   Space,
   Switch,
   Table,
@@ -121,7 +121,7 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
   }
 
   function syncHosts(next: HostRow[]) {
-    const obj: Record<string, string | string[]> = {};
+    const obj: Record<string, string | string[]> = Object.create(null);
     for (const row of next) {
       if (!row.domain) continue;
       const vals = (row.values || []).filter(Boolean);
@@ -328,7 +328,7 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
                   title={t('pages.xray.dns.strategy')}
                   description={t('pages.xray.dns.strategyDesc')}
                   control={
-                    <Select
+                    <FormSelect
                       value={dns?.queryStrategy ?? 'UseIP'}
                       style={{ width: '100%' }}
                       options={STRATEGIES.map((s) => ({ value: s, label: s }))}
@@ -416,8 +416,37 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
       out.push({
         key: 'hosts',
         label: catTabLabel(<ProfileOutlined aria-hidden />, t('pages.xray.dns.hosts'), isMobile),
-        children:
-          hostsList.length === 0 ? (
+        children: isMobile ? (
+          <div className="vela-client-mobile-stack">
+            <ClientMobileGroup>
+              <ClientMobileEntry icon={<PlusOutlined />} next={false}
+                onClick={() => syncHosts([...hostsList, { domain: '', values: [] }])}>
+                {t('pages.xray.dns.hostsAdd')}
+              </ClientMobileEntry>
+              {hostsList.length === 0 && <p className="vela-management-note">{t('pages.xray.dns.hostsEmpty')}</p>}
+            </ClientMobileGroup>
+            {hostsList.map((row, idx) => (
+              <ClientMobileGroup key={idx}>
+                <SettingListItem paddings="small" title={t('pages.xray.dns.hostsDomain')}>
+                  <Input value={row.domain} autoCapitalize="none" autoCorrect="off"
+                    onChange={(event) => syncHosts(hostsList.map((item, index) =>
+                      index === idx ? { ...item, domain: event.target.value } : item,
+                    ))} />
+                </SettingListItem>
+                <SettingListItem paddings="small" title={t('pages.xray.dns.hostsValues')}>
+                  <FormSelect mode="tags" value={row.values} tokenSeparators={[',']}
+                    onChange={(values) => syncHosts(hostsList.map((item, index) =>
+                      index === idx ? { ...item, values } : item,
+                    ))} />
+                </SettingListItem>
+                <ClientMobileEntry icon={<DeleteOutlined />} danger next={false}
+                  onClick={() => syncHosts(hostsList.filter((_, index) => index !== idx))}>
+                  {t('delete')}
+                </ClientMobileEntry>
+              </ClientMobileGroup>
+            ))}
+          </div>
+        ) : hostsList.length === 0 ? (
             <Empty description={t('pages.xray.dns.hostsEmpty')}>
               <Button
                 type="primary"
@@ -450,7 +479,7 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
                       syncHosts(next);
                     }}
                   />
-                  <Select
+                  <FormSelect
                     mode="tags"
                     tagRender={selectTagRender}
                     value={row.values}

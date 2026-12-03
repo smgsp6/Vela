@@ -21,6 +21,7 @@ interface MobilePanelSurfaceProps {
   className?: string;
   mode: 'screen' | 'sheet' | 'confirm';
   onClose?: () => void;
+  closeDisabled?: boolean;
   zIndex?: number;
   scrollKey?: string;
   id?: string;
@@ -38,6 +39,7 @@ export default function MobilePanelSurface({
   className,
   mode,
   onClose,
+  closeDisabled = false,
   zIndex,
   scrollKey,
   id,
@@ -65,14 +67,14 @@ export default function MobilePanelSurface({
 
   function close() {
     if (dismissKeyboard()) return;
-    onClose?.();
+    if (!closeDisabled) onClose?.();
   }
 
   const closeFromTelegram = useEffectEvent(() => {
     if (mode === 'screen' && document.querySelector(
       '.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open',
     )) return;
-    onClose?.();
+    if (!closeDisabled) onClose?.();
   });
 
   useEffect(() => {
@@ -180,6 +182,7 @@ export default function MobilePanelSurface({
                   type="button"
                   className="vela-mobile-panel-back"
                   aria-label={t('close')}
+                  disabled={closeDisabled}
                   onMouseDown={(event) => {
                     if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
                   }}
@@ -212,7 +215,7 @@ export default function MobilePanelSurface({
                 }}>
                 {bottomBack ? (
                   <div className="vela-management-footer-bar">
-                    <button type="button" className="vela-mobile-panel-back" disabled={!isClosable} onClick={close}>
+                    <button type="button" className="vela-mobile-panel-back" disabled={!isClosable || closeDisabled} onClick={close}>
                       <LeftOutlined aria-hidden />
                       {t('appearance.back', { defaultValue: 'Back' })}
                     </button>
