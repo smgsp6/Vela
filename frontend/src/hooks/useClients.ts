@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { HttpUtil, Msg } from '@/utils';
 import { parseMsg } from '@/utils/zodValidate';
 import { keys } from '@/api/queryKeys';
+import { getSharedWebSocketClient } from '@/api/websocket';
 import { clientManagementPath } from '@/api/client-management';
 import { markLocalInvalidate } from '@/api/invalidationTracker';
 import {
@@ -230,6 +231,20 @@ export function useClients(options: UseClientsOptions = {}) {
     staleTime: Infinity,
   });
 
+  const [onlineStatusLive, setOnlineStatusLive] = useState(false);
+  useEffect(() => {
+    if (!withList) return;
+    const socket = getSharedWebSocketClient();
+    const update = () => setOnlineStatusLive(socket.isConnected);
+    socket.on('connected', update);
+    socket.on('disconnected', update);
+    update();
+    return () => {
+      socket.off('connected', update);
+      socket.off('disconnected', update);
+    };
+  }, [withList]);
+
   const onlinesQuery = useQuery({
     queryKey: keys.clients.onlines(),
     queryFn: async () => {
@@ -240,6 +255,7 @@ export function useClients(options: UseClientsOptions = {}) {
     },
     enabled: withList,
     staleTime: Infinity,
+    refetchInterval: onlineStatusLive ? false : TRAFFIC_POLL_INTERVAL_S * 1000,
   });
 
   const clients = listQuery.data?.items ?? [];

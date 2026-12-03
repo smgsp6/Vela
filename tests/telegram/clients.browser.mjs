@@ -54,6 +54,7 @@ try {
     let bbrSaveFails = false;
     let dnsSaveAttempts = 0;
     let savedDnsHosts = {};
+    let onlineClients = summary.online;
     const certificateResponse = Promise.withResolvers();
     let apiTokens = [{ id: 21, name: '合成面板令牌', scope: 'monitor', enabled: true, createdAt: at }];
     const inboundResponse = Promise.withResolvers();
@@ -197,7 +198,7 @@ try {
         success = happAttempts !== 1;
         obj = { encryptedLink: 'happ://crypt5/' + (happAttempts > 2 ? 'x'.repeat(3000) : 'synthetic-only') };
       } else if (key === 'clients/onlines') {
-        obj = summary.online;
+        obj = onlineClients;
       } else if (key === 'clients/usageHistory/fixture-alex') {
         obj = usage;
       } else if (key === 'clients/renewalPreview') {
@@ -362,6 +363,10 @@ try {
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
     assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
     assert.equal(await disabledRow.locator('.vela-client-state').textContent(), '关闭');
+    onlineClients = [records[0].email];
+    await enabledRow.locator('.vela-client-state').filter({ hasText: /^在线$/ }).waitFor({ timeout: 12000 });
+    onlineClients = [];
+    await enabledRow.locator('.vela-client-state').filter({ hasText: /^离线$/ }).waitFor({ timeout: 12000 });
     const enabledDot = enabledRow.locator('.vela-client-name-dot');
     const disabledDot = disabledRow.locator('.vela-client-name-dot');
     const dotColor = (dot) => dot.evaluate((node) => getComputedStyle(node).backgroundColor);
