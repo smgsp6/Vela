@@ -28,6 +28,7 @@ import { FormField } from '@/components/form/rhf';
 import { useClients, type InboundOption } from '@/hooks/useClients';
 import { useFail2banStatusQuery, getLimitIpNotice } from '@/api/queries/useFail2banStatusQuery';
 import ClientRenewalFields from './ClientRenewalFields';
+import ClientInboundChoices from './ClientInboundChoices';
 import { ClientBulkAddFormSchema, type ClientBulkAddFormValues } from '@/schemas/client';
 
 const FLOW_OPTIONS = Object.values(TLS_FLOW_CONTROL);
@@ -248,8 +249,14 @@ export default function ClientBulkAddModal({
     }
   }
 
-  const inboundField = (
-    <>
+  const associatedInboundNames = inboundOptions.filter(({ value }) => inboundIds.includes(value))
+    .map(({ label }) => label).join('、');
+  const inboundField = mobile ? (
+    <ClientInboundChoices options={inboundOptions} value={inboundIds} onChange={(next) => {
+      methods.setValue('inboundIds', next);
+      section.closeDetail();
+    }} />
+  ) : (
       <Form.Item label={t('pages.clients.attachedInbounds')} required htmlFor={`${uid}-inbounds`}>
         <SelectAllClearButtons
           options={inboundOptions}
@@ -270,7 +277,6 @@ export default function ClientBulkAddModal({
           }}
         />
       </Form.Item>
-    </>
   );
   const namingFields = (
     <>
@@ -526,7 +532,7 @@ export default function ClientBulkAddModal({
         confirmLoading={saving}
         mask={{ closable: false }}
         width={640}
-        onOk={mobile && currentSection ? section.closeDetail : submit}
+        onOk={mobile && currentSection?.key === 'inbounds' ? undefined : mobile && currentSection ? section.closeDetail : submit}
         onCancel={
           mobile && section.detail !== null ? section.closeDetail : () => onOpenChange(false)
         }
@@ -549,6 +555,7 @@ export default function ClientBulkAddModal({
                       <ClientMobileEntry
                         key={key}
                         icon={icon}
+                        detail={key === 'inbounds' ? associatedInboundNames : undefined}
                         onClick={() => section.openDetail(key)}
                       >
                         {label}

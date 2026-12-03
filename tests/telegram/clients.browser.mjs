@@ -361,6 +361,14 @@ try {
     await rows.last().waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await rows.count(), 2);
+    const trafficCards = layout.locator('.vela-client-usage-card');
+    await trafficCards.last().getByText('无限制', { exact: true }).waitFor();
+    assert.equal(await trafficCards.last().getByRole('progressbar').count(), 0);
+    assert.equal(await trafficCards.first().getByRole('progressbar').count(), 1);
+    const traffic = trafficCards.last().locator('.vela-client-mobile-traffic');
+    const download = await traffic.getByText('下载', { exact: true }).boundingBox();
+    const upload = await traffic.getByText('上传', { exact: true }).boundingBox();
+    assert.ok(download.x < upload.x && Math.abs(download.y - upload.y) <= 1);
     const enabledRow = rows.filter({ hasText: 'fixture-alex' });
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
     assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
@@ -403,11 +411,7 @@ try {
     });
     assert.deepEqual(sizes, { width: 177, rightWidth: 177, gap: 12, height: 52, rightHeight: 52, nextGap: 12 });
     await capture('clients');
-    const traffic = enabledRow.locator('..').getByRole('button', { name: '流量', exact: true });
-    await traffic.click();
-    assert.equal(await traffic.getAttribute('aria-expanded'), 'true');
     assert.deepEqual(await enabledRow.locator('..').locator('dt').allTextContents(), ['下载', '上传']);
-    await traffic.click();
     const searchToggle = layout.locator('.vela-client-search-toggle');
     await searchToggle.click();
     const input = layout.locator('.vela-client-search input');
@@ -456,10 +460,8 @@ try {
     await capture('bulk-add');
     await bulkAdd.getByRole('button', { name: '关联入站', exact: true }).click();
     const bulkInbound = surface.locator('[data-client-bulk-add="inbounds"]');
-    await bulkInbound.getByRole('combobox').click();
-    await picker.getByRole('button', { name: '合成入站', exact: true }).click();
-    await picker.getByRole('button', { name: '完成', exact: true }).click();
-    await surface.getByRole('button', { name: '完成', exact: true }).click();
+    await bulkInbound.getByRole('button', { name: '合成入站', exact: true }).tap();
+    await bulkAdd.getByText('合成入站', { exact: true }).waitFor();
     await bulkAdd.getByRole('button', { name: '基本', exact: true }).click();
     const bulkBasics = surface.locator('[data-client-bulk-add="identity"]');
     await bulkBasics.getByRole('spinbutton').first().fill('2');
@@ -841,87 +843,50 @@ try {
     await capture('new-ip-limit');
     await email.fill('fixture-created');
     await email.blur();
-    const emptyOverride = surface.locator('button[id$="-host-rule-override"]');
-    assert.equal(await emptyOverride.isDisabled(), true);
-    assert.match(await emptyOverride.innerText(), /默认/);
-    const inboundChoice = surface.locator('button[id$="-inbounds"]');
-    await inboundChoice.scrollIntoViewIfNeeded();
-    const parentScroll = await inboundChoice.evaluate((element) => element.closest('.vela-mobile-panel-scroll').scrollTop);
-    await inboundChoice.tap();
-    await picker.waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLInputElement), false);
-    assert.equal(await page.locator('.ant-select-dropdown:visible').count(), 0);
-    assert.equal(await picker.evaluate((panel) => {
-      const input = panel.querySelector('input[type="search"]').getBoundingClientRect();
-      const card = panel.getBoundingClientRect();
-      return input.left >= card.left && input.right <= card.right && card.right <= window.innerWidth;
-    }), true);
-    await capture('inbound-picker');
-    const inboundOption = picker.getByRole('button', { name: '合成入站', exact: true });
-    const selectionCheck = inboundOption.locator('.vela-form-picker-check');
-    await selectionCheck.waitFor();
-    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'false');
-    await inboundOption.tap();
-    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'true');
-    await selectionCheck.locator('.anticon-check').waitFor();
-    assert.equal(await selectionCheck.evaluate((mark) => getComputedStyle(mark).color),
-      await inboundChoice.evaluate((button) => getComputedStyle(button).color));
-    await selectionCheck.tap();
-    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'false');
-    const inboundSearch = picker.getByRole('searchbox');
-    await inboundSearch.fill('合成');
-    assert.ok(await inboundSearch.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16));
-    assert.ok(await inboundSearch.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return style.outlineStyle === 'solid' && style.outlineColor === style.color;
+    await surface.getByText('先关联入站，再选择它的主机规则。', { exact: true }).waitFor();
+    const firstUse = surface.getByRole('switch', { name: '首次使用后开始计时', exact: true });
+    await firstUse.tap();
+    await surface.getByRole('spinbutton', { name: '时长 (天)' }).waitFor();
+    await firstUse.tap();
+    await surface.getByLabel('过期时间', { exact: true }).waitFor();
+    const firstUseWidth = await firstUse.evaluate((button) => ({
+      row: button.closest('.ant-form-item-row').getBoundingClientRect().width,
+      card: button.closest('.vela-client-basic-card').getBoundingClientRect().width,
     }));
+    assert.ok(firstUseWidth.card - firstUseWidth.row < 32);
+    const linkedInbounds = surface.locator('.vela-client-basic-assignment');
+    const openInbounds = () => linkedInbounds.getByRole('button', { name: /关联入站/ }).tap();
+    const choices = surface.locator('.vela-client-inbound-choices');
+    await openInbounds();
+    await surface.getByRole('heading', { name: '关联入站', exact: true }).waitFor();
+    assert.equal(await surface.getByRole('button', { name: '创建', exact: true }).count(), 0);
+    assert.equal(await choices.getByRole('checkbox').count(), 0);
+    await capture('inbound-picker');
+    const inboundSearch = choices.getByRole('searchbox');
+    await inboundSearch.fill('');
     await page.evaluate(() => window.setPreviewViewport(450, 26));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
-    const firstOptionBounds = await inboundOption.boundingBox();
-    const createFooterBounds = await surface.locator('footer').boundingBox();
-    assert.ok(firstOptionBounds.y + firstOptionBounds.height < createFooterBounds.y);
-    await inboundSearch.fill('');
     await touch.send('Input.imeSetComposition', { text: 'hecheng', selectionStart: 7, selectionEnd: 7 });
-    await touch.send('Input.insertText', { text: '合成' });
-    assert.equal(await inboundSearch.inputValue(), '合成');
-    const editScroll = surface.locator('.vela-mobile-panel-scroll');
-    const searchScroll = await editScroll.evaluate((body) => body.scrollTop);
-    for (const [height, offset] of [[435, 41], [470, 6], [450, 26]]) {
-      await inboundSearch.fill('合成');
-      await page.evaluate(async ([height, offset]) => {
-        window.setPreviewViewport(height, offset);
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      }, [height, offset]);
-      assert.equal(await editScroll.evaluate((body) => body.scrollTop), searchScroll);
-    }
-    await inboundOption.tap();
-    assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), true);
-    assert.equal(await inboundOption.getAttribute('aria-pressed'), 'true');
+    await touch.send('Input.insertText', { text: '合成入站' });
+    assert.equal(await inboundSearch.inputValue(), '合成入站');
+    const option = choices.getByRole('button', { name: '合成入站', exact: true });
+    const optionBounds = await option.boundingBox();
+    const footerBounds = await surface.locator('footer').boundingBox();
+    assert.ok(optionBounds.y + optionBounds.height <= footerBounds.y);
     await capture('inbound-picker-keyboard');
-    await surface.locator('.vela-mobile-panel-keyboard-done').tap();
-    await picker.waitFor();
+    await option.tap();
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await picker.getByRole('button', { name: '完成', exact: true }).click();
-    await picker.waitFor({ state: 'hidden' });
-    assert.match(await inboundChoice.innerText(), /合成入站/);
-    await page.waitForFunction((expected) => {
-      const trigger = document.querySelector('.vela-client-subpage button[id$="-inbounds"]');
-      return Math.abs(trigger.closest('.vela-mobile-panel-scroll').scrollTop - expected) < 1;
-    }, parentScroll);
-    await email.tap();
-    await page.waitForFunction(() => document.activeElement?.id.endsWith('-email'));
-    await page.evaluate(() => window.setPreviewViewport(460, 20));
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
-    await inboundChoice.tap();
-    await picker.waitFor();
-    assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), false);
-    await page.evaluate(() => window.setPreviewViewport(844));
-    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await inboundChoice.tap();
-    await picker.waitFor({ state: 'hidden' });
+    await linkedInbounds.getByText('合成入站', { exact: true }).waitFor();
+    await surface.getByText('已关联的入站暂无可选主机规则。', { exact: true }).waitFor();
+    await capture('inbound-associated');
+    await openInbounds();
+    await choices.getByRole('button', { name: /合成入站.*已关联/ }).tap();
+    await linkedInbounds.getByText('选择一个或多个入站', { exact: true }).waitFor();
+    await openInbounds();
+    await option.tap();
+    await linkedInbounds.getByText('合成入站', { exact: true }).waitFor();
     assert.equal(await email.inputValue(), 'fixture-created');
-    assert.equal(await email.evaluate((element) => element === document.activeElement), false);
     const create = surface.getByRole('button', { name: '创建', exact: true });
     for (let attempt = 1; attempt <= 2; attempt++) {
       await Promise.all([

@@ -10,12 +10,6 @@
   background: var(--ant-color-fill-quaternary);
 }
 
-.client-traffic-cell.is-compact {
-  gap: 6px;
-  padding: 2px 8px;
-  margin-top: 6px;
-}
-
 .client-traffic-cell-used,
 .client-traffic-cell-limit {
   flex: 0 0 72px;
@@ -23,12 +17,6 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.client-traffic-cell.is-compact .client-traffic-cell-used {
-  flex-basis: 64px;
-  min-width: 64px;
-  font-size: 11px;
 }
 
 .client-traffic-cell-used {
@@ -89,18 +77,31 @@
 }
 .vela-client-usage-card {
   flex: 1;
+  display: grid;
+  gap: 8px;
   min-inline-size: 0;
 }
 
-.vela-client-usage-card button.client-traffic-cell {
-  inline-size: 100%;
-  min-block-size: 44px;
-  border: 0;
-  color: inherit;
-  font: inherit;
+.vela-client-usage-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--vi-muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
 }
 
-.vela-client-usage-card button.client-traffic-cell:focus-visible {
-  outline: 2px solid var(--vi-focus);
-  outline-offset: -2px;
+.vela-client-usage-card .vela-client-mobile-traffic {
+  gap: 12px;
+  padding: 0;
+}
+
+.vela-client-usage-card .vela-client-mobile-traffic > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 0;
+  border: 0;
 }

@@ -593,11 +593,6 @@
   border-top: 1px solid var(--vi-border);
 }
 
-.vela-client-usage .client-traffic-cell {
-  flex: 1;
-  min-inline-size: 0;
-}
-
 .vela-client-pagination {
   display: flex;
   justify-content: center;
@@ -823,8 +818,83 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
   font-size: 16px;
 }
 
-.vela-client-subpage .vela-client-inbound-field {
+.vela-client-basic-assignment,
+.vela-client-inbound-choices {
   --vela-picker-accent: var(--vi-text);
+}
+
+.vela-client-basic-page > form {
+  display: grid;
+  gap: 12px;
+}
+
+.vela-client-basic-card {
+  min-inline-size: 0;
+  padding-inline: 14px;
+  border: 1px solid var(--vi-border);
+  border-radius: 18px;
+  background: var(--vi-surface);
+}
+
+.vela-client-basic-page .vela-client-basic-card .ant-form-item {
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+}
+
+.vela-client-basic-page .vela-client-basic-card .ant-form-item-label {
+  padding-block-end: 6px;
+}
+
+.vela-client-basic-page .vela-client-basic-card .ant-form-item-label > label {
+  font-size: 17px;
+  white-space: normal;
+}
+
+.vela-client-basic-page .vela-client-basic-card .ant-form-item-extra {
+  margin-block-start: 4px;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.vela-client-basic-page .vela-client-basic-switch.ant-form-item {
+  padding-block: 0;
+}
+
+.vela-client-basic-page .vela-client-basic-switch .ant-form-item-row {
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 52px;
+}
+
+.vela-client-basic-page .vela-client-basic-switch .ant-form-item-label,
+.vela-client-basic-page .vela-client-basic-switch .ant-form-item-control {
+  flex: 0 1 auto;
+  padding: 0;
+}
+
+.vela-client-basic-assignment {
+  margin-inline: -14px;
+}
+
+.vela-client-basic-assignment .vela-client-mobile-entry {
+  border-radius: 18px 18px 0 0;
+}
+
+.vela-client-host-rule-state > span {
+  color: var(--vi-text);
+  font-size: 16px;
+}
+
+.vela-client-host-rule-state > p {
+  margin: 4px 0 0;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: 1.4;
 }
 
 .vela-client-subpage .vela-client-ip-limit-note {
