@@ -16,6 +16,7 @@ export interface ClientTrafficCellProps {
   enabled?: boolean;
   trafficDiff?: number;
   compact?: boolean;
+  speed?: { up: number; down: number };
 }
 
 // Traffic counters update independently of the rest of the client record.
@@ -26,6 +27,7 @@ const ClientTrafficCell = memo(function ClientTrafficCell({
   enabled = true,
   trafficDiff = 0,
   compact = false,
+  speed,
 }: ClientTrafficCellProps) {
   const { t } = useTranslation();
   const { isDark } = useTheme();
@@ -50,7 +52,7 @@ const ClientTrafficCell = memo(function ClientTrafficCell({
             percent={display.percent} showInfo={false} strokeColor={display.strokeColor}
             status={display.status} size={[-1, 3]} />
         )}
-        <ClientMobileTraffic download={down} upload={up} />
+        <ClientMobileTraffic download={down} upload={up} speed={speed} />
       </div>
     );
   }

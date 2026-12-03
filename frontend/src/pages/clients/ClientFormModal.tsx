@@ -5,7 +5,7 @@ import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/Clien
 import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
@@ -263,17 +263,6 @@ export default function ClientFormModal({
 }: ClientFormModalProps) {
   const { t } = useTranslation();
   const uid = useId();
-  const [choosingInbound, setChoosingInbound] = useState(false);
-  const inboundPickerOpen = open && mobileSection === 'basic' && choosingInbound;
-  const returnToInbound = useRef(false);
-  useEffect(() => {
-    if (inboundPickerOpen || mobileSection !== 'basic' || !returnToInbound.current) return;
-    returnToInbound.current = false;
-    const frame = requestAnimationFrame(() => {
-      document.getElementById(`${uid}-inbounds`)?.scrollIntoView({ block: 'nearest' });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [inboundPickerOpen, mobileSection, uid]);
   const [messageApi, messageContextHolder] = message.useMessage();
   const isEdit = mode === 'edit';
   const minWireguardDeviceLimit = Math.max(1, (client?.wireguardDevices?.length ?? 0) + 1);
@@ -982,19 +971,13 @@ export default function ClientFormModal({
       }} />
   );
   const basicCard = isMobile ? 'vela-client-basic-card' : undefined;
-  const associatedInboundNames = inboundOptions.filter(({ value }) => inboundIds.includes(value))
-    .map(({ label }) => label).join('、');
   const associationFields = (
     <div className={basicCard}>
       {isMobile ? (
-        <div id={`${uid}-inbounds`} className="vela-client-basic-assignment">
-          <ClientMobileEntry detail={associatedInboundNames || t('pages.clients.selectInbound')}
-            onClick={() => {
-              returnToInbound.current = true;
-              setChoosingInbound(true);
-            }}>
-            {t('pages.clients.attachedInbounds')}
-          </ClientMobileEntry>
+        <div className="vela-client-basic-assignment">
+          <h2>{t('pages.clients.attachedInbounds')}</h2>
+          <ClientInboundChoices options={inboundOptions} value={inboundIds}
+            onChange={handleInboundChange} inline />
         </div>
       ) : (
         <Form.Item label={t('pages.clients.attachedInbounds')} required={!isEdit} htmlFor={`${uid}-inbounds`}>
@@ -1017,7 +1000,6 @@ export default function ClientFormModal({
         </Form.Item>
       )}
 
-      {isMobile && hostRuleField}
     </div>
   );
   const sections = [
@@ -1052,7 +1034,6 @@ export default function ClientFormModal({
             {isMobile && enabledField}
           </div>
 
-          {isMobile && associationFields}
           <div className={basicCard}>
             <Row gutter={16}>
               <Col xs={24} md={12}>
@@ -1240,8 +1221,8 @@ export default function ClientFormModal({
               </Col>
             </Row>
 
-            {(!isMobile || showReverseTag) && <Row gutter={16}>
-              {!isMobile && <Col xs={24} md={12}>{hostRuleField}</Col>}
+            <Row gutter={16}>
+              <Col xs={24} md={12}>{hostRuleField}</Col>
               {showReverseTag && (
                 <Col xs={24} md={12}>
                   <FormField name="reverseTag" label={t('pages.clients.reverseTag')}>
@@ -1249,7 +1230,7 @@ export default function ClientFormModal({
                   </FormField>
                 </Col>
               )}
-            </Row>}
+            </Row>
 
             {tgBotEnable && (
               <Row gutter={16}>
@@ -1272,7 +1253,7 @@ export default function ClientFormModal({
 
           </div>
 
-          {!isMobile && associationFields}
+          {associationFields}
           {!isMobile && enabledField}
         </>
       ),
@@ -1613,20 +1594,13 @@ export default function ClientFormModal({
         <FormProvider {...methods}>
           {open && (
             <MobilePanelSurface mode="screen"
-              title={inboundPickerOpen ? t('pages.clients.attachedInbounds') : sections.find((section) => section.key === mobileSection)?.label ??
+              title={sections.find((section) => section.key === mobileSection)?.label ??
                 (isEdit ? t('pages.clients.editClient') : t('pages.clients.addClient'))}
-              onClose={submitting ? undefined : inboundPickerOpen ? () => setChoosingInbound(false) : mobileSection ? () => onMobileSectionChange('') : close}
-              telegramPageBack={inboundPickerOpen}
-              footer={!inboundPickerOpen && <button type="button" aria-busy={submitting || undefined} disabled={submitting}
+              onClose={submitting ? undefined : mobileSection ? () => onMobileSectionChange('') : close}
+              footer={<button type="button" aria-busy={submitting || undefined} disabled={submitting}
                 onClick={onSubmit}>{isEdit ? t('save') : t('create')}</button>}
-              scrollKey={inboundPickerOpen ? 'basic-inbounds' : mobileSection}>
-              {inboundPickerOpen ? (
-                <ClientInboundChoices options={inboundOptions} value={inboundIds}
-                  onChange={(next) => {
-                    handleInboundChange(next);
-                    setChoosingInbound(false);
-                  }} />
-              ) : mobileSection ? (
+              scrollKey={mobileSection}>
+              {mobileSection ? (
                 <div className={`vela-client-task-body${mobileSection === 'basic' ? ' vela-client-basic-page' : ''}`}>
                   <Form layout="vertical">{sections.find((section) => section.key === mobileSection)?.children}</Form>
                 </div>

@@ -16,7 +16,6 @@ import {
   tunnelNetworkLabel,
   mixedNetworkLabel,
 } from './helpers';
-import { InboundSpeedTag, isActiveSpeed } from './InboundSpeedTag';
 import type { ClientCountEntry, DBInboundRecord, InboundSpeedEntry } from './types';
 
 interface InboundStatsModalProps {
@@ -50,6 +49,7 @@ export default function InboundStatsModal({
   onReset,
 }: InboundStatsModalProps) {
   const { t } = useTranslation();
+  const counts = record ? clientCount[record.id] : undefined;
   // The expiry tag colours against the current time; a state-backed clock keeps
   // render pure and still refreshes the tag while the modal stays open.
   const [now, setNow] = useState(() => Date.now());
@@ -71,7 +71,8 @@ export default function InboundStatsModal({
     >
       {record && (
         <div className="vela-inbound-summary vela-inbound-stats">
-          <InboundTrafficPair down={record.down} up={record.up} />
+          <InboundTrafficPair down={record.down} up={record.up}
+            speed={inboundSpeed[record.id] ?? { down: 0, up: 0 }} />
           <div className="stat-row">
             <span className="stat-label">{t('pages.inbounds.protocol')}</span>
             <StatValue>{record.protocol}</StatValue>
@@ -127,35 +128,18 @@ export default function InboundStatsModal({
               {record.total > 0 ? SizeFormatter.sizeFormat(record.total) : <InfinityIcon />}
             </StatValue>
           </div>
-          {(() => {
-            const speed = inboundSpeed[record.id];
-            if (!isActiveSpeed(speed)) return null;
-            return (
-              <div className="stat-row">
-                <span className="stat-label">{t('pages.inbounds.speed')}</span>
-                <InboundSpeedTag speed={speed} />
-              </div>
-            );
-          })()}
-          {clientCount[record.id] && (
+          {counts && (
             <div className="stat-row">
               <span className="stat-label">{t('clients')}</span>
-              <StatValue>
-                {clientCount[record.id].clients}
-              </StatValue>
-              {clientCount[record.id].online.length > 0 && (
-                <StatValue>
-                  {clientCount[record.id].online.length} {t('online')}
-                </StatValue>
-              )}
-              {clientCount[record.id].depleted.length > 0 && (
+              <StatValue>{t('online')} {counts.online.length} / {t('appearance.totalClients')} {counts.clients}</StatValue>
+              {counts.depleted.length > 0 && (
                 <StatValue tone="error">
-                  {clientCount[record.id].depleted.length} {t('depleted')}
+                  {counts.depleted.length} {t('depleted')}
                 </StatValue>
               )}
-              {clientCount[record.id].expiring.length > 0 && (
+              {counts.expiring.length > 0 && (
                 <StatValue tone="warning">
-                  {clientCount[record.id].expiring.length} {t('depletingSoon')}
+                  {counts.expiring.length} {t('depletingSoon')}
                 </StatValue>
               )}
             </div>

@@ -1630,8 +1630,7 @@ export default function ClientsPage() {
               )}
               <div className="vela-client-usage">
                 <ClientTrafficCell compact up={row.traffic?.up} down={row.traffic?.down} total={row.totalGB}
-                  enabled={row.enable} trafficDiff={trafficDiff} />
-                {isActiveSpeed(speed) && <ClientSpeedTag speed={speed} />}
+                  enabled={row.enable} trafficDiff={trafficDiff} speed={isActiveSpeed(speed) ? speed : undefined} />
               </div>
             </li>
           );

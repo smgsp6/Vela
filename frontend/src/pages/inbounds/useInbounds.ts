@@ -445,6 +445,8 @@ export function useInbounds() {
       onlineByGuid?: Record<string, string[]>;
       activeInbounds?: Record<string, string[]>;
       lastOnlineMap?: Record<string, number>;
+      inboundTrafficIntervalMs?: number;
+      speedSeparate?: boolean;
     };
     if (Array.isArray(p.onlineClients)) {
       setOnlineClients(p.onlineClients);
@@ -460,14 +462,15 @@ export function useInbounds() {
     if (p.lastOnlineMap && typeof p.lastOnlineMap === 'object') {
       setLastOnlineMap((prev) => ({ ...prev, ...p.lastOnlineMap! }));
     }
-    // Speed arrives from two independent 5s polls: the local Xray poll sends
-    // `traffics` (local inbounds) and the node sync sends `nodeTraffics` (node
+    // The Xray speed poll sends `traffics` (local inbounds) and node sync
+    // sends `nodeTraffics` (node
     // inbounds). Each replaces speed only within its own scope so the two don't
     // clobber each other; an idle in-scope inbound — absent from its payload —
     // clears instead of showing a stale value.
     const applyTraffics = (
       traffics: TrafficDelta[],
       inScope: (ib: DBInboundInstance) => boolean,
+      interval = TRAFFIC_POLL_INTERVAL_S,
     ) => {
       const byTag = new Map<string, TrafficDelta>();
       for (const tr of traffics) {
@@ -476,23 +479,33 @@ export function useInbounds() {
         byTag.set(tr.Tag, tr);
       }
       setInboundSpeed((prev) => {
-        const next = { ...prev };
+        let next = prev;
         for (const ib of dbInboundsRef.current) {
           if (!inScope(ib)) continue;
           const delta = byTag.get(ib.tag);
-          if (delta) {
+          const up = (delta?.Up || 0) / interval;
+          const down = (delta?.Down || 0) / interval;
+          const previous = prev[ib.id];
+          if (up > 0 || down > 0) {
+            if (up === previous?.up && down === previous?.down) continue;
+            if (next === prev) next = { ...prev };
             next[ib.id] = {
-              up: (delta.Up || 0) / TRAFFIC_POLL_INTERVAL_S,
-              down: (delta.Down || 0) / TRAFFIC_POLL_INTERVAL_S,
+              up,
+              down,
             };
-          } else {
+          } else if (previous) {
+            if (next === prev) next = { ...prev };
             delete next[ib.id];
           }
         }
         return next;
       });
     };
-    if (Array.isArray(p.traffics)) applyTraffics(p.traffics, (ib) => ib.nodeId == null);
+    if (Array.isArray(p.traffics) && !p.speedSeparate) {
+      const ms = p.inboundTrafficIntervalMs;
+      const seconds = typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms / 1000 : undefined;
+      applyTraffics(p.traffics, (ib) => ib.nodeId == null, seconds);
+    }
     if (Array.isArray(p.nodeTraffics)) applyTraffics(p.nodeTraffics, (ib) => ib.nodeId != null);
   }, []);
 

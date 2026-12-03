@@ -824,6 +824,12 @@ html
 .ov-gauge-progress {
   stroke: var(--ov-gauge-color);
   stroke-linecap: round;
+  transition: stroke-dasharray 240ms ease-out, stroke 240ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ov-gauge-progress {
+    transition: none;
+  }
 }
 .ov-resource-reading {
   --ov-gauge-color: var(--vi-resource-gauge-normal);

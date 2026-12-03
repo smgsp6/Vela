@@ -34,6 +34,7 @@ import { normalizeTuicCongestionController, resolveTuicServerSettings } from '@/
 type ForceTls = 'same' | 'tls' | 'none';
 const SHARE_HOSTNAME_RE =
   /^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$/;
+const COUNTRY_FLAG_RE = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
 
 // Format a host for interpolation into a URL authority. IPv6 literals are
 // wrapped in square brackets per RFC 3986; IPv4 and hostnames are left as-is.
@@ -1389,11 +1390,12 @@ export function resolveShareHost(
   fields: ShareHostFields,
   hostOverride: string,
   fallbackHostname: string,
+  certificateHost = '',
 ): string {
   const nodeAddr = normalizeShareHost(hostOverride);
   const listenAddr = shareableListenFrom(fields.listen ?? '');
   const customAddr = normalizeShareHost(fields.shareAddr ?? '');
-  const fallbackAddr = normalizeShareHost(fallbackHostname) || fallbackHostname.trim();
+  const fallbackAddr = certificateHost || normalizeShareHost(fallbackHostname) || fallbackHostname.trim();
   switch (normalizeShareAddrStrategy(fields.shareAddrStrategy)) {
     case 'listen':
       return listenAddr || nodeAddr || fallbackAddr;
@@ -1414,7 +1416,25 @@ export function resolveAddr(
   hostOverride: string,
   fallbackHostname: string,
 ): string {
-  return resolveShareHost(inbound, hostOverride, fallbackHostname);
+  return resolveShareHost(inbound, hostOverride, fallbackHostname, managedTrojanShareHost(inbound));
+}
+
+// A direct Trojan inbound using Vela's managed TLS bundle can use its
+// certificate hostname when there is no configured share, node or bind host.
+function managedTrojanShareHost(inbound: Inbound): string {
+  const stream = inbound.streamSettings;
+  if (inbound.protocol !== 'trojan' || stream?.network !== 'tcp' || stream.security !== 'tls' ||
+      !['', '0.0.0.0', '::', '::0', '[::]', '[::0]'].includes((inbound.listen ?? '').trim())) return '';
+  const tls = stream.tlsSettings;
+  if (tls?.certificates?.length !== 1) return '';
+  const [cert] = tls.certificates;
+  if (!('certificateFile' in cert) || cert.keyFile !== cert.certificateFile ||
+      (cert.usage && cert.usage !== 'encipherment')) return '';
+  const match = /^\/(?:[^/]+\/)*node-certificates\/([^/]+)\/tls\.pem$/.exec(cert.certificateFile);
+  const domain = match?.[1] ?? '';
+  const sni = tls.serverName.trim();
+  return domain.includes('.') && SHARE_HOSTNAME_RE.test(domain) &&
+    (!sni || sni.toLowerCase() === domain.toLowerCase()) ? domain : '';
 }
 
 // A loopback browser host means the panel was reached through a tunnel (e.g.
@@ -1601,8 +1621,12 @@ export function genAllLinks(input: GenAllLinksInput): GenAllLinksEntry[] {
   const addr = resolveAddr(inbound, hostOverride, fallbackHostname);
   const port = inbound.port;
 
-  const composeRemark = (proxyRemark: string): string =>
-    [remark, proxyRemark].filter((x) => x.length > 0).join('-');
+  const composeRemark = (proxyRemark: string): string => {
+    const name = [remark, proxyRemark].filter((x) => x.length > 0).join('-');
+    if (inbound.protocol !== 'trojan') return name;
+    const flag = name.match(COUNTRY_FLAG_RE)?.[0] ?? inbound.remark.match(COUNTRY_FLAG_RE)?.[0];
+    return flag && !name.startsWith(flag) ? `${flag} ${name.replace(flag, '').trim()}`.trim() : name;
+  };
 
   const externals = inbound.streamSettings?.externalProxy;
   if (!externals || externals.length === 0) {

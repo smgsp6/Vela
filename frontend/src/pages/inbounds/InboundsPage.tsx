@@ -1168,7 +1168,7 @@ export default function InboundsPage() {
       {taskName === 'stats' && statsRecord && (
         <InboundStatsModal
           open
-          record={statsRecord}
+          record={dbInbounds.find((row) => row.id === statsRecord.id) ?? statsRecord}
           hasActiveNode={hasActiveNode}
           nodesById={nodesById}
           clientCount={clientCount}

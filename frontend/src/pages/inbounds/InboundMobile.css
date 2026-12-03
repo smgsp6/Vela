@@ -432,6 +432,12 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   border-block-end: 1px solid var(--vi-border);
 }
 
+.vela-inbound-summary-metric .vela-inbound-summary-rate {
+  color: var(--vi-muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
 .vela-inbound-stats .stat-row {
   display: flex;
   min-block-size: var(--vela-list-row);

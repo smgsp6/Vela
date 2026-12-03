@@ -85,7 +85,9 @@ export function ClientMobileEntry({
   );
 }
 
-export function ClientMobileTraffic({ download, upload }: { download: number; upload: number }) {
+export function ClientMobileTraffic({
+  download, upload, speed,
+}: { download: number; upload: number; speed?: { down: number; up: number } }) {
   const { t } = useTranslation();
   return (
     <dl className="vela-client-mobile-traffic">
@@ -94,12 +96,14 @@ export function ClientMobileTraffic({ download, upload }: { download: number; up
         <dd>
           <TrafficAmount direction="download">{SizeFormatter.sizeFormat(download)}</TrafficAmount>
         </dd>
+        {speed && <dd className="vela-client-mobile-rate">{SizeFormatter.speedFormat(speed.down)}</dd>}
       </div>
       <div>
         <dt>{t('pages.clients.upload')}</dt>
         <dd>
           <TrafficAmount direction="upload">{SizeFormatter.sizeFormat(upload)}</TrafficAmount>
         </dd>
+        {speed && <dd className="vela-client-mobile-rate">{SizeFormatter.speedFormat(speed.up)}</dd>}
       </div>
     </dl>
   );

@@ -40,12 +40,13 @@
 }
 
 .vela-form-choice:focus-visible,
-.vela-form-picker :is(button, input):focus-visible {
+:is(.vela-form-picker, .vela-client-inline-choices) :is(button, input):focus-visible {
   outline: 2px solid var(--vela-picker-accent, var(--vi-link));
   outline-offset: -2px;
 }
 
-.vela-form-picker {
+.vela-form-picker,
+.vela-client-inline-choices {
   display: grid;
   gap: var(--vela-list-spacing);
   min-inline-size: 0;
@@ -62,7 +63,7 @@
 }
 
 .vela-form-picker-options button,
-.vela-form-picker input,
+:is(.vela-form-picker, .vela-client-inline-choices) input,
 .vela-form-picker-done {
   box-sizing: border-box;
   min-inline-size: 0;
@@ -128,7 +129,7 @@
   overflow-wrap: anywhere;
 }
 
-.vela-form-picker input {
+:is(.vela-form-picker, .vela-client-inline-choices) input {
   min-block-size: 44px;
   border: 1px solid var(--vi-input-border);
   border-radius: var(--vela-field-radius);

@@ -103,6 +103,7 @@ try {
     let exposeFilterTargets = false;
     let mutableInboundRecords = null;
     let managedCertificates = [];
+    let cpuReading = fixtures['server/status'].cpu;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -170,7 +171,7 @@ try {
               { id: 7, name: '演示节点', status: 'online', enable: true },
               { id: 8, name: '离线样例', status: 'offline', enable: true },
             ]
-          : key === 'server/overviewResources' ? fixtures['server/status']
+          : key === 'server/overviewResources' ? { ...fixtures['server/status'], cpu: cpuReading }
           : fixtures[key] ?? {};
         return route.fulfill({ json: { success, msg, obj } });
       }
@@ -224,6 +225,12 @@ try {
     assert.deepEqual(panelColors, [panelSelection, panelSelection]);
     const cpuArc = homeScroll.locator('[data-resource="cpu"] .ov-gauge-progress');
     assert.equal(await cpuArc.evaluate((arc) => getComputedStyle(arc).stroke), 'rgb(22, 119, 255)');
+    const initialCpuArc = await cpuArc.getAttribute('stroke-dasharray');
+    const cpuReadingLabel = homeScroll.locator('[data-resource="cpu"] .ov-resource-gauge strong');
+    cpuReading = 24.4;
+    await cpuReadingLabel.filter({ hasText: /^24%$/ }).waitFor();
+    assert.equal(await cpuReadingLabel.textContent(), '24%');
+    assert.notEqual(await cpuArc.getAttribute('stroke-dasharray'), initialCpuArc);
     const memoryArc = homeScroll.locator('[data-resource="memory"][data-above-half] .ov-gauge-progress');
     assert.equal(await memoryArc.evaluate((arc) => getComputedStyle(arc).stroke), alertPink);
     const tcpSwatch = homeScroll.locator('.ov-conn-legend .ov-legend-label', { hasText: 'TCP' }).locator('.ov-swatch');

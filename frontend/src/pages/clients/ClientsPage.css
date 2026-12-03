@@ -585,11 +585,8 @@
 }
 
 .vela-client-usage {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin-inline: 14px;
-  padding-block: 7px 11px;
+  padding-block: 10px 12px;
   border-top: 1px solid var(--vi-border);
 }
 
@@ -818,7 +815,6 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
   font-size: 16px;
 }
 
-.vela-client-basic-assignment,
 .vela-client-inbound-choices {
   --vela-picker-accent: var(--vi-text);
 }
@@ -886,11 +882,13 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
 }
 
 .vela-client-basic-assignment {
-  margin-inline: -14px;
+  padding-block: 12px;
 }
 
-.vela-client-basic-assignment .vela-client-mobile-entry {
-  border-radius: 18px 18px 0 0;
+.vela-client-basic-assignment h2 {
+  margin: 0 0 8px;
+  color: var(--vi-text);
+  font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
 }
 
 .vela-client-host-rule-state > span {

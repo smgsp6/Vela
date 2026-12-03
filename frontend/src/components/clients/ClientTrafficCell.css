@@ -76,7 +76,6 @@
   color: var(--ant-color-text-secondary);
 }
 .vela-client-usage-card {
-  flex: 1;
   display: grid;
   gap: 8px;
   min-inline-size: 0;
@@ -98,10 +97,15 @@
 }
 
 .vela-client-usage-card .vela-client-mobile-traffic > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
-  padding: 0;
-  border: 0;
+  overflow-wrap: anywhere;
+}
+
+.vela-client-usage-card .vela-client-mobile-traffic dd {
+  margin-block-start: 2px;
+}
+
+.vela-client-usage-card .vela-client-mobile-traffic .vela-client-mobile-rate {
+  color: var(--vi-muted);
+  font-size: 14px;
+  font-weight: 400;
 }

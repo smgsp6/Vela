@@ -778,11 +778,12 @@ export function useClients(options: UseClientsOptions = {}) {
         clientTraffics?: { email: string; up: number; down: number }[];
         clientTrafficSource?: ClientSpeedSource;
         clientTrafficIntervalMs?: number;
+        speedSeparate?: boolean;
       };
       if (Array.isArray(p.onlineClients)) {
         queryClient.setQueryData(keys.clients.onlines(), p.onlineClients);
       }
-      if (Array.isArray(p.clientTraffics)) {
+      if (Array.isArray(p.clientTraffics) && !p.speedSeparate) {
         // Xray reports a row per client whether or not it moved a byte, so most of
         // this map used to be zeros. A missing entry and a zero entry render
         // identically (isActiveSpeed treats both as inactive), so the zeros are

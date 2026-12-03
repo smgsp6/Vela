@@ -8,7 +8,7 @@ const output = process.env.VELA_CLIENT_TEST_OUTPUT ?? 'test-artifacts/clients';
 const records = [
   { id: 1, email: 'fixture-alex', enable: true, subId: 'fixture-sub', comment: '合成备注', inboundIds: [1, 2, 3, 4],
     privateKey: 'fixture-only', uuid: '01234567-89ab-4cde-8f01-23456789abcd', password: 'fixture-only',
-    totalGB: 10 ** 9, traffic: { up: 1000, down: 2000 } },
+    totalGB: 10 ** 9, traffic: { up: 113050, down: 178852 } },
   { id: 2, email: 'fixture-bao', enable: false, inboundIds: [], totalGB: 0 },
 ];
 const inbound = { id: 1, tag: 'fixture-in', remark: '合成入站', protocol: 'vless', port: 4101, enable: true };
@@ -250,7 +250,8 @@ try {
       }
       return route.fulfill({ json: { success, msg: success ? '' : '合成保存失败', obj } });
     });
-    await context.routeWebSocket('**/*', (socket) => socket.close());
+    let liveTrafficSocket;
+    await context.routeWebSocket('**/*', (socket) => { liveTrafficSocket = socket; });
     await context.addCookies([{ name: 'lang', value: 'zh-CN', url: origin }]);
     await context.addInitScript((mode) => {
       localStorage.setItem('theme-mode', mode);
@@ -370,12 +371,37 @@ try {
     const upload = await traffic.getByText('上传', { exact: true }).boundingBox();
     assert.ok(download.x < upload.x && Math.abs(download.y - upload.y) <= 1);
     const enabledRow = rows.filter({ hasText: 'fixture-alex' });
+    assert.ok(liveTrafficSocket);
+    const liveTraffic = { email: records[0].email, down: 13077, up: 7219 };
+    liveTrafficSocket.send(JSON.stringify({
+      type: 'traffic', payload: { onlineClients: [records[0].email],
+        clientTrafficIntervalMs: 1000, clientTraffics: [liveTraffic] },
+    }));
+    const liveCard = trafficCards.first().locator('.vela-client-mobile-traffic');
+    const rates = liveCard.locator('.vela-client-mobile-rate');
+    await liveCard.getByText('12.77 KB/s', { exact: true }).waitFor();
+    assert.equal(await rates.last().textContent(), '7.05 KB/s');
+    assert.ok(await liveCard.evaluate((node) => {
+      const [down, up] = node.children;
+      const inside = (column) => [...column.querySelectorAll('dd, bdi')].every((part) =>
+        part.getBoundingClientRect().right <= column.getBoundingClientRect().right + 1);
+      const line = (column, selector) => column.querySelector(selector).getBoundingClientRect().top;
+      return inside(down) && inside(up) &&
+        Math.abs(down.getBoundingClientRect().width - up.getBoundingClientRect().width) <= 1 &&
+        Math.abs(line(down, 'dd') - line(up, 'dd')) <= 1 &&
+        Math.abs(line(down, '.vela-client-mobile-rate') - line(up, '.vela-client-mobile-rate')) <= 1;
+    }));
+    await capture('client-live-traffic');
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [], onlineClients: [] } }));
+    await rates.first().waitFor({ state: 'hidden' });
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
     assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
     assert.equal(await disabledRow.locator('.vela-client-state').textContent(), '关闭');
     onlineClients = [records[0].email];
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineClients } }));
     await enabledRow.locator('.vela-client-state').filter({ hasText: /^在线$/ }).waitFor({ timeout: 12000 });
     onlineClients = [];
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineClients } }));
     await enabledRow.locator('.vela-client-state').filter({ hasText: /^离线$/ }).waitFor({ timeout: 12000 });
     const enabledDot = enabledRow.locator('.vela-client-name-dot');
     const disabledDot = disabledRow.locator('.vela-client-name-dot');
@@ -858,19 +884,12 @@ try {
       }));
     }
     const linkedInbounds = surface.locator('.vela-client-basic-assignment');
-    const openInbounds = () => linkedInbounds.getByRole('button', { name: /关联入站/ }).tap();
-    const choices = surface.locator('.vela-client-inbound-choices');
+    const choices = linkedInbounds.locator('.vela-client-inbound-choices');
     const basicURL = page.url();
-    await openInbounds();
-    await surface.getByRole('heading', { name: '关联入站', exact: true }).waitFor();
-    assert.equal(page.url(), basicURL);
-    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
-    await linkedInbounds.getByText('选择一个或多个入站', { exact: true }).waitFor();
-    assert.equal(await email.inputValue(), 'fixture-created');
-    await openInbounds();
-    assert.equal(await surface.getByRole('button', { name: '创建', exact: true }).count(), 0);
+    await linkedInbounds.getByRole('heading', { name: '关联入站', exact: true }).waitFor();
+    assert.equal(await surface.getByRole('button', { name: '创建', exact: true }).count(), 1);
     assert.equal(await choices.getByRole('checkbox').count(), 0);
-    await capture('inbound-picker');
+    assert.equal(await choices.getByRole('button', { name: '全选', exact: true }).count(), 0);
     const inboundSearch = choices.getByRole('searchbox');
     await inboundSearch.fill('');
     await page.evaluate(() => window.setPreviewViewport(450, 26));
@@ -879,23 +898,25 @@ try {
     await touch.send('Input.insertText', { text: '合成入站' });
     assert.equal(await inboundSearch.inputValue(), '合成入站');
     const option = choices.getByRole('button', { name: '合成入站', exact: true });
+    await option.scrollIntoViewIfNeeded();
     const optionBounds = await option.boundingBox();
     const footerBounds = await surface.locator('footer').boundingBox();
     assert.ok(optionBounds.y + optionBounds.height <= footerBounds.y);
-    await capture('inbound-picker-keyboard');
+    await capture('inbound-inline-keyboard');
     await option.tap();
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await linkedInbounds.getByText('合成入站', { exact: true }).waitFor();
+    const attached = choices.getByRole('button', { name: /合成入站.*已关联/ });
+    await attached.waitFor();
+    assert.equal(await attached.getAttribute('aria-pressed'), 'true');
     assert.equal(page.url(), basicURL);
     await surface.getByText('已关联的入站暂无可选主机规则。', { exact: true }).waitFor();
     await capture('inbound-associated');
-    await openInbounds();
-    await choices.getByRole('button', { name: /合成入站.*已关联/ }).tap();
-    await linkedInbounds.getByText('选择一个或多个入站', { exact: true }).waitFor();
-    await openInbounds();
+    await attached.tap();
+    await option.waitFor();
+    assert.equal(await option.getAttribute('aria-pressed'), 'false');
     await option.tap();
-    await linkedInbounds.getByText('合成入站', { exact: true }).waitFor();
+    await attached.waitFor();
     assert.equal(await email.inputValue(), 'fixture-created');
     const create = surface.getByRole('button', { name: '创建', exact: true });
     for (let attempt = 1; attempt <= 2; attempt++) {
