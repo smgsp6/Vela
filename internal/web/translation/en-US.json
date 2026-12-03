@@ -1186,6 +1186,7 @@
       "comment": "Comment",
       "traffic": "Traffic",
       "speed": "Speed",
+      "liveSpeed": "Live",
       "offline": "Offline",
       "addClient": "Add Client",
       "qrCode": "QR Code",

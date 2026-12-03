@@ -380,8 +380,9 @@ try {
     const liveCard = trafficCards.first().locator('.vela-client-mobile-traffic');
     const rates = liveCard.locator('.vela-client-mobile-rate');
     await rates.first().filter({ hasText: '12.77 KB/s' }).waitFor();
-    assert.match(await rates.first().textContent(), /^↓\s*12\.77 KB\/s$/);
-    assert.match(await rates.last().textContent(), /^↑\s*7\.05 KB\/s$/);
+    assert.match(await rates.first().locator('bdi').textContent(), /^↓\s*12\.77 KB\/s$/);
+    assert.match(await rates.last().locator('bdi').textContent(), /^↑\s*7\.05 KB\/s$/);
+    assert.equal(await rates.getByText('实时', { exact: true }).count(), 2);
     assert.ok(await liveCard.evaluate((node) => {
       const [down, up] = node.children;
       const inside = (column) => [...column.querySelectorAll('dd, bdi')].every((part) =>
@@ -394,7 +395,9 @@ try {
         [down, up].every((column) => {
           const arrows = [...column.querySelectorAll('.traffic-amount > span')]
             .map((arrow) => arrow.getBoundingClientRect().left);
-          return arrows.length === 2 && Math.abs(arrows[0] - arrows[1]) <= 1;
+          const cumulative = column.querySelector('dd').getBoundingClientRect();
+          const rate = column.querySelector('.vela-client-mobile-rate').getBoundingClientRect();
+          return arrows.length === 2 && Math.abs(arrows[0] - arrows[1]) <= 1 && rate.top - cumulative.bottom >= 11;
         });
     }));
     await capture('client-live-traffic');

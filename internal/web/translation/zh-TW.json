@@ -1186,6 +1186,7 @@
       "comment": "備註",
       "traffic": "流量",
       "speed": "速度",
+      "liveSpeed": "即時",
       "offline": "離線",
       "addClient": "新增使用者",
       "qrCode": "QR 碼",

@@ -98,8 +98,13 @@
 
 .vela-client-usage-card .vela-client-mobile-traffic > div {
   display: grid;
-  grid-template-rows: auto auto minmax(1.35rem, auto);
+  grid-template-rows: auto auto minmax(56px, auto);
   overflow-wrap: anywhere;
+}
+
+.vela-client-usage-card .vela-client-mobile-traffic dt,
+.vela-client-usage-card .vela-client-mobile-traffic dd {
+  padding-inline: 6px;
 }
 
 .vela-client-usage-card .vela-client-mobile-traffic dd {
@@ -107,8 +112,26 @@
 }
 
 .vela-client-usage-card .vela-client-mobile-traffic .vela-client-mobile-rate {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-block-size: 44px;
+  margin-block-start: 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--vi-download) 10%, var(--vi-surface));
+  color: var(--vi-text);
+  font-size: 16px;
+  font-weight: 620;
+  line-height: 1.22;
+}
+
+.vela-client-usage-card .vela-client-mobile-traffic > div + div .vela-client-mobile-rate {
+  background: color-mix(in srgb, var(--vi-upload) 10%, var(--vi-surface));
+}
+
+.vela-client-mobile-rate > small {
   color: var(--vi-muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
 }
 
