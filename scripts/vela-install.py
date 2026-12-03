@@ -2,6 +2,7 @@
 """安装 Vela，或为已有 Vela 配置 Telegram 小程序接入。"""
 
 import argparse
+import errno
 import fcntl
 import getpass
 import grp
@@ -88,11 +89,21 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 direct = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-downloads = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+# Public artifacts are authenticated by SHA-256 and can use the server's HTTPS proxy.
+downloads = urllib.request.build_opener()
 
 
 def command(*args):
-    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+    program = Path(args[0]).name
+    action = f"systemctl {args[1]}" if args[0] == SYSTEMCTL else program
+    try:
+        return subprocess.run(args, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+    except subprocess.CalledProcessError as exc:
+        raise SetupError(f"本机命令 {action} 执行失败（退出码 {exc.returncode}）。") from None
+    except subprocess.TimeoutExpired:
+        raise SetupError(f"本机命令 {action} 执行超时。") from None
+    except FileNotFoundError:
+        raise SetupError(f"本机缺少 {program}，请检查系统依赖。") from None
 
 
 def write_file(path, data, mode=0o600):
@@ -117,13 +128,20 @@ def file_digest(path):
 
 
 def fetch_asset(url, destination, digest):
-    with downloads.open(url, timeout=30) as response, destination.open("wb") as stream:
-        size = 0
-        while chunk := response.read(65536):
-            size += len(chunk)
-            if size > 150 * 1024**2:
-                raise SetupError("下载的官方程序超出预期大小")
-            stream.write(chunk)
+    try:
+        with downloads.open(url, timeout=30) as response, destination.open("wb") as stream:
+            if urllib.parse.urlsplit(response.geturl()).scheme != "https":
+                raise SetupError("官方组件下载地址必须使用 HTTPS。")
+            size = 0
+            while chunk := response.read(65536):
+                size += len(chunk)
+                if size > 150 * 1024**2:
+                    raise SetupError("下载的官方程序超出预期大小")
+                stream.write(chunk)
+    except urllib.error.HTTPError as exc:
+        raise SetupError(f"官方组件下载失败（HTTP {exc.code}），请检查 VPS 到 GitHub 的出站连接。") from None
+    except (urllib.error.URLError, TimeoutError):
+        raise SetupError("官方组件下载失败，请检查 VPS 到 GitHub 的出站连接。") from None
     if file_digest(destination) != digest:
         raise SetupError("下载文件的 SHA-256 与固定的官方版本不符")
 
@@ -427,6 +445,7 @@ def read_bot_settings():
         raise SetupError("Telegram 机器人令牌格式不正确")
     if not re.fullmatch(r"[1-9][0-9]{0,15}(?:,[1-9][0-9]{0,15}){0,19}", admins):
         raise SetupError("请输入有效的管理员数字 ID")
+    print("正在核对 Telegram 机器人。")
     telegram_request(token, "getMe")
     return token, admins
 
@@ -456,6 +475,27 @@ def install_maintenance_command():
     except FileExistsError:
         raise SetupError("本机已有其他程序使用 vela 命令，已保留原文件。") from None
     return True
+
+
+def read_xray_archive(path):
+    try:
+        with zipfile.ZipFile(path) as archive:
+            return {key: archive.read(key) for key in ("xray", "geoip.dat", "geosite.dat")}
+    except (zipfile.BadZipFile, KeyError):
+        raise SetupError("Xray 组件包无法解压，请重新获取 Vela 安装包。") from None
+
+
+def prepare_xray(arch):
+    name, digest = XRAY_ASSETS[arch]
+    bundled = Path(__file__).resolve().with_name(name)
+    if bundled.exists() or bundled.is_symlink():
+        if bundled.is_symlink() or not bundled.is_file() or file_digest(bundled) != digest:
+            raise SetupError("随包附带的 Xray 校验失败，请重新获取 Vela 安装包。")
+        return read_xray_archive(bundled)
+    with tempfile.TemporaryDirectory(prefix="vela-install-", dir="/var/tmp") as scratch:
+        downloaded = Path(scratch) / name
+        fetch_asset(f"https://github.com/XTLS/Xray-core/releases/download/{XRAY_TAG}/{name}", downloaded, digest)
+        return read_xray_archive(downloaded)
 
 
 def fresh_panel(options):
@@ -489,12 +529,9 @@ def fresh_panel(options):
     if already_loaded or any(path.exists() or path.is_symlink() for path in paths_to_check):
         raise SetupError("检测到现有 Vela 或 3x-ui 数据，保留原安装。请使用现有服务接入方式")
     token, admins = read_bot_settings()
-    with tempfile.TemporaryDirectory(prefix="vela-install-", dir="/var/tmp") as scratch:
-        file, digest = XRAY_ASSETS[arch]
-        zip_path = Path(scratch) / file
-        fetch_asset(f"https://github.com/XTLS/Xray-core/releases/download/{XRAY_TAG}/{file}", zip_path, digest)
-        with zipfile.ZipFile(zip_path) as archive:
-            assets = {key: archive.read(key) for key in ("xray", "geoip.dat", "geosite.dat")}
+    print("正在准备 Xray 组件。")
+    assets = prepare_xray(arch)
+    print("正在建立 Vela 系统账号。")
     try:
         pwd.getpwnam("vela")
     except KeyError:
@@ -528,6 +565,7 @@ def fresh_panel(options):
         else:
             settings["VELA_TRUST_CLOUDFLARE_TUNNEL"] = "1"
         write_file(PANEL_CONFIG / "panel.env", "".join(f"{key}={value}\n" for key, value in settings.items()).encode())
+        print("正在写入 Vela 本机监听设置。")
         command("/usr/sbin/runuser", "-u", "vela", "--", "/usr/bin/env",
                 *(f"{key}={value}" for key, value in paths.items()), str(binary),
                 "setting", "-listenIP", "127.0.0.1", "-port", str(options.port), "-webBasePath", options.path)
@@ -536,15 +574,20 @@ def fresh_panel(options):
             created_units.append(UNIT_DIR / name)
         command(SYSTEMCTL, "daemon-reload")
         starting = True
+        print("正在启动 Vela 和 BBR 系统服务。")
         command(SYSTEMCTL, "enable", "--now", "vela-bbr.socket", "x-ui.service")
         wait_for_local_panel(options)
         created_shortcut = install_maintenance_command()
         write_file(marker, json.dumps(selection).encode())
-    except BaseException:
+    except BaseException as initial_error:
         if created_shortcut and MAINTENANCE_COMMAND.is_symlink() and Path(os.readlink(MAINTENANCE_COMMAND)) == PANEL_DIR / "vela":
             MAINTENANCE_COMMAND.unlink()
         if starting:
-            command(SYSTEMCTL, "disable", "--now", "x-ui.service", "vela-bbr.socket")
+            try:
+                command(SYSTEMCTL, "disable", "--now", "x-ui.service", "vela-bbr.socket")
+            except (SetupError, OSError, subprocess.SubprocessError):
+                detail = str(initial_error) if isinstance(initial_error, SetupError) else "Vela 启动或登记失败。"
+                raise SetupError(f"{detail} 停止服务未成功，已保留安装文件供排查。") from None
         for unit in reversed(created_units):
             unit.unlink()
         if created_units:
@@ -717,7 +760,7 @@ def verify_boot_bbr():
         if state["available"] is False:
             print("当前内核未确认支持 BBR，请在小程序的 BBR 页面核对。", file=sys.stderr)
             return
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+    except (SetupError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
         pass
     print("未能确认 BBR 开机设置，Vela 接入继续。请在小程序的 BBR 页面核对。", file=sys.stderr)
 
@@ -782,5 +825,13 @@ if __name__ == "__main__":
     except (EOFError, KeyboardInterrupt):
         print("\n安装已中止。", file=sys.stderr)
         sys.exit(130)
-    except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError):
+    except OSError as error:
+        reason = {
+            errno.ENOSPC: "磁盘空间不足，请检查 /var/tmp、/var/lib 和 /usr/local 所在分区。",
+            errno.EACCES: "系统拒绝访问，请检查上一条步骤所用的目录和权限。",
+            errno.EROFS: "系统目录为只读，请检查上一条步骤所用的挂载。",
+            errno.ENOEXEC: "本机无法执行程序，请检查 VPS 是否为 Linux x86_64。",
+        }.get(error.errno, "系统操作失败，请记录上一条步骤提示和 VPS 系统版本。")
+        sys.exit(f"安装未完成。{reason}")
+    except (KeyError, TypeError, ValueError, subprocess.SubprocessError):
         sys.exit("安装未完成。请核对服务器权限、系统服务和接入配置，修复后重跑。")
