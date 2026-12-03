@@ -819,6 +819,27 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
   --vela-picker-accent: var(--vi-text);
 }
 
+.vela-client-inline-choices .vela-client-mobile-entry[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--vi-meter) 22%, var(--vi-surface));
+  box-shadow: inset 3px 0 var(--vi-meter);
+}
+
+.vela-client-inbound-indicator {
+  display: grid;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: 1.5px solid var(--vi-input-border);
+  border-radius: 50%;
+  font-size: 14px;
+}
+
+.vela-client-inline-choices [aria-pressed='true'] .vela-client-inbound-indicator {
+  border-color: var(--vi-meter);
+  background: var(--vi-meter);
+  color: var(--vi-surface);
+}
+
 .vela-client-basic-page > form {
   display: grid;
   gap: 12px;

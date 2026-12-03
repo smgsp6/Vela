@@ -920,12 +920,16 @@ try {
     const footerBounds = await surface.locator('footer').boundingBox();
     assert.ok(optionBounds.y + optionBounds.height <= footerBounds.y);
     await capture('inbound-inline-keyboard');
+    const unselectedBackground = await option.evaluate((row) => getComputedStyle(row).backgroundColor);
+    assert.equal(await option.locator('.vela-client-inbound-indicator svg').count(), 0);
     await option.tap();
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
     const attached = choices.getByRole('button', { name: /合成入站.*已关联/ });
     await attached.waitFor();
     assert.equal(await attached.getAttribute('aria-pressed'), 'true');
+    assert.equal(await attached.locator('.vela-client-inbound-indicator svg').count(), 1);
+    assert.notEqual(await attached.evaluate((row) => getComputedStyle(row).backgroundColor), unselectedBackground);
     assert.equal(page.url(), basicURL);
     await linkedInbounds.getByRole('alert').waitFor({ state: 'hidden' });
     await capture('inbound-associated');

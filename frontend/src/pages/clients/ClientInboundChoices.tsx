@@ -1,3 +1,4 @@
+import { CheckOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
@@ -32,6 +33,7 @@ export default function ClientInboundChoices({ options, value, onChange, inline 
           const selected = value.includes(id);
           return (
             <ClientMobileEntry key={id} next={false} pressed={selected}
+              endIcon={inline && <span className="vela-client-inbound-indicator">{selected && <CheckOutlined />}</span>}
               detail={selected ? t('pages.clients.inboundRemoveAction') : inline ? t('pages.clients.inboundAddAction') : undefined}
               onClick={() => onChange(selected ? value.filter((entry) => entry !== id) : [...value, id])}>
               {label}
