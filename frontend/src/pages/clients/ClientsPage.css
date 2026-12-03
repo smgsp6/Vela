@@ -833,18 +833,6 @@ html body .vela-client-subpage .vela-mobile-panel-footer .ant-btn:not(.ant-btn-d
   color: var(--vi-offline-indicator);
 }
 
-.vela-client-link-card {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-}
-
-.vela-client-link-card strong {
-  grid-column: 1 / -1;
-}
-
 html body .vela-panel-surface .vela-client-summary > .ant-card-body {
   padding: 12px 14px;
 }

@@ -1,4 +1,5 @@
 import ClientTaskModal, { ClientTaskScope } from '@/components/clients/ClientTaskModal';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import { useContext, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, Button, Table, Tooltip, Typography, message } from 'antd';
@@ -154,9 +155,17 @@ export default function SubLinksModal({
         open={open}
         title={t('pages.clients.subLinksTitle', { count: rows.length })}
         width={780}
-        footer={
+        footer={mobile ? (
+          <>
+            <button type="button" disabled={rows.length === 0}
+              onClick={() => copy(allText, t('pages.clients.subLinksCopiedAll', { count: rows.length }))}>
+              {t('pages.clients.subLinksCopyAll')}
+            </button>
+            <button type="button" disabled={rows.length === 0} onClick={download}>{t('download')}</button>
+          </>
+        ) : (
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            {!mobile && <Button onClick={() => onOpenChange(false)}>{t('close')}</Button>}
+            <Button onClick={() => onOpenChange(false)}>{t('close')}</Button>
             <div style={{ display: 'flex', gap: 8 }}>
               <Button
                 icon={<CopyOutlined aria-hidden />}
@@ -177,7 +186,7 @@ export default function SubLinksModal({
               </Button>
             </div>
           </div>
-        }
+        )}
         onCancel={() => onOpenChange(false)}
       >
         {!enabled && (
@@ -198,18 +207,17 @@ export default function SubLinksModal({
           />
         )}
         {rows.length > 0 && (mobile ? (
-          <ul className="vela-client-rows">
+          <div className="vela-client-mobile-stack" data-client-bulk-links>
             {rows.map((row) => (
-              <li className="vela-client-card vela-client-link-card" key={row.key}>
-                <strong>{row.email}</strong>
-                <Button icon={<CopyOutlined aria-hidden />} onClick={() => copy(row.link, t('copied'))}>
+              <ClientMobileGroup key={row.key} title={row.email}>
+                <ClientMobileEntry next={false} icon={<CopyOutlined />} onClick={() => copy(row.link, t('copied'))}>
                   {t('pages.clients.subLinks')}
-                </Button>
-                {row.jsonLink && <Button icon={<CopyOutlined aria-hidden />}
-                  onClick={() => copy(row.jsonLink, t('copied'))}>JSON</Button>}
-              </li>
+                </ClientMobileEntry>
+                {row.jsonLink && <ClientMobileEntry next={false} icon={<CopyOutlined />}
+                  onClick={() => copy(row.jsonLink, t('copied'))}>JSON</ClientMobileEntry>}
+              </ClientMobileGroup>
             ))}
-          </ul>
+          </div>
         ) : (
           <Table<Row>
             dataSource={rows}

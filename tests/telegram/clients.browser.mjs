@@ -372,9 +372,13 @@ try {
         await capture(task);
       }
       if (task === 'bulk-links') {
-        await surface.getByText('fixture-alex', { exact: true }).waitFor();
-        await surface.getByRole('button', { name: '全部复制', exact: true }).waitFor();
-        assert.equal(await surface.locator('table').count(), 0);
+        const links = surface.locator('[data-client-bulk-links]');
+        await assertMobilePage(links);
+        await links.getByRole('heading', { name: 'fixture-alex', exact: true }).waitFor();
+        const copyAll = surface.getByRole('button', { name: '全部复制', exact: true });
+        const copyAllSize = await copyAll.boundingBox();
+        assert.ok(copyAllSize.height >= 44 && copyAllSize.width >= 75);
+        await links.getByRole('button', { name: 'JSON', exact: true }).waitFor();
         const linksFile = page.waitForEvent('download');
         await surface.getByRole('button', { name: '下载', exact: true }).click();
         assert.match((await linksFile).suggestedFilename(), /^sub-links-.*\.txt$/);
