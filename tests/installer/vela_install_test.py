@@ -3,10 +3,12 @@ import importlib.util
 import io
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 from contextlib import nullcontext
 from pathlib import Path
@@ -138,6 +140,47 @@ class InstallerTests(unittest.TestCase):
                 install.connect(options, "vela.example.test")
         panel.assert_not_called()
         self.assertEqual(cf.calls, [])
+
+    def test_tunnel_https_recovers_from_local_dns_failure(self):
+        url = "https://vela.example.test/"
+        failure = urllib.error.URLError(socket.gaierror(socket.EAI_NONAME, "mock lookup failure"))
+        dns = {"Status": 0, "Answer": [{"type": 1, "data": "127.0.0.1"}, {"type": 1, "data": "1.1.1.2"}]}
+        self.systemctl.side_effect = [json.dumps(dns), "<title>Vela</title>\n200"]
+        with patch.object(install, "http_body", side_effect=failure):
+            install.verify_public_panel(url, tunnel=True)
+        self.assertIn("cloudflare-dns.com:443:1.1.1.1", self.systemctl.call_args_list[0].args)
+        self.assertIn("vela.example.test:443:1.1.1.2", self.systemctl.call_args.args)
+        self.assertIn(url, self.systemctl.call_args.args)
+        self.assertNotIn("-k", self.systemctl.call_args.args)
+
+    def test_tunnel_does_not_hide_http_or_certificate_failures(self):
+        url = "https://vela.example.test/"
+        for failure in (urllib.error.HTTPError(url, 403, "fixture", {}, None), urllib.error.URLError("TLS failure")):
+            with patch.object(install, "http_body", side_effect=failure), self.assertRaises(install.SetupError):
+                install.verify_public_panel(url, tunnel=True)
+        self.systemctl.assert_not_called()
+
+    def test_resume_uses_saved_tunnel_and_only_sets_menu_after_https(self):
+        marker = self.state.parent / "installed.json"
+        marker.write_text(json.dumps({"access": "tunnel", "port": 2053, "path": "/example/"}))
+        origin, hostname = "http://127.0.0.1:2053", "vela.example.test"
+        (self.state / "setup.json").write_text(json.dumps({
+            "tunnel": CloudflareFixture.tunnel_id, "origin": origin, "hostname": hostname,
+        }))
+        self.enterContext(patch.object(install, "PANEL_CONFIG", self.state.parent))
+        self.enterContext(patch.object(install, "vela_base", return_value=origin))
+        self.enterContext(patch.object(install, "current_bot_token", return_value="fixture"))
+        verify = self.enterContext(patch.object(install, "verify_public_panel", side_effect=[install.SetupError("fixture DNS failure"), None]))
+        request = self.enterContext(patch.object(install, "telegram_request"))
+        with self.assertRaisesRegex(install.SetupError, "fixture DNS failure"):
+            install.finish_tunnel()
+        request.assert_not_called()
+        self.assertEqual(install.finish_tunnel(), 0)
+        url = f"https://{hostname}/example/"
+        verify.assert_called_with(url, tunnel=True)
+        request.assert_called_once_with("fixture", "setChatMenuButton", {
+            "menu_button": {"type": "web_app", "text": "Vela", "web_app": {"url": url}},
+        })
 
     def test_bbr_boot_verification_requires_enabled_and_saved(self):
         for persisted in (True, False):
