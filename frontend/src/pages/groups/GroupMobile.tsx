@@ -6,7 +6,7 @@ import { ClientMobileEntry, ClientMobileGroup, ClientMobileTraffic } from '@/com
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
-import MorePageHeading from '@/components/MorePageHeading';
+import ManagementMobilePage from '@/components/ManagementMobilePage';
 import PanelLoading from '@/components/feedback/PanelLoading';
 import type { ClientRecord, GroupSummary } from '@/schemas/client';
 import { SizeFormatter } from '@/utils';
@@ -28,42 +28,43 @@ export function GroupMobileDirectory({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="vela-group-mobile-directory">
-      <MorePageHeading title={t('menu.groups')} />
-      <MobileSlideAdd
-        variant="management"
-        label={t('pages.groups.addGroup')}
-        caption={t('appearance.slideToAdd', { action: t('pages.groups.addGroup') })}
-        editorOpen={slideOpen}
-        onAdd={onCreate}
-      />
-      {loading ? <PanelLoading /> : error ? (
-        <ClientMobileGroup>
-          <p className="vela-group-mobile-note" role="alert">{error}</p>
-          <ClientMobileEntry next={false} onClick={retry}>{t('refresh')}</ClientMobileEntry>
-        </ClientMobileGroup>
-      ) : (
-        <>
+    <ManagementMobilePage title={t('menu.groups')}>
+      <div className="vela-group-mobile-directory">
+        <MobileSlideAdd
+          variant="management"
+          label={t('pages.groups.addGroup')}
+          caption={t('appearance.slideToAdd', { action: t('pages.groups.addGroup') })}
+          editorOpen={slideOpen}
+          onAdd={onCreate}
+        />
+        {loading ? <PanelLoading /> : error ? (
           <ClientMobileGroup>
-            <ClientMobileTraffic download={traffic.download} upload={traffic.upload} />
-            <dl className="vela-group-mobile-totals">
-              <div><dt>{t('pages.groups.totalGroups')}</dt><dd>{counts.groups}</dd></div>
-              <div><dt>{t('pages.groups.totalGroupedClients')}</dt><dd>{counts.clients}</dd></div>
-              <div><dt>{t('pages.groups.totalTraffic')}</dt><dd>{SizeFormatter.sizeFormat(traffic.total)}</dd></div>
-            </dl>
+            <p className="vela-group-mobile-note" role="alert">{error}</p>
+            <ClientMobileEntry next={false} onClick={retry}>{t('refresh')}</ClientMobileEntry>
           </ClientMobileGroup>
-          {groups.length ? groups.map((group) => (
-            <ClientMobileGroup key={group.name}>
-              <ClientMobileEntry onClick={() => onSelect(group)}
-                detail={`${t('pages.groups.clientCount')} ${group.clientCount}`}>
-                {group.name}
-              </ClientMobileEntry>
-              <ClientMobileTraffic download={group.down} upload={group.up} />
+        ) : (
+          <>
+            <ClientMobileGroup>
+              <ClientMobileTraffic download={traffic.download} upload={traffic.upload} />
+              <dl className="vela-group-mobile-totals">
+                <div><dt>{t('pages.groups.totalGroups')}</dt><dd>{counts.groups}</dd></div>
+                <div><dt>{t('pages.groups.totalGroupedClients')}</dt><dd>{counts.clients}</dd></div>
+                <div><dt>{t('pages.groups.totalTraffic')}</dt><dd>{SizeFormatter.sizeFormat(traffic.total)}</dd></div>
+              </dl>
             </ClientMobileGroup>
-          )) : <p className="vela-group-mobile-note" role="status">{t('noData')}</p>}
-        </>
-      )}
-    </div>
+            {groups.length ? groups.map((group) => (
+              <ClientMobileGroup key={group.name}>
+                <ClientMobileEntry onClick={() => onSelect(group)}
+                  detail={`${t('pages.groups.clientCount')} ${group.clientCount}`}>
+                  {group.name}
+                </ClientMobileEntry>
+                <ClientMobileTraffic download={group.down} upload={group.up} />
+              </ClientMobileGroup>
+            )) : <p className="vela-group-mobile-note" role="status">{t('noData')}</p>}
+          </>
+        )}
+      </div>
+    </ManagementMobilePage>
   );
 }
 

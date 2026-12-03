@@ -753,39 +753,3 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
     outline-offset: 2px;
   }
 }
-
-.vela-settings-title {
-  margin: 0;
-  padding: 5px 2px 3px;
-  color: var(--vi-text);
-  font-size: 30px;
-  font-weight: 760;
-  line-height: 1.12;
-  overflow-wrap: anywhere;
-}
-
-.vela-settings-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.vela-settings-header > a {
-  display: grid;
-  place-items: center;
-  flex: 0 0 44px;
-  height: 44px;
-  border: 1px solid var(--vi-border);
-  border-radius: 14px;
-  background: var(--vi-surface);
-  color: var(--vi-text);
-}
-
-.vela-settings-header > a:focus-visible {
-  outline: 1px solid var(--vi-focus);
-  outline-offset: 2px;
-}
-
-.vela-more-destination {
-  margin-block-end: 12px;
-}

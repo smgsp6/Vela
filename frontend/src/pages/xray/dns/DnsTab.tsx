@@ -34,6 +34,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePointerRowReorder } from '@/hooks/usePointerRowReorder';
 import { catTabLabel } from '@/pages/settings/catTabLabel';
 import DnsServerModal from './DnsServerModal';
+import DnsHostsMobileScreen from './DnsHostsMobileScreen';
 import type { DnsServerValue } from './DnsServerModal';
 import DnsPresetsModal from './DnsPresetsModal';
 import type { XraySettingsValue, SetTemplate } from '@/hooks/useXraySetting';
@@ -46,15 +47,21 @@ import { useDnsServerColumns, useFakednsColumns } from './useDnsColumns';
 interface DnsTabProps {
   templateSettings: XraySettingsValue | null;
   setTemplateSettings: SetTemplate;
+  saveDisabled: boolean;
+  saving: boolean;
+  onSave: () => void;
 }
 
-export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTabProps) {
+export default function DnsTab({
+  templateSettings, setTemplateSettings, saveDisabled, saving, onSave,
+}: DnsTabProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
   const [modal, modalContextHolder] = Modal.useModal();
   const [messageApi, messageContextHolder] = message.useMessage();
   const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   const [hostsList, setHostsList] = useState<HostRow[]>([]);
+  const [hostsOpen, setHostsOpen] = useState(false);
   const [serverModalOpen, setServerModalOpen] = useState(false);
   const [editingServer, setEditingServer] = useState<DnsServerValue | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -413,40 +420,10 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
     ];
 
     if (dnsEnabled) {
-      out.push({
+      if (!isMobile) out.push({
         key: 'hosts',
         label: catTabLabel(<ProfileOutlined aria-hidden />, t('pages.xray.dns.hosts'), isMobile),
-        children: isMobile ? (
-          <div className="vela-client-mobile-stack">
-            <ClientMobileGroup>
-              <ClientMobileEntry icon={<PlusOutlined />} next={false}
-                onClick={() => syncHosts([...hostsList, { domain: '', values: [] }])}>
-                {t('pages.xray.dns.hostsAdd')}
-              </ClientMobileEntry>
-              {hostsList.length === 0 && <p className="vela-management-note">{t('pages.xray.dns.hostsEmpty')}</p>}
-            </ClientMobileGroup>
-            {hostsList.map((row, idx) => (
-              <ClientMobileGroup key={idx}>
-                <SettingListItem paddings="small" title={t('pages.xray.dns.hostsDomain')}>
-                  <Input value={row.domain} autoCapitalize="none" autoCorrect="off"
-                    onChange={(event) => syncHosts(hostsList.map((item, index) =>
-                      index === idx ? { ...item, domain: event.target.value } : item,
-                    ))} />
-                </SettingListItem>
-                <SettingListItem paddings="small" title={t('pages.xray.dns.hostsValues')}>
-                  <FormSelect mode="tags" value={row.values} tokenSeparators={[',']}
-                    onChange={(values) => syncHosts(hostsList.map((item, index) =>
-                      index === idx ? { ...item, values } : item,
-                    ))} />
-                </SettingListItem>
-                <ClientMobileEntry icon={<DeleteOutlined />} danger next={false}
-                  onClick={() => syncHosts(hostsList.filter((_, index) => index !== idx))}>
-                  {t('delete')}
-                </ClientMobileEntry>
-              </ClientMobileGroup>
-            ))}
-          </div>
-        ) : hostsList.length === 0 ? (
+        children: hostsList.length === 0 ? (
             <Empty description={t('pages.xray.dns.hostsEmpty')}>
               <Button
                 type="primary"
@@ -627,7 +604,20 @@ export default function DnsTab({ templateSettings, setTemplateSettings }: DnsTab
       {messageContextHolder}
       {modalContextHolder}
       {mobileConfirmation}
+      {isMobile && dnsEnabled && (
+        <div className="vela-managed-tool-entry">
+          <ClientMobileGroup>
+            <ClientMobileEntry icon={<ProfileOutlined />} onClick={() => setHostsOpen(true)}>
+              {t('pages.xray.dns.hosts')}
+            </ClientMobileEntry>
+          </ClientMobileGroup>
+        </div>
+      )}
       <ManagementTabs defaultActiveKey="1" items={items} />
+      {isMobile && dnsEnabled && hostsOpen && (
+        <DnsHostsMobileScreen hosts={hostsList} onChange={syncHosts} onBack={() => setHostsOpen(false)}
+          onSave={onSave} saveDisabled={saveDisabled} saving={saving} />
+      )}
       {isMobile && mobileServer !== null && dnsServers[mobileServer] && (
         <MobilePanelSurface mode="screen" title={addrFor(dnsServers[mobileServer].server)}
           className="vela-management-task" bottomBack onClose={() => setMobileServer(null)}>

@@ -2657,6 +2657,8 @@
         "hostsEmpty": "未定義任何 Host",
         "hostsDomain": "網域 (例如 domain:example.com)",
         "hostsValues": "IP 或網域 — 輸入後按 Enter",
+        "hostDomainLabel": "網域",
+        "hostValueLabel": "IP 或網域",
         "usePreset": "使用範本",
         "dnsPresetTitle": "DNS 範本",
         "dnsPresetFamily": "家庭",

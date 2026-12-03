@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { RightOutlined } from '@ant-design/icons';
-import { Link, useLocation } from 'react-router';
-import PanelBackLink, { type PanelBackState } from '@/components/PanelBackLink';
+import ManagementMobilePage, { ManagementSectionLink } from '@/components/ManagementMobilePage';
+import { ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import './MobileSettings.css';
 
 interface SettingsSection {
@@ -18,6 +18,7 @@ interface MobileSettingsProps {
   backTo: string;
   saveLabel: string;
   saveDisabled: boolean;
+  saving?: boolean;
   onSave: () => void;
   banner?: ReactNode;
   action?: ReactNode;
@@ -26,62 +27,34 @@ interface MobileSettingsProps {
 }
 
 export default function MobileSettings({
-  label,
-  activeKey,
-  sections,
-  index = false,
-  backTo,
-  saveLabel,
-  saveDisabled,
-  onSave,
-  banner,
-  action,
-  notice,
-  children,
+  label, activeKey, sections, index = false, backTo, saveLabel, saveDisabled, saving,
+  onSave, banner, action, notice, children,
 }: MobileSettingsProps) {
-  const { pathname } = useLocation();
-  const root = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    root.current?.closest('.content-area')?.scrollTo(0, 0);
-  }, [activeKey, index]);
-
-  const selected = sections.find(({ key }) => key === activeKey);
-  const heading = index ? label : (selected?.label ?? label);
+  const heading = index ? label : (sections.find(({ key }) => key === activeKey)?.label ?? label);
+  const footer = saveDisabled ? action : (
+    <button type="button" onClick={onSave} disabled={saving} aria-busy={saving || undefined}>
+      {saveLabel}
+    </button>
+  );
 
   return (
-    <div className="vela-mobile-settings" ref={root}>
-      <header className="vela-settings-header">
-        <PanelBackLink to={backTo} />
-        <h1 className="vela-settings-title">{heading}</h1>
-      </header>
+    <ManagementMobilePage title={heading} backTo={backTo} actions={footer}>
       {banner}
       {index ? (
-        <nav className="vela-management-card vela-settings-sections vela-management-section-links" aria-label={label}>
-          {sections.map(({ key, label: sectionLabel, to }) => (
-            <Link key={key} className="vela-management-section-row" to={to} state={{ panelBackTo: pathname } satisfies PanelBackState}>
-              <span>{sectionLabel}</span>
-              <RightOutlined aria-hidden />
-            </Link>
-          ))}
+        <nav className="vela-management-section-links" aria-label={label}>
+          <ClientMobileGroup>
+            {sections.map(({ key, label: sectionLabel, to }) => (
+              <ManagementSectionLink key={key} to={to}>
+                <span>{sectionLabel}</span>
+                <RightOutlined aria-hidden />
+              </ManagementSectionLink>
+            ))}
+          </ClientMobileGroup>
         </nav>
       ) : (
-        <section className="vela-settings-content" aria-label={heading}>
-          {children}
-        </section>
+        <section className="vela-managed-settings" aria-label={heading}>{children}</section>
       )}
-      {(!saveDisabled || action) && (
-        <div className="vela-settings-actions">
-          <p>{notice}</p>
-          <div className="vela-settings-action-row">
-            {!saveDisabled && (
-              <button type="button" onClick={onSave}>
-                {saveLabel}
-              </button>
-            )}
-            {action}
-          </div>
-        </div>
-      )}
-    </div>
+      {footer && <p className="vela-management-note">{notice}</p>}
+    </ManagementMobilePage>
   );
 }

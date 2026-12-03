@@ -7,7 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import PanelAppearance from '@/components/appearance/PanelAppearance';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
-import type { PanelBackState } from '@/components/PanelBackLink';
+import type { PanelBackState } from '@/routes/PanelBackState';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { themeModeKey, useTheme } from '@/hooks/useTheme';
 import AppSidebar from '@/layouts/AppSidebar';

@@ -2776,6 +2776,8 @@
         "hostsEmpty": "No host overrides defined",
         "hostsDomain": "Domain (e.g. domain:example.com)",
         "hostsValues": "IP or domain — type and press Enter",
+        "hostDomainLabel": "Domain",
+        "hostValueLabel": "IP or domain",
         "usePreset": "Use Preset",
         "dnsPresetTitle": "DNS Presets",
         "dnsPresetFamily": "Family",

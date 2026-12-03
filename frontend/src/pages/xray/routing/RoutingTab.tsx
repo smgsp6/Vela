@@ -54,6 +54,7 @@ export default function RoutingTab({
   const [modal, modalContextHolder] = Modal.useModal();
   const { confirm, dialog: mobileConfirmation } = useInboundConfirmation(isMobile, modal, messageApi, true);
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
+  const [testerOpen, setTesterOpen] = useState<boolean>();
   const [editingRule, setEditingRule] = useState<RoutingRule | null>(null);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const rulesContainerRef = useRef<HTMLDivElement>(null);
@@ -323,6 +324,15 @@ export default function RoutingTab({
           title={t('pages.xray.routingScriptActive', { section: t('pages.xray.basicTemplate') })}
         />
       )}
+      {isMobile && (
+        <div className="vela-managed-tool-entry">
+          <ClientMobileGroup>
+            <ClientMobileEntry icon={<AimOutlined />} onClick={() => setTesterOpen(true)}>
+              {t('pages.xray.routeTester')}
+            </ClientMobileEntry>
+          </ClientMobileGroup>
+        </div>
+      )}
       <ManagementTabs
         defaultActiveKey="basic"
         items={[
@@ -426,13 +436,17 @@ export default function RoutingTab({
               </Space>
             ),
           },
-          {
+          ...(!isMobile ? [{
             key: 'tester',
-            label: catTabLabel(<AimOutlined aria-hidden />, t('pages.xray.routeTester'), isMobile),
-            children: <RouteTester inboundTags={inboundTagOptions} isMobile={isMobile} />,
-          },
+            label: catTabLabel(<AimOutlined aria-hidden />, t('pages.xray.routeTester'), false),
+            children: <RouteTester inboundTags={inboundTagOptions} />,
+          }] : []),
         ]}
       />
+      {isMobile && testerOpen !== undefined && (
+        <RouteTester inboundTags={inboundTagOptions}
+          mobile={{ open: testerOpen, onBack: () => setTesterOpen(false) }} />
+      )}
       <RuleFormModal
         open={ruleModalOpen}
         rule={editingRule}

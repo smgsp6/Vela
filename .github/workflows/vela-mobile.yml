@@ -4,6 +4,11 @@ on:
   push:
     branches: [test/vela-app25-mobile]
   workflow_dispatch:
+    inputs:
+      upload_screenshots:
+        description: Publish the synthetic screenshots as a GitHub artifact
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,7 +87,7 @@ jobs:
           node tests/telegram/inbound.browser.mjs
           node tests/telegram/clients.browser.mjs
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
-        if: always()
+        if: always() && inputs.upload_screenshots == true
         with:
           name: vela-mobile-iphone-14
           path: |

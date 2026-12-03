@@ -113,14 +113,13 @@ html[data-vela-ambient]
   :is(
     .vela-appearance,
     .vela-management-card,
-    .vela-settings-content,
+    .vela-managed-page .vela-client-mobile-card,
+    .vela-managed-section .vela-client-mobile-card,
     .vela-mobile-editor .ant-drawer-section,
     .vela-mobile-editor .vela-mobile-editor-card,
-    .vela-settings-sections,
-    .vela-settings-actions,
     .ov-bar,
     .vela-mobile-action-card,
-    .content-area .ant-card:not(.ant-card *, .vela-settings-content *),
+    .content-area .ant-card:not(.ant-card *, .vela-managed-settings *),
     .api-docs-page .ant-card,
     .ov-wide-card,
     .ov-tile,
@@ -134,7 +133,7 @@ html[data-vela-ambient]
   background-image: linear-gradient(var(--vela-surface-light), var(--vela-surface-light));
   box-shadow: 0 0 24px -4px var(--vela-halo-light);
 }
-html[data-vela-ambient] body :is(.vela-settings-content, .vela-mobile-editor .ant-drawer-section) {
+html[data-vela-ambient] body .vela-mobile-editor .ant-drawer-section {
   background-color: var(--vi-surface);
 }
 

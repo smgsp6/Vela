@@ -1,4 +1,4 @@
-import MorePageHeading from '@/components/MorePageHeading';
+import ManagementMobilePage from '@/components/ManagementMobilePage';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Col, ConfigProvider, Layout, Row, Tabs, Typography } from 'antd';
@@ -96,6 +96,57 @@ export default function ApiDocsPage() {
     return classes.join(' ');
   }, [isDark, isUltra]);
 
+  const documentation = (
+    <Tabs
+      items={[
+        {
+          key: 'panel-api',
+          label: 'Vela Panel API',
+          children: (
+            <div className="docs-wrapper" role="region" aria-label={t('menu.apiDocs')}>
+              <SwaggerUI
+                url={openApiUrl}
+                docExpansion="list"
+                deepLinking={false}
+                plugins={[sectionTabsPlugin]}
+                tryItOutEnabled
+                persistAuthorization
+              />
+            </div>
+          ),
+        },
+        {
+          key: 'websocket-events',
+          label: 'WebSocket events',
+          children: (
+            <section className="websocket-events">
+              <Typography.Paragraph>
+                After the cookie-authenticated{' '}
+                <Typography.Text code>GET /ws</Typography.Text> upgrade, every server
+                message uses{' '}
+                <Typography.Text code>{'{ type, payload, time }'}</Typography.Text>. The
+                time value is Unix milliseconds.
+              </Typography.Paragraph>
+              <Row gutter={[12, 12]}>
+                {websocketEvents.map((event) => (
+                  <Col key={event.type} xs={24} sm={12} xl={8}>
+                    <Card
+                      size="small"
+                      title={<Typography.Text code>{event.type}</Typography.Text>}
+                    >
+                      <Typography.Paragraph>{event.summary}</Typography.Paragraph>
+                      <pre>{JSON.stringify(event.example, null, 2)}</pre>
+                    </Card>
+                  </Col>
+                ))}
+              </Row>
+            </section>
+          ),
+        },
+      ]}
+    />
+  );
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       <Layout className={pageClass}>
@@ -103,55 +154,9 @@ export default function ApiDocsPage() {
 
         <Layout className="content-shell">
           <Layout.Content className="content-area">
-            {isMobile && <MorePageHeading title={t('menu.apiDocs')} />}
-            <Tabs
-              items={[
-                {
-                  key: 'panel-api',
-                  label: 'Vela Panel API',
-                  children: (
-                    <div className="docs-wrapper" role="region" aria-label={t('menu.apiDocs')}>
-                      <SwaggerUI
-                        url={openApiUrl}
-                        docExpansion="list"
-                        deepLinking={false}
-                        plugins={[sectionTabsPlugin]}
-                        tryItOutEnabled
-                        persistAuthorization
-                      />
-                    </div>
-                  ),
-                },
-                {
-                  key: 'websocket-events',
-                  label: 'WebSocket events',
-                  children: (
-                    <section className="websocket-events">
-                      <Typography.Paragraph>
-                        After the cookie-authenticated{' '}
-                        <Typography.Text code>GET /ws</Typography.Text> upgrade, every server
-                        message uses{' '}
-                        <Typography.Text code>{'{ type, payload, time }'}</Typography.Text>. The
-                        time value is Unix milliseconds.
-                      </Typography.Paragraph>
-                      <Row gutter={[12, 12]}>
-                        {websocketEvents.map((event) => (
-                          <Col key={event.type} xs={24} sm={12} xl={8}>
-                            <Card
-                              size="small"
-                              title={<Typography.Text code>{event.type}</Typography.Text>}
-                            >
-                              <Typography.Paragraph>{event.summary}</Typography.Paragraph>
-                              <pre>{JSON.stringify(event.example, null, 2)}</pre>
-                            </Card>
-                          </Col>
-                        ))}
-                      </Row>
-                    </section>
-                  ),
-                },
-              ]}
-            />
+            {isMobile ? (
+              <ManagementMobilePage title={t('menu.apiDocs')}>{documentation}</ManagementMobilePage>
+            ) : documentation}
           </Layout.Content>
         </Layout>
       </Layout>

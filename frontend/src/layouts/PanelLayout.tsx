@@ -17,7 +17,7 @@ import {
   MOBILE_NAV_PATHS,
   preloadMobileTab,
 } from '@/routes/panelRoutes';
-import type { PanelBackState } from '@/components/PanelBackLink';
+import type { PanelBackState } from '@/routes/PanelBackState';
 import { markTelegramReady, registerTelegramBackAction } from '@/utils/telegramViewport';
 
 export default function PanelLayout() {

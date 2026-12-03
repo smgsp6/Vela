@@ -29,6 +29,7 @@ interface MobilePanelSurfaceProps {
   nestedPage?: boolean;
   telegramBack?: boolean;
   bottomBack?: boolean;
+  visible?: boolean;
 }
 
 export default function MobilePanelSurface({
@@ -47,6 +48,7 @@ export default function MobilePanelSurface({
   nestedPage = false,
   telegramBack = true,
   bottomBack = false,
+  visible = true,
 }: MobilePanelSurfaceProps) {
   const { t } = useTranslation();
   const inlinePage = useContext(MobilePanelPageContext);
@@ -78,6 +80,7 @@ export default function MobilePanelSurface({
   });
 
   useEffect(() => {
+    if (!visible) return;
     if (page) {
       const previous = document.activeElement;
       const previousScroll = nestedHost && previous instanceof HTMLElement
@@ -125,14 +128,14 @@ export default function MobilePanelSurface({
         previous.focus({ preventScroll: true });
       }
     };
-  }, [page, nestedHost]);
+  }, [page, nestedHost, visible]);
 
   const isClosable = Boolean(onClose);
   const showFooterBack = (page && isClosable) || bottomBack;
   useEffect(() => {
-    if (!isClosable || page || !telegramBack) return;
+    if (!visible || !isClosable || page || !telegramBack) return;
     return registerTelegramBackAction(() => closeFromTelegram(), backPriority);
-  }, [isClosable, backPriority, page, telegramBack]);
+  }, [visible, isClosable, backPriority, page, telegramBack]);
 
   useEffect(() => {
     if (scroll.current) scroll.current.scrollTop = 0;
@@ -145,6 +148,7 @@ export default function MobilePanelSurface({
           className={[page ? 'vela-mobile-panel-page' : 'vela-mobile-panel-layer', className].filter(Boolean).join(' ')}
           data-mode={page ? 'page' : mode}
           data-bottom-back={showFooterBack || undefined}
+          hidden={!visible}
           style={{ zIndex }}
         >
           <section

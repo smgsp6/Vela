@@ -47,6 +47,7 @@ export default function SubscriptionGeneralTab({
   return (
     <ManagementTabs
       defaultActiveKey={initialTab}
+      mobileInitialKey={initialTab === HAPP_SETTINGS_TAB ? HAPP_SETTINGS_TAB : undefined}
       items={[
         {
           key: '1',

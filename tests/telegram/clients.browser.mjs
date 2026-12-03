@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { auditKeyboardFields, auditKeyboardTabs } from './keyboard-audit.mjs';
+import { auditKeyboardFields } from './keyboard-audit.mjs';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from '../../frontend/node_modules/playwright/index.mjs';
 
@@ -49,6 +49,8 @@ try {
     let groupRows = [{ id: 1, name: '合成分组', clientCount: 1, trafficUsed: 8192, up: 2048, down: 6144, hostGroupIds: [] }];
     let groupAddAttempts = 0;
     let certificateAttempts = 0;
+    let dnsSaveAttempts = 0;
+    let savedDnsHosts = {};
     const certificateResponse = Promise.withResolvers();
     let apiTokens = [{ id: 21, name: '合成面板令牌', scope: 'monitor', enabled: true, createdAt: at }];
     const inboundResponse = Promise.withResolvers();
@@ -129,9 +131,14 @@ try {
           network: 'udp', inboundTag: '', protocol: '',
         });
         obj = { matched: true, outboundTag: 'fixture-outbound', groupTags: ['fixture-balancer'] };
+      } else if (key === 'xray/update') {
+        const hosts = JSON.parse(request.postDataJSON().xraySetting).dns.hosts;
+        assert.deepEqual(hosts, { 'fixture.example.invalid': '192.0.2.1' });
+        success = ++dnsSaveAttempts === 2;
+        if (success) savedDnsHosts = hosts;
       } else if (key === 'xray/' || key === 'xray') {
         obj = JSON.stringify({
-          xraySetting: { log: {}, inbounds: [], outbounds: [], routing: { rules: [] }, dns: { servers: [], hosts: {} } },
+          xraySetting: { log: {}, inbounds: [], outbounds: [], routing: { rules: [] }, dns: { servers: [], hosts: savedDnsHosts } },
           inboundTags: [],
         });
       } else if (key === 'openapi.json') {
@@ -339,7 +346,7 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.deepEqual(await animation(enabledDot), ['none', '0s']);
     assert.equal(await layout.locator('.vela-client-pagination').count(), 0);
-    const statRows = await page.locator('.vela-client-summary .vela-directory-stats > .ant-col')
+    const statRows = await page.locator('.vela-client-summary > .vela-client-metric')
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
     assert.equal(statRows.length, 6);
     assert.deepEqual(statRows.slice(0, 3), Array(3).fill(statRows[0]));
@@ -1023,14 +1030,17 @@ try {
       ['/xray#dns', 'xray/dns/create', /添加.*服务器/, '.vela-mobile-editor'],
     ]) {
       await page.goto(origin + '/panel' + path);
-      if (path === '/routing') await page.getByRole('tab', { name: '路由规则', exact: true }).tap();
-      if (path === '/xray#dns') await page.getByRole('tab', { name: 'DNS', exact: true }).tap();
+      if (path === '/routing') await page.getByRole('button', { name: '路由规则', exact: true }).tap();
+      if (path === '/xray#dns') await page.getByRole('button', { name: 'DNS', exact: true }).tap();
+      if (path === '/xray#balancer') {
+        await page.locator('.vela-managed-section-directory').getByRole('button').first().tap();
+      }
       if (path === '/nodes' || path === '/hosts') {
         await page.locator('.vela-management-resource .vela-slide-add').press('Enter');
       } else if (path === '/outbound' || path === '/routing') {
-        await page.locator('.vela-settings-content .vela-slide-add').press('Enter');
+        await page.locator('.vela-slide-add[data-variant="management"]:visible').press('Enter');
       } else {
-        await page.getByRole('button', { name: editorButton }).first().tap();
+        await page.locator('.vela-managed-section:visible').getByRole('button', { name: editorButton }).first().tap();
       }
       const editor = page.locator(scopeSelector + ':visible');
       await editor.waitFor();
@@ -1101,9 +1111,11 @@ try {
     await tokenEntry.waitFor({ state: 'hidden' });
 
     await page.goto(origin + '/panel/xray#basic');
-    await page.getByRole('tab', { name: '重置为默认配置', exact: true }).tap();
     await page.getByRole('button', { name: '重置为默认配置', exact: true }).tap();
-    const reset = page.getByRole('dialog', { name: '重置为默认配置', exact: true });
+    await page.getByRole('dialog', { name: '重置为默认配置', exact: true })
+      .getByRole('button', { name: '重置为默认配置', exact: true }).tap();
+    const reset = page.locator('.vela-mobile-panel-layer[data-mode="confirm"]')
+      .getByRole('dialog', { name: '重置为默认配置', exact: true });
     await reset.waitFor();
     assert.equal(await page.locator('.ant-modal:visible').count(), 0);
     await capture('management-xray-reset-confirmation');
@@ -1112,28 +1124,55 @@ try {
     assert.equal(new URL(page.url()).hash, '#basic');
 
     await page.goto(origin + '/panel/routing');
-    await page.getByRole('tab', { name: '路由测试', exact: true }).tap();
-    const routeTester = page.getByRole('tabpanel', { name: '路由测试', exact: true });
+    await page.getByRole('button', { name: '路由测试', exact: true }).tap();
+    const routeTester = page.getByRole('dialog', { name: '路由测试', exact: true });
+    assert.equal(await auditKeyboardFields(routeTester, 'routing/tester'), 2);
+    assert.equal(await routeTester.locator('header').getByRole('button', { name: '返回' }).count(), 0);
     await routeTester.getByRole('textbox').fill('fixture.example.invalid');
     await routeTester.getByRole('combobox').first().tap();
     await routeTester.getByRole('button', { name: 'UDP', exact: true }).tap();
     assert.equal(await routeTester.getByRole('textbox').inputValue(), 'fixture.example.invalid');
-    await routeTester.getByRole('button', { name: '测试路由', exact: true }).tap();
+    const routeFooter = routeTester.locator('footer');
+    await routeFooter.getByRole('button', { name: '测试路由', exact: true }).tap();
     await routeTester.getByText('fixture-outbound', { exact: true }).waitFor();
     await capture('management-routing-test-result');
-    await routeTester.evaluate((panel) => { panel.closest('.content-area').scrollTop = 0; });
+    await routeTester.locator('.vela-mobile-panel-scroll').evaluate((panel) => { panel.scrollTop = 0; });
     await capture('management-routing-test');
+    await routeFooter.getByRole('button', { name: '返回', exact: true }).tap();
+    await routeTester.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: '路由测试', exact: true }).tap();
+    assert.equal(await routeTester.getByRole('textbox').inputValue(), 'fixture.example.invalid');
 
     await page.goto(origin + '/panel/xray#dns');
-    await page.getByRole('tab', { name: '主机映射', exact: true }).tap();
-    const hostsPanel = page.getByRole('tabpanel', { name: '主机映射', exact: true });
-    await hostsPanel.getByRole('button').first().tap();
+    await page.getByRole('button', { name: '主机映射', exact: true }).tap();
+    const hostsPanel = page.getByRole('dialog', { name: '主机映射', exact: true });
+    assert.equal(await hostsPanel.locator('header').getByRole('button', { name: '返回' }).count(), 0);
+    const hostsFooter = hostsPanel.locator('footer');
+    assert.equal(await hostsFooter.getByRole('button', { name: '保存', exact: true }).isDisabled(), true);
+    await hostsPanel.getByRole('button', { name: '添加', exact: true }).tap();
+    assert.equal(await auditKeyboardFields(hostsPanel, 'dns/hosts'), 2);
     await hostsPanel.getByRole('textbox', { name: /^域名/ }).fill('fixture.example.invalid');
     const hostValue = hostsPanel.getByRole('textbox', { name: /^IP 或域名/ });
     await hostValue.pressSequentially('192.0.2.1');
     await hostValue.press('Enter');
     await hostsPanel.getByRole('button', { name: '移除 192.0.2.1' }).waitFor();
+    assert.equal(await hostsFooter.getByRole('button', { name: '保存', exact: true }).isEnabled(), true);
     await capture('management-dns-host-mapping');
+    await hostsFooter.getByRole('button', { name: '返回', exact: true }).tap();
+    await hostsPanel.waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: '主机映射', exact: true }).tap();
+    await hostsPanel.getByRole('button', { name: '移除 192.0.2.1' }).waitFor();
+    const saveHosts = hostsFooter.getByRole('button', { name: '保存', exact: true });
+    for (const attempt of [1, 2]) {
+      await Promise.all([
+        page.waitForResponse((response) => response.url().endsWith('/xray/update')),
+        saveHosts.tap(),
+      ]);
+      assert.equal(dnsSaveAttempts, attempt);
+      await hostsPanel.getByRole('button', { name: '移除 192.0.2.1' }).waitFor();
+    }
+    await page.waitForFunction(() =>
+      document.querySelector('.vela-xray-form-screen:not([hidden]) footer button:last-child')?.disabled);
     await hostsPanel.getByRole('button', { name: '删除', exact: true }).tap();
     await hostValue.waitFor({ state: 'hidden' });
 
@@ -1148,27 +1187,30 @@ try {
       await page.waitForURL((url) => url.pathname === '/panel/more');
     }
 
+    async function captureManagementSections(scope, label) {
+      await scope.waitFor();
+      await auditKeyboardFields(scope, label);
+      await capture('management-' + label.replaceAll('/', '-'));
+      const children = await scope.locator('.vela-managed-section-directory').getByRole('button').all();
+      for (const [index, entry] of children.entries()) {
+        const title = (await entry.innerText()).trim();
+        await entry.tap();
+        const screen = page.getByRole('dialog', { name: title, exact: true }).last();
+        await screen.waitFor();
+        await captureManagementSections(screen, label + '/section-' + (index + 1));
+        await screen.locator('footer').getByRole('button', { name: '返回', exact: true }).tap();
+        await screen.waitFor({ state: 'hidden' });
+      }
+    }
     for (const section of ['general', 'security', 'telegram', 'email', 'discord', 'wechat',
       'subscription', 'subscription-formats', 'subscription-balancers']) {
       await page.goto(origin + '/panel/settings#' + section);
-      const settings = page.locator('.vela-settings-content');
-      await settings.waitFor();
-      await auditKeyboardTabs(settings, 'settings/' + section,
-        (index) => capture('management-settings-' + section + '-tab-' + index));
-      const firstTab = settings.getByRole('tablist').first().getByRole('tab').first();
-      if (await firstTab.count()) await firstTab.tap();
-      await capture('management-settings-' + section);
+      await captureManagementSections(page.locator('.vela-managed-settings'), 'settings/' + section);
     }
 
     for (const section of ['basic', 'outbound', 'routing', 'balancer', 'dns', 'advanced']) {
       await page.goto(origin + '/panel/xray#' + section);
-      const xray = page.locator('.vela-settings-content');
-      await xray.waitFor();
-      await auditKeyboardTabs(xray, 'xray/' + section,
-        (index) => capture('management-xray-' + section + '-tab-' + index));
-      const firstTab = xray.getByRole('tablist').first().getByRole('tab').first();
-      if (await firstTab.count()) await firstTab.tap();
-      await capture('management-xray-' + section);
+      await captureManagementSections(page.locator('.vela-managed-settings'), 'xray/' + section);
     }
     await page.goto(origin + '/panel/api-docs');
     const docs = page.locator('.api-docs-page');
@@ -1220,7 +1262,7 @@ try {
     assert.ok(savedPosition > 0);
     await managementNav.locator('[href$="/panel/settings"]').click();
     await page.waitForURL((url) => url.pathname === '/panel/settings');
-    await page.locator('.vela-settings-header').getByRole('link', { name: '返回' }).click();
+    await page.locator('.vela-managed-footer').getByRole('button', { name: '返回' }).click();
     await page.waitForURL((url) => url.pathname === '/panel/more');
     await managementNav.waitFor();
     assert.equal(await managementPage.evaluate((element) => element.scrollTop), savedPosition);
@@ -1229,7 +1271,7 @@ try {
       const link = managementNav.locator(`[href$="/panel${path}"]`);
       await link.click();
       await page.waitForURL((url) => url.pathname === '/panel' + path);
-      await managementTab.click();
+      await page.locator('.vela-managed-footer').getByRole('button', { name: '返回' }).click();
       await page.waitForURL((url) => url.pathname === '/panel/more');
     }
 
@@ -1254,7 +1296,7 @@ try {
     }
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForURL((url) => url.pathname === '/panel/settings');
-    await managementTab.click();
+    await page.locator('.vela-managed-footer').getByRole('button', { name: '返回' }).click();
     await page.waitForURL((url) => url.pathname === '/panel/more');
     assert.equal(await managementSlider.isEnabled(), true);
     console.log(theme + ' management: card geometry, appearance, nine routes, back restoration, search and slide passed');

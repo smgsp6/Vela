@@ -1,0 +1,82 @@
+@media (max-width: 768px) {
+  .vela-panel-surface:has(.vela-managed-page) > .vela-mobile-nav {
+    display: none;
+  }
+
+  .vela-panel-surface .content-area:has(.vela-managed-page) {
+    padding-inline: 12px;
+  }
+
+  .vela-managed-page,
+  .vela-managed-body {
+    display: grid;
+    align-content: start;
+    gap: var(--vela-list-spacing);
+    min-inline-size: 0;
+  }
+
+  .vela-managed-page {
+    padding-block: 8px 12px;
+  }
+
+  .vela-managed-header h1 {
+    margin: 0;
+    padding-inline: 4px;
+    color: var(--vi-text);
+    font: 650 22px/1.25 var(--vela-list-font-family);
+    overflow-wrap: anywhere;
+  }
+
+  .vela-managed-section-link {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-block-size: var(--vela-list-row);
+    padding: 8px 14px;
+    color: var(--vi-text);
+    font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .vela-mobile-bottom-bar.vela-managed-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 6px;
+  }
+
+  html[data-vela-keyboard] .vela-managed-footer {
+    visibility: hidden;
+  }
+
+  .vela-managed-footer button {
+    min-block-size: 44px;
+    min-inline-size: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 999px;
+    color: var(--vi-text);
+    background: transparent;
+    font: 600 17px/1.25 var(--vela-list-font-family);
+  }
+
+  :is(.vela-managed-footer button, .vela-managed-section-link):focus-visible {
+    outline: 2px solid var(--vi-focus);
+    outline-offset: -2px;
+  }
+
+  .vela-managed-footer button:disabled {
+    color: var(--vi-disabled);
+  }
+
+  .vela-managed-footer button[data-danger] {
+    color: var(--vi-danger);
+  }
+}

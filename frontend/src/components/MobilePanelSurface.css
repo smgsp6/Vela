@@ -208,3 +208,7 @@ html[data-vela-keyboard] .vela-mobile-panel-layer[data-vela-keyboard-target] .ve
 html[data-vela-keyboard] .vela-mobile-panel-layer[data-vela-keyboard-target] .vela-mobile-panel-footer {
   padding-block-end: 8px;
 }
+.vela-mobile-panel-layer[hidden],
+.vela-mobile-panel-page[hidden] {
+  display: none;
+}

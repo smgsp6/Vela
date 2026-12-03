@@ -3,6 +3,7 @@ import { Modal, type ModalProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { ManagementPageActions } from '@/components/ManagementMobilePage';
 
 type Props = Omit<ModalProps, 'onOk' | 'onCancel'> & {
   onOk?: () => void | Promise<unknown>;
@@ -37,7 +38,9 @@ export default function ManagementDialog(props: Props) {
   return (
     <MobilePanelSurface mode="screen" className="vela-management-task" bottomBack title={props.title}
       onClose={props.onCancel} closeDisabled={busy} footer={footer} zIndex={props.zIndex}>
-      <div className="vela-management-dialog-content">{props.children}</div>
+      <ManagementPageActions value={footer}>
+        <div className="vela-management-dialog-content">{props.children}</div>
+      </ManagementPageActions>
     </MobilePanelSurface>
   );
 }

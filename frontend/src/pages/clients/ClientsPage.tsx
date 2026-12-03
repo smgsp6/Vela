@@ -1,3 +1,4 @@
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import PanelLoading from '@/components/feedback/PanelLoading';
 import { lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -1911,42 +1912,73 @@ export default function ClientsPage() {
 
   const directoryPending = !fetched || !hostsFetched;
   const directoryError = fetchError || hostsError;
+  const directoryStats: SummaryStatProps[] = [
+    { title: t('appearance.totalClients'), value: summary.total,
+      prefix: <TeamOutlined aria-hidden />, onSelect: () => selectBucket(null) },
+    { title: t('online'), value: summary.onlineCount,
+      emails: summary.online, prefix: <span className="dot dot-blue" />,
+      selected: isOnlyBucket('online'), onSelect: () => selectBucket('online') },
+    { title: t('depleted'), value: summary.depletedCount,
+      emails: summary.depleted, prefix: <span className="dot dot-red" />,
+      selected: isOnlyBucket('depleted'), onSelect: () => selectBucket('depleted') },
+    { title: t('depletingSoon'), value: summary.expiringCount,
+      emails: summary.expiring, prefix: <span className="dot dot-orange" />,
+      selected: isOnlyBucket('expiring'), onSelect: () => selectBucket('expiring') },
+    { title: t('disabled'), value: summary.deactiveCount,
+      emails: summary.deactive, prefix: <span className="dot dot-gray" />,
+      selected: isOnlyBucket('deactive'), onSelect: () => selectBucket('deactive') },
+    { title: t('subscription.active'), value: summary.active, prefix: <span className="dot dot-green" />,
+      selected: isOnlyBucket('active'), onSelect: () => selectBucket('active') },
+  ];
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
       {modalContextHolder}
       {confirmationDialog}
       <Layout className={pageClass} data-client-subpage={taskVisible || undefined}>
-        <AppSidebar />
-
+        {!isMobile && <AppSidebar />}
         <Layout className="content-shell">
-          <Layout.Content
-            id="content-layout"
-            ref={listViewport}
-            className={isMobile ? 'content-area vela-directory' : 'content-area'}
-          >
-            {isMobile && !directoryPending && !directoryError && (
-              <MobileSlideAdd
-                label={t('pages.clients.addClients')}
-                variant="user"
-                editorOpen={task === 'edit' || task === 'new'}
-                onPrepare={() => { void loadClientForm().catch(() => {}); }}
-                onAdd={onAdd}
-              />
-            )}
+          {isMobile ? (
+            <main className="content-area vela-directory" id="content-layout" ref={listViewport}>
+              {directoryPending ? <PanelLoading /> : directoryError ? (
+                <ClientMobileGroup>
+                  <p className="vela-management-note" role="alert">{directoryError}</p>
+                  <ClientMobileEntry next={false} disabled={refreshing} onClick={onRefreshClick}>
+                    {t('refresh')}
+                  </ClientMobileEntry>
+                </ClientMobileGroup>
+              ) : (
+                <>
+                  <MobileSlideAdd
+                    label={t('pages.clients.addClients')}
+                    variant="user"
+                    editorOpen={task === 'edit' || task === 'new'}
+                    onPrepare={() => { void loadClientForm().catch(() => {}); }}
+                    onAdd={onAdd}
+                  />
+                  <section className="vela-client-summary" aria-label={t('appearance.totalClients')}>
+                    {directoryStats.map(({ title, value, prefix, selected, onSelect }) => (
+                      <button key={title} type="button" className="vela-client-metric"
+                        aria-pressed={selected} onClick={onSelect}>
+                        <span className="vela-client-metric-label">{title}</span>
+                        <span className="vela-client-metric-value">{prefix}{value}</span>
+                      </button>
+                    ))}
+                  </section>
+                  <div className="vela-list-region">{mobileDirectory}</div>
+                </>
+              )}
+            </main>
+          ) : <Layout.Content id="content-layout" ref={listViewport} className="content-area">
             <Spin
               aria-live="off"
-              spinning={!isMobile && directoryPending}
+              spinning={directoryPending}
               delay={200}
               description={t('loading')}
               size="large"
             >
               {directoryPending ? (
-                isMobile ? (
-                  <PanelLoading />
-                ) : (
-                  <div className="loading-spacer" />
-                )
+                <div className="loading-spacer" />
               ) : directoryError ? (
                 <Result
                   status="error"
@@ -1959,76 +1991,19 @@ export default function ClientsPage() {
                   }
                 />
               ) : (
-                <Row gutter={[isMobile ? 12 : 16, 12]}>
+                <Row gutter={[16, 12]}>
                   <Col span={24}>
-                    <Card size="small" hoverable={!isMobile} className={isMobile ? 'summary-card vela-client-summary' : 'summary-card'}>
-                      <Row
-                        gutter={isMobile ? undefined : [16, 12]}
-                        className={isMobile ? 'vela-directory-stats' : undefined}
-                      >
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('appearance.totalClients', { defaultValue: 'Total users' })}
-                            value={summary.total}
-                            prefix={<TeamOutlined aria-hidden />}
-                            onSelect={() => selectBucket(null)}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('online')}
-                            value={summary.onlineCount}
-                            emails={summary.online}
-                            prefix={<span className="dot dot-blue" />}
-                            selected={isOnlyBucket('online')}
-                            onSelect={() => selectBucket('online')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('depleted')}
-                            value={summary.depletedCount}
-                            emails={summary.depleted}
-                            prefix={<span className="dot dot-red" />}
-                            selected={isOnlyBucket('depleted')}
-                            onSelect={() => selectBucket('depleted')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('depletingSoon')}
-                            value={summary.expiringCount}
-                            emails={summary.expiring}
-                            prefix={<span className="dot dot-orange" />}
-                            selected={isOnlyBucket('expiring')}
-                            onSelect={() => selectBucket('expiring')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('disabled')}
-                            value={summary.deactiveCount}
-                            emails={summary.deactive}
-                            prefix={<span className="dot dot-gray" />}
-                            selected={isOnlyBucket('deactive')}
-                            onSelect={() => selectBucket('deactive')}
-                          />
-                        </Col>
-                        <Col xs={12} sm={8} md={4}>
-                          <SummaryStat
-                            title={t('subscription.active')}
-                            value={summary.active}
-                            prefix={<span className="dot dot-green" />}
-                            selected={isOnlyBucket('active')}
-                            onSelect={() => selectBucket('active')}
-                          />
-                        </Col>
+                    <Card size="small" hoverable className="summary-card">
+                      <Row gutter={[16, 12]}>
+                        {directoryStats.map((stat) => (
+                          <Col key={stat.title} xs={12} sm={8} md={4}><SummaryStat {...stat} /></Col>
+                        ))}
                       </Row>
                     </Card>
                   </Col>
 
                   <Col span={24} className="vela-list-region">
-                    {isMobile ? mobileDirectory : <Card
+                    <Card
                       size="small"
                       hoverable
                       title={
@@ -2265,12 +2240,12 @@ export default function ClientsPage() {
                             ),
                           }}
                         />
-                    </Card>}
+                    </Card>
                   </Col>
                 </Row>
               )}
             </Spin>
-          </Layout.Content>
+          </Layout.Content>}
         </Layout>
 
         {!isMobile && taskDialogs}

@@ -2,15 +2,10 @@
   display: grid;
   gap: var(--vela-list-spacing);
   min-inline-size: 0;
-  padding-block: 8px 12px;
 }
 
 .vela-group-mobile-directory > .vela-slide-add {
   margin-block-end: 0;
-}
-
-.vela-group-mobile-directory .vela-settings-header {
-  margin: 0;
 }
 
 .vela-group-mobile-totals {

@@ -833,26 +833,55 @@ html body .vela-client-subpage .vela-mobile-panel-footer .ant-btn:not(.ant-btn-d
   color: var(--vi-offline-indicator);
 }
 
-html body .vela-panel-surface .vela-client-summary > .ant-card-body {
-  padding: 12px 14px;
-}
-
-.vela-client-summary .vela-directory-stats {
+.vela-client-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 12px;
+  row-gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--vi-border);
+  border-radius: 20px;
+  background: var(--vi-surface);
 }
 
-.vela-client-summary .vela-directory-stats > :first-child {
-  grid-column: auto;
-  padding: 0;
+.vela-client-metric {
+  display: grid;
+  gap: 4px;
+  min-height: 56px;
+  min-width: 0;
+  padding: 4px;
   border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  text-align: start;
 }
 
-.vela-client-summary .vela-directory-stats > :nth-child(n + 4) {
-  padding-block-start: 8px;
+.vela-client-metric:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-client-metric[aria-pressed="true"] {
+  border-radius: 8px;
+  background: var(--vi-raised);
+}
+
+.vela-client-metric:nth-child(n + 4) {
   border-block-start: 1px solid var(--vi-border);
 }
 
-.vela-client-summary .ant-statistic .ant-statistic-title {
-  font-size: 13px;
+.vela-client-metric-label {
+  color: var(--vi-muted);
+  font-size: 15px;
   line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.vela-client-metric-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
 }

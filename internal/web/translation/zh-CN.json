@@ -2675,6 +2675,8 @@
         "hostsEmpty": "未定义任何 Host",
         "hostsDomain": "域名 (例如 domain:example.com)",
         "hostsValues": "IP 或域名 — 输入后按 Enter",
+        "hostDomainLabel": "域名",
+        "hostValueLabel": "IP 或域名",
         "usePreset": "使用模板",
         "dnsPresetTitle": "DNS 模板",
         "dnsPresetFamily": "家庭",

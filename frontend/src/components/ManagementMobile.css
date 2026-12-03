@@ -52,11 +52,9 @@ html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen'
   display: grid;
   gap: var(--vela-list-spacing);
   min-inline-size: 0;
-  padding-block: 8px 12px;
 }
 
-.vela-management-resource > .vela-slide-add,
-.vela-management-resource .vela-settings-header {
+.vela-management-resource > .vela-slide-add {
   margin: 0;
 }
 
@@ -132,54 +130,6 @@ html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen'
   font-size: 15px;
 }
 
-.vela-management-tabs {
-  display: grid;
-  gap: var(--vela-list-spacing);
-  min-inline-size: 0;
-}
-
-.vela-management-tab-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--vi-border);
-  border-radius: 16px;
-  background: var(--vi-raised);
-}
-
-.vela-management-tab-list button {
-  flex: 1 1 max-content;
-  min-inline-size: 0;
-  min-block-size: 44px;
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--vi-text);
-  font: 400 15px/1.25 var(--vela-list-font-family);
-  overflow-wrap: anywhere;
-}
-
-.vela-management-tab-list button[aria-selected='true'] {
-  border-color: var(--vi-border);
-  background: var(--vi-surface);
-  font-weight: 600;
-}
-
-.vela-management-tab-list button:disabled {
-  color: var(--vi-disabled);
-}
-
-.vela-management-tab-list button:focus-visible {
-  outline: 2px solid var(--vi-focus);
-  outline-offset: -2px;
-}
-
-.vela-management-tabs > [role='tabpanel'] {
-  min-inline-size: 0;
-}
-
 .vela-management-dialog-content {
   min-inline-size: 0;
   padding: 12px 14px;
@@ -200,6 +150,8 @@ html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen'
 
 .vela-management-task[data-bottom-back] .vela-mobile-panel-heading h1 {
   grid-column: 1;
+  font-size: 22px;
+  font-weight: 650;
 }
 
 .vela-management-task[data-bottom-back] .vela-mobile-panel-footer {

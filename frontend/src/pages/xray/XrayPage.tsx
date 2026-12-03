@@ -280,7 +280,8 @@ export default function XrayPage() {
         );
       case 'dns':
         return (
-          <DnsTab templateSettings={templateSettings} setTemplateSettings={setTemplateSettings} />
+          <DnsTab templateSettings={templateSettings} setTemplateSettings={setTemplateSettings}
+            saveDisabled={saveDisabled} saving={spinning} onSave={onSaveAll} />
         );
       case 'advanced':
         return (
@@ -385,6 +386,7 @@ export default function XrayPage() {
                   }))}
                   saveLabel={t('pages.xray.save')}
                   saveDisabled={saveDisabled}
+                  saving={spinning}
                   onSave={onSaveAll}
                   notice={t('pages.settings.infoDesc')}
                 >

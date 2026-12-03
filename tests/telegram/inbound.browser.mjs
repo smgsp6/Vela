@@ -259,7 +259,9 @@ try {
     assert.equal(await docsLink.evaluate((link) => getComputedStyle(link).color), interactionBlue);
     const docsDelete = docs.locator('.opblock-delete .opblock-summary-method');
     assert.equal(await docsDelete.evaluate((chip) => getComputedStyle(chip).backgroundColor), 'rgb(249, 62, 62)');
-    const docsTabs = docs.locator('.content-area > .ant-tabs');
+    const docsTabs = docs.locator('.ant-tabs').filter({
+      has: docsPage.getByRole('tab', { name: 'Vela Panel API', exact: true }),
+    });
     const docsSelectedTab = docsTabs.locator('.ant-tabs-tab-active .ant-tabs-tab-btn');
     assert.equal(await docsSelectedTab.evaluate((tab) => getComputedStyle(tab).color),
       theme === 'dark' ? 'rgb(184, 138, 245)' : 'rgb(104, 65, 143)');

@@ -31,7 +31,7 @@ import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import { MOBILE_NAV_PATHS, PANEL_ROUTES, preloadMobileTab } from '@/routes/panelRoutes';
 import MobileNavIcon from '@/components/MobileNavIcon';
-import type { PanelBackState } from '@/components/PanelBackLink';
+import type { PanelBackState } from '@/routes/PanelBackState';
 import './AppSidebar.css';
 
 // The palette listens for Ctrl as well as Cmd, so the chip must not show a

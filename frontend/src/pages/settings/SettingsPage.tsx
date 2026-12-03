@@ -301,6 +301,7 @@ export default function SettingsPage() {
                         }))}
                       saveLabel={t('pages.settings.save')}
                       saveDisabled={saveDisabled}
+                      saving={spinning}
                       onSave={onSave}
                       notice={t('pages.settings.infoDesc')}
                       action={

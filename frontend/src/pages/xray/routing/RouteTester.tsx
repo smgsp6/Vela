@@ -5,14 +5,16 @@ import { Alert, Button, Col, Input, InputNumber, Row, Space, Tag } from 'antd';
 import { AimOutlined } from '@ant-design/icons';
 
 import { ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
-import { SettingListItem } from '@/components/ui';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import { HttpUtil } from '@/utils';
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
 import { buildRemarkByTag, formatInboundTag } from './helpers';
 
 interface RouteTesterProps {
   inboundTags: string[];
-  isMobile: boolean;
+  mobile?: { open: boolean; onBack: () => void };
 }
 
 // Mirror of the /xray/routeTest response (RoutingService.TestRoute).
@@ -24,7 +26,7 @@ interface RouteTestResult {
 
 const PROTOCOL_OPTIONS = ['http', 'tls', 'quic', 'bittorrent'].map((p) => ({ label: p, value: p }));
 
-export default function RouteTester({ inboundTags, isMobile }: RouteTesterProps) {
+export default function RouteTester({ inboundTags, mobile }: RouteTesterProps) {
   const { t } = useTranslation();
   const { data: inboundOptions } = useInboundOptions();
   const remarkByTag = useMemo(() => buildRemarkByTag(inboundOptions || []), [inboundOptions]);
@@ -38,7 +40,8 @@ export default function RouteTester({ inboundTags, isMobile }: RouteTesterProps)
 
   async function run() {
     const value = dest.trim();
-    if (!value) return;
+    if (!value || testing) return;
+    if (mobile && dismissMobileKeyboard()) requestTelegramHideKeyboard();
     // Domains never contain ':' and a pure dotted-quad is an IPv4 address;
     // everything else is treated as a domain.
     const isIp = /^(\d{1,3}\.){3}\d{1,3}$/.test(value) || value.includes(':');
@@ -153,21 +156,36 @@ export default function RouteTester({ inboundTags, isMobile }: RouteTesterProps)
     </Button>
   );
 
-  if (isMobile) {
+  if (mobile) {
+    const [destination, portField, networkField, inboundField, protocolField] = fields;
+    const renderField = ({ label, control }: (typeof fields)[number]) => (
+      <div className="vela-xray-task-field" key={label}>
+        <span>{label}</span>
+        {control}
+      </div>
+    );
     return (
-      <div className="vela-client-mobile-stack">
-        <ClientMobileGroup>
-          <p className="vela-management-note">{t('pages.xray.routeTesterDesc')}</p>
-          {fields.map(({ label, control }) => (
-            <SettingListItem key={label} title={label} control={control} paddings="small" />
-          ))}
-          <div className="vela-management-field">{action}</div>
-        </ClientMobileGroup>
-        {result && (
+      <MobilePanelSurface mode="screen" className="vela-management-task vela-xray-form-screen"
+        visible={mobile.open} bottomBack title={t('pages.xray.routeTester')} onClose={mobile.onBack}
+        footer={
+          <button type="button" disabled={!dest.trim() || testing} aria-busy={testing}
+            onClick={() => void run()}>{t('pages.xray.routeTesterTest')}</button>
+        }>
+        <div className="vela-client-mobile-stack">
+          <p className="vela-xray-task-note">{t('pages.xray.routeTesterDesc')}</p>
+          <ClientMobileGroup>{renderField(destination)}</ClientMobileGroup>
           <ClientMobileGroup>
-            <div role="status">
-              {result.matched ? (
-                <>
+            <div className="vela-xray-task-pair">
+              {renderField(portField)}
+              {renderField(networkField)}
+            </div>
+            {renderField(inboundField)}
+            {renderField(protocolField)}
+          </ClientMobileGroup>
+          {result && (
+            <ClientMobileGroup>
+              <div role="status">
+                {result.matched ? (<>
                   <ClientMobileValue label={t('pages.xray.routeTesterMatchedOutbound')}>
                     {result.outboundTag || '—'}
                   </ClientMobileValue>
@@ -176,14 +194,12 @@ export default function RouteTester({ inboundTags, isMobile }: RouteTesterProps)
                       {result.groupTags?.join(' · ')}
                     </ClientMobileValue>
                   )}
-                </>
-              ) : (
-                <p className="vela-management-note">{t('pages.xray.routeTesterDefaultOutbound')}</p>
-              )}
-            </div>
-          </ClientMobileGroup>
-        )}
-      </div>
+                </>) : <p className="vela-management-note">{t('pages.xray.routeTesterDefaultOutbound')}</p>}
+              </div>
+            </ClientMobileGroup>
+          )}
+        </div>
+      </MobilePanelSurface>
     );
   }
 
