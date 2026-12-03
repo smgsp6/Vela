@@ -93,11 +93,11 @@ direct = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect
 downloads = urllib.request.build_opener()
 
 
-def command(*args):
+def command(*args, cwd=None):
     program = Path(args[0]).name
     action = f"systemctl {args[1]}" if args[0] == SYSTEMCTL else program
     try:
-        return subprocess.run(args, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
+        return subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True, timeout=30).stdout.strip()
     except subprocess.CalledProcessError as exc:
         raise SetupError(f"本机命令 {action} 执行失败（退出码 {exc.returncode}）。") from None
     except subprocess.TimeoutExpired:
@@ -547,6 +547,9 @@ def fresh_panel(options):
         for directory, mode in [(PANEL_CONFIG, 0o700), (PANEL_DIR, 0o755), (PANEL_DATA, 0o700)]:
             directory.mkdir(mode=mode)
             created_dirs.append(directory)
+            # The one-line installer uses umask 077. The root-owned program directory
+            # still needs to be traversable by the unprivileged Vela service account.
+            directory.chmod(mode)
         os.chown(PANEL_DATA, user.pw_uid, group.gr_gid)
         xray_dir = PANEL_DATA / "bin"
         xray_dir.mkdir(mode=0o700)
@@ -568,7 +571,8 @@ def fresh_panel(options):
         print("正在写入 Vela 本机监听设置。")
         command("/usr/sbin/runuser", "-u", "vela", "--", "/usr/bin/env",
                 *(f"{key}={value}" for key, value in paths.items()), str(binary),
-                "setting", "-listenIP", "127.0.0.1", "-port", str(options.port), "-webBasePath", options.path)
+                "setting", "-listenIP", "127.0.0.1", "-port", str(options.port), "-webBasePath", options.path,
+                cwd=PANEL_DATA)
         for name, unit in zip(unit_names, (PANEL_UNIT, BBR_SOCKET, BBR_UNIT)):
             install_unit(name, unit)
             created_units.append(UNIT_DIR / name)
