@@ -836,7 +836,7 @@ try {
     assert.equal(await ipLimit.isDisabled(), true);
     await ipHint.scrollIntoViewIfNeeded();
     assert.equal(await ipLimit.getAttribute('aria-describedby'), await ipHint.getAttribute('id'));
-    await surface.locator('label').filter({ hasText: /^IP 限制$/ }).tap();
+    await surface.locator('label').filter({ hasText: /^IP 限制$/ }).tap({ force: true });
     assert.equal(await page.getByRole('tooltip').filter({ hasText: 'Fail2ban' }).count(), 0);
     await capture('new-ip-limit');
     await email.fill('fixture-created');
