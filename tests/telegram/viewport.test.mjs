@@ -21,7 +21,7 @@ async function fixture(id, withBridge = true) {
   const props = new Map();
   const attributes = new Set();
   class Input {
-    matches() { return true; }
+    matches(selector) { return selector !== ':disabled, [readonly]'; }
     blur() { document.activeElement = null; }
   }
 
