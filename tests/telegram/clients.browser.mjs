@@ -396,6 +396,24 @@ try {
     const liveCard = trafficCards.first().locator('.vela-client-mobile-traffic');
     const rates = liveCard.locator('.vela-client-mobile-rate');
     await rates.first().filter({ hasText: '12.77 KB/s' }).waitFor();
+    const headerLayout = (record) => record.evaluate((row) => {
+      const center = ({ top, height }) => top + height / 2;
+      const bounds = row.getBoundingClientRect();
+      const title = row.querySelector('.vela-client-name').getBoundingClientRect();
+      const status = row.querySelector('.vela-client-state');
+      const state = status.getBoundingClientRect();
+      const arrow = status.querySelector('svg').getBoundingClientRect();
+      return {
+        height: bounds.height,
+        titleCentered: Math.abs(center(title) - center(bounds)) <= 1,
+        stateCentered: Math.abs(center(state) - center(bounds)) <= 1,
+        arrowCentered: Math.abs(center(arrow) - center(bounds)) <= 1,
+        rightInset: bounds.right - arrow.right,
+      };
+    });
+    const centeredHeader = { titleCentered: true, stateCentered: true, arrowCentered: true, rightInset: 14 };
+    assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '在线');
+    assert.deepEqual(await headerLayout(enabledRow), { height: 59, ...centeredHeader });
     assert.match(await rates.first().locator('bdi').textContent(), /^↓\s*12\.77 KB\/s$/);
     assert.match(await rates.last().locator('bdi').textContent(), /^↑\s*7\.05 KB\/s$/);
     assert.equal(await rates.getByText('实时', { exact: true }).count(), 2);
@@ -427,6 +445,8 @@ try {
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
     assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
     assert.equal(await disabledRow.locator('.vela-client-state').textContent(), '关闭');
+    assert.deepEqual(await headerLayout(enabledRow), { height: 59, ...centeredHeader });
+    assert.deepEqual(await headerLayout(disabledRow), { height: 52, ...centeredHeader });
     onlineClients = [records[0].email];
     liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineClients } }));
     await enabledRow.locator('.vela-client-state').filter({ hasText: /^在线$/ }).waitFor({ timeout: 12000 });

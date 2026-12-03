@@ -604,11 +604,9 @@
 .vela-client-state {
   display: flex;
   align-items: center;
-  align-self: flex-start;
   flex: none;
   gap: 8px;
   max-inline-size: 42%;
-  min-block-size: calc(var(--vela-list-font) * var(--vela-list-line-height));
   color: var(--vi-muted);
   font-size: 14px;
   text-align: end;
