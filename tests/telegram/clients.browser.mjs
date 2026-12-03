@@ -1037,6 +1037,7 @@ try {
     await certificateFields.nth(0).fill('edge.example.invalid');
     await certificateFields.nth(1).fill('synthetic-zone');
     await certificateFields.nth(2).fill('synthetic-token');
+    assert.equal(await certificateFields.nth(2).evaluate((field) => getComputedStyle(field).outlineStyle), 'none');
     await capture('management-certificate-request');
     const requestCertificate = certificateRequest.locator('footer button').last();
     await requestCertificate.click();

@@ -237,3 +237,7 @@ html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen'
     background: var(--vi-surface);
   }
 }
+
+html body .vela-management-task .ant-input-affix-wrapper .ant-input:focus {
+  outline: none;
+}
