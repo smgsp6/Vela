@@ -561,7 +561,7 @@
 .vela-client-identity {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
   min-inline-size: 0;
 }
 
@@ -573,10 +573,15 @@
   font-size: 14px;
 }
 
-.vela-client-inbound-count {
+.vela-client-inbound-count,
+.vela-client-identity-divider {
   flex: none;
   color: var(--vi-muted);
   font-size: 13px;
+}
+
+.vela-client-identity-divider {
+  margin-inline: -2px;
 }
 
 .vela-client-name-flag {

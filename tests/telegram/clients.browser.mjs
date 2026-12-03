@@ -377,10 +377,14 @@ try {
     assert.equal(await identity.locator('.vela-client-inbound').getAttribute('title'),
       '合成入站 · 合成 WireGuard · 合成 AmneziaWG · 合成 TUIC');
     assert.equal(await identity.locator('.vela-client-account').textContent(), 'fixture-alex');
+    assert.equal(await identity.locator('.vela-client-identity-divider').textContent(), '·');
     assert.ok(await identity.evaluate((node) => {
       const primary = node.querySelector('.vela-client-inbound').getBoundingClientRect();
+      const count = node.querySelector('.vela-client-inbound-count').getBoundingClientRect();
+      const divider = node.querySelector('.vela-client-identity-divider').getBoundingClientRect();
       const account = node.querySelector('.vela-client-account').getBoundingClientRect();
-      return primary.right < account.left && Math.abs(primary.top - account.top) < 4;
+      return primary.right < account.left && Math.abs(primary.top - account.top) < 4 &&
+        Math.abs(divider.left - count.right - 2) <= 1 && Math.abs(account.left - divider.right - 2) <= 1;
     }));
     await rows.filter({ hasText: 'fixture-bao' }).getByText('未关联入站', { exact: true }).waitFor();
     assert.ok(liveTrafficSocket);
