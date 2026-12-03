@@ -1168,7 +1168,7 @@
       "unblockHwidConfirm": "Allow this device to fetch this subscription again?",
       "hwidBlockHint": "Device bans apply to this subscription even when the HWID limit is 0. Clearing the list keeps bans.",
       "clearHwidsConfirm": "Remove all unblocked devices? They will re-register on their next subscription fetch. Blocked devices will stay blocked.",
-      "limitIpFail2banMissing": "Fail2ban is not installed, so the IP limit cannot be enforced. Install Fail2ban from the x-ui bash menu to enable this option.",
+      "limitIpFail2banMissing": "IP limits require Fail2ban, which is not installed on this server.",
       "limitIpFail2banWindows": "Fail2ban is not available on Windows, so the IP limit cannot be enforced.",
       "limitIpDisabled": "The IP limit feature is disabled on this server.",
       "password": "Password",

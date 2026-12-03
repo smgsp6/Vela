@@ -385,21 +385,34 @@ export default function ClientBulkAddModal({
       )}
     </>
   );
+  const ipLimitHintId = `${uid}-limit-ip-hint`;
+  const ipLimitControl = (
+    <InputNumber
+      id={`${uid}-limit-ip`}
+      aria-describedby={mobile ? ipLimitHintId : undefined}
+      value={limitIp}
+      min={0}
+      disabled={limitIpDisabled}
+      style={!mobile && limitIpDisabled ? { pointerEvents: 'none' } : undefined}
+      onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
+    />
+  );
   const limitsFields = (
     <>
-      <Form.Item label={t('pages.clients.limitIp')} htmlFor={`${uid}-limit-ip`}>
-        <Tooltip title={limitIpNotice || undefined}>
-          <span style={{ display: 'inline-flex' }}>
-            <InputNumber
-              id={`${uid}-limit-ip`}
-              value={limitIp}
-              min={0}
-              disabled={limitIpDisabled}
-              style={limitIpDisabled ? { pointerEvents: 'none' } : undefined}
-              onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
-            />
+      <Form.Item
+        label={t('pages.clients.limitIp')}
+        htmlFor={`${uid}-limit-ip`}
+        extra={mobile ? (
+          <span id={ipLimitHintId} className="vela-client-ip-limit-note" role={limitIpNotice ? 'status' : undefined}>
+            {limitIpNotice || t('pages.clients.limitIpDesc')}
           </span>
-        </Tooltip>
+        ) : undefined}
+      >
+        {mobile ? ipLimitControl : (
+          <Tooltip title={limitIpNotice || undefined}>
+            <span style={{ display: 'inline-flex' }}>{ipLimitControl}</span>
+          </Tooltip>
+        )}
       </Form.Item>
 
       <FormField

@@ -82,6 +82,8 @@ try {
         obj = [{ ...inbound, down: 2048, up: 1024, total: 0, expiryTime: 0, listen: '' }];
       } else if (key === 'inbounds/options') {
         obj = [inbound, wireguard, amnezia, tuic];
+      } else if (key === 'server/fail2banStatus') {
+        obj = { installed: false, enabled: true, usable: false, windows: false };
       } else if (key === 'clients/groups') {
         obj = groupRows;
       } else if (key === 'clients/list') {
@@ -465,6 +467,9 @@ try {
     await back();
     await bulkAdd.getByRole('button', { name: '限额与设置', exact: true }).click();
     const bulkLimits = surface.locator('[data-client-bulk-add="limits"]');
+    const limitIpNotice = '服务器未安装 Fail2ban，暂无法设置 IP 限制。';
+    await bulkLimits.getByText(limitIpNotice, { exact: true }).waitFor();
+    assert.equal(await bulkLimits.getByRole('spinbutton', { name: 'IP 限制' }).isDisabled(), true);
     await bulkLimits.locator('input[type="datetime-local"]').scrollIntoViewIfNeeded();
     await capture('bulk-add-limits');
     await back();
@@ -825,6 +830,15 @@ try {
     await assertFooterAlignment();
     await capture('new-directory');
     await categories.filter({ hasText: '基本' }).click();
+    const ipLimit = surface.getByRole('spinbutton', { name: 'IP 限制' });
+    const ipHint = surface.locator('.vela-client-ip-limit-note');
+    await surface.getByText(limitIpNotice, { exact: true }).waitFor();
+    assert.equal(await ipLimit.isDisabled(), true);
+    await ipHint.scrollIntoViewIfNeeded();
+    assert.equal(await ipLimit.getAttribute('aria-describedby'), await ipHint.getAttribute('id'));
+    await surface.locator('label').filter({ hasText: /^IP 限制$/ }).tap();
+    assert.equal(await page.getByRole('tooltip').filter({ hasText: 'Fail2ban' }).count(), 0);
+    await capture('new-ip-limit');
     await email.fill('fixture-created');
     await email.blur();
     const emptyOverride = surface.locator('button[id$="-host-rule-override"]');

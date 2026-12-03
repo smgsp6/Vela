@@ -887,6 +887,32 @@ export default function ClientFormModal({
     }
   }
 
+  const ipLimitHintId = `${uid}-limit-ip-hint`;
+  const ipLimitControl = (
+    <Space.Compact style={{ display: 'flex', flex: 1 }}>
+      <InputNumber
+        id={`${uid}-limit-ip`}
+        aria-describedby={ipLimitHintId}
+        value={limitIp}
+        min={0}
+        disabled={limitIpDisabled}
+        style={{ flex: 1, ...(!isMobile && limitIpDisabled ? { pointerEvents: 'none' } : null) }}
+        onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
+      />
+      {isEdit && (
+        <Tooltip title={t('pages.clients.ipLog')}>
+          <Button
+            aria-label={t('pages.clients.ipLog')}
+            icon={<EyeOutlined aria-hidden />}
+            loading={ipsLoading}
+            onClick={openIpsModal}
+          >
+            {clientIps.length > 0 ? clientIps.length : ''}
+          </Button>
+        </Tooltip>
+      )}
+    </Space.Compact>
+  );
   const sections = [
     {
       key: 'basic',
@@ -928,41 +954,21 @@ export default function ClientFormModal({
               <Form.Item
                 htmlFor={`${uid}-limit-ip`}
                 label={t('pages.clients.limitIp')}
-                tooltip={t('pages.clients.limitIpDesc')}
-              >
-                <Tooltip title={limitIpNotice || undefined}>
-                  <span style={{ display: 'flex', width: '100%' }}>
-                    <Space.Compact style={{ display: 'flex', flex: 1 }}>
-                      <InputNumber
-                        id={`${uid}-limit-ip`}
-                        aria-describedby={`${uid}-limit-ip-hint`}
-                        value={limitIp}
-                        min={0}
-                        disabled={limitIpDisabled}
-                        style={{
-                          flex: 1,
-                          ...(limitIpDisabled ? { pointerEvents: 'none' } : null),
-                        }}
-                        onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
-                      />
-                      {isEdit && (
-                        <Tooltip title={t('pages.clients.ipLog')}>
-                          <Button
-                            aria-label={t('pages.clients.ipLog')}
-                            icon={<EyeOutlined aria-hidden />}
-                            loading={ipsLoading}
-                            onClick={openIpsModal}
-                          >
-                            {clientIps.length > 0 ? clientIps.length : ''}
-                          </Button>
-                        </Tooltip>
-                      )}
-                    </Space.Compact>
+                tooltip={isMobile ? undefined : t('pages.clients.limitIpDesc')}
+                extra={isMobile ? (
+                  <span id={ipLimitHintId} className="vela-client-ip-limit-note" role={limitIpNotice ? 'status' : undefined}>
+                    {limitIpNotice || t('pages.clients.limitIpDesc')}
                   </span>
-                </Tooltip>
-                <span id={`${uid}-limit-ip-hint`} hidden>
-                  {t('pages.clients.limitIpDesc')}
-                </span>
+                ) : undefined}
+              >
+                {isMobile ? ipLimitControl : (
+                  <>
+                    <Tooltip title={limitIpNotice || undefined}>
+                      <span style={{ display: 'flex', width: '100%' }}>{ipLimitControl}</span>
+                    </Tooltip>
+                    <span id={ipLimitHintId} hidden>{limitIpNotice || t('pages.clients.limitIpDesc')}</span>
+                  </>
+                )}
               </Form.Item>
             </Col>
             <Col xs={24} md={12}>

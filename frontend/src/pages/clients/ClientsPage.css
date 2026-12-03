@@ -827,6 +827,14 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-client-subpage 
   --vela-picker-accent: var(--vi-text);
 }
 
+.vela-client-subpage .vela-client-ip-limit-note {
+  display: block;
+  margin-block-start: 6px;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
 html body .vela-client-subpage .vela-mobile-panel-footer .ant-btn:not(.ant-btn-dangerous) {
   border-color: transparent;
   background: transparent;
