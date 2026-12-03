@@ -666,9 +666,22 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
   .vela-panel-surface
     .setting-list-item:has(> .ant-row > .ant-col > .ant-switch)
     > .ant-row
-    > .ant-col {
-    flex: 0 1 auto;
-    max-width: none;
+    > .ant-col:first-child {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    max-inline-size: none;
+  }
+
+  .vela-panel-surface .setting-list-item > .ant-row > .ant-col:has(> .ant-switch) {
+    flex: 0 0 auto;
+    max-inline-size: none;
+  }
+
+  .vela-panel-surface .setting-list-item > .ant-row > .ant-col > .ant-switch:only-child::after {
+    position: absolute;
+    inset-block: -10px;
+    inset-inline: -2px;
+    content: '';
   }
 
   body:has(.vela-panel-surface):not(:has(.api-docs-page))

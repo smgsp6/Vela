@@ -1169,6 +1169,33 @@ try {
     await page.goto(origin + '/panel/settings#security');
     const tokenEntry = page.getByRole('button', { name: /合成面板令牌/ });
     await tokenEntry.waitFor();
+    const mcpSwitch = page.getByRole('switch', { name: 'MCP 服务器', exact: true });
+    const measureMcpSwitch = () => mcpSwitch.evaluate((button) => {
+      const toggle = button.getBoundingClientRect();
+      const card = button.closest('.vela-client-mobile-card').getBoundingClientRect();
+      const description = button.closest('.setting-list-item')
+        .querySelector('.setting-list-description').getBoundingClientRect();
+      return {
+        rightInset: card.right - toggle.right,
+        textGap: toggle.left - description.right,
+        hitArea: [toggle.left - 1, toggle.right + 1].every((x) =>
+          [toggle.top - 9, toggle.bottom + 9].every((y) => button.contains(document.elementFromPoint(x, y))),
+        ),
+      };
+    });
+    const originalViewport = page.viewportSize();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ ...originalViewport, width });
+      for (const checked of ['false', 'true']) {
+        assert.equal(await mcpSwitch.getAttribute('aria-checked'), checked);
+        const { rightInset, textGap, hitArea } = await measureMcpSwitch();
+        assert.ok(rightInset >= 12, `MCP switch inset: ${rightInset}px at ${width}px`);
+        assert.ok(textGap >= 8, `MCP switch text gap: ${textGap}px at ${width}px`);
+        assert.equal(hitArea, true);
+        await mcpSwitch.tap();
+      }
+    }
+    await page.setViewportSize(originalViewport);
     await capture('management-security-tokens');
     await tokenEntry.tap();
     const tokenDetail = page.getByRole('dialog', { name: '合成面板令牌', exact: true });
