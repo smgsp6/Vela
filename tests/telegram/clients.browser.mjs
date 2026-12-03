@@ -920,6 +920,10 @@ try {
       assert.equal(await profile.getByRole('button').count() >= 9, true);
       assert.equal(await profile.locator('table, .ant-dropdown, .ant-modal').count(), 0);
       await capture('groups-record');
+      await swipe(profile.locator('.vela-mobile-panel-scroll'));
+      await groupDirectory.getByRole('button', { name: /合成分组/ }).waitFor();
+      await page.waitForURL((url) => url.pathname === '/panel/groups');
+      await groupLink().click();
       await profile.getByRole('button', { name: '主机规则' }).click();
       const hostsForm = visibleGroupFlow();
       await hostsForm.getByRole('combobox').click();

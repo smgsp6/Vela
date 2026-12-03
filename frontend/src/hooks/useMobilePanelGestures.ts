@@ -56,16 +56,20 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
       if (gesture) finish(true);
       const target = event.target;
       if (!mobile.matches || opening || event.touches.length !== 1 ||
-          !(target instanceof Element) || target.closest(gestureLocks) ||
-          document.documentElement.hasAttribute('data-vela-keyboard') ||
+          !(target instanceof Element) || document.documentElement.hasAttribute('data-vela-keyboard') ||
           document.querySelector('.ant-modal-wrap:not([style*="display: none"]), .ant-drawer-open, .vela-mobile-panel-layer:is([data-mode="sheet"], [data-mode="confirm"])')) return;
 
-      const content = target.closest<HTMLElement>(gestureSurfaces);
+      const managementTask = target.closest<HTMLElement>('.vela-management-task[data-mode="screen"]:not([inert])');
+      const lock = target.closest(gestureLocks);
+      if (lock && lock !== managementTask?.querySelector(':scope > [role="dialog"]')) return;
+      const content = target.closest<HTMLElement>(gestureSurfaces) ??
+        managementTask?.querySelector<HTMLElement>('.vela-mobile-panel-scroll');
+      if (managementTask && !content?.contains(target)) return;
       if (!content) return;
       for (let node: Element | null = target; node && node !== content; node = node.parentElement) {
         if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return;
       }
-      const page = content.closest('.vela-inbound-settings, .vela-mobile-panel-page');
+      const page = managementTask ?? content.closest('.vela-inbound-settings, .vela-mobile-panel-page');
       const button = (page ?? content).querySelector<HTMLButtonElement>(
         page ? inboundBack : '.vela-inbound-batch-back, .vela-client-batch-back',
       );
