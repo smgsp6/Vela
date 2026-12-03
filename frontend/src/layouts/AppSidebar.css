@@ -244,22 +244,6 @@
   }
 }
 
-.drawer-menu .ant-menu-item {
-  height: 48px;
-  line-height: 48px;
-  margin: 0;
-  border-radius: 0;
-}
-
-.drawer-menu .ant-menu-item .anticon {
-  font-size: 16px;
-}
-
-.drawer-utility {
-  margin-top: auto;
-  border-top: 1px solid var(--ant-color-border-secondary);
-}
-
 .ant-sidebar > .ant-layout-sider .ant-layout-sider-children {
   display: flex;
   flex-direction: column;
@@ -334,11 +318,6 @@
   padding: 8px 0;
 }
 
-.drawer-footer {
-  flex: 0 0 auto;
-  padding: 8px 8px 12px;
-}
-
 @media (max-width: 768px) {
   .ant-sidebar > .ant-layout-sider .ant-layout-sider-children {
     display: none;
@@ -367,142 +346,16 @@ html[data-theme='ultra-dark'] body.dark .ant-drawer-body {
   background-color: #050507;
 }
 
-body.dark .ant-drawer-body .drawer-menu,
-body.dark .ant-drawer-body .drawer-menu.ant-menu-dark,
-body.dark .ant-drawer-body .drawer-menu .ant-menu-item,
-body.dark .ant-drawer-body .drawer-menu .ant-menu-sub,
-body.dark .ant-drawer-body .drawer-menu .ant-menu-item-group-list {
-  background-color: transparent;
-}
-
 .sider-nav .ant-menu-item-selected,
-.sider-utility .ant-menu-item-selected,
-.drawer-menu:not(.vela-more-page *) .ant-menu-item-selected {
+.sider-utility .ant-menu-item-selected {
   background-color: color-mix(in srgb, var(--ant-color-primary) 20%, transparent) !important;
   color: var(--ant-color-primary) !important;
 }
 
 .sider-nav .ant-menu-item-active:not(.ant-menu-item-selected),
 .sider-utility .ant-menu-item-active:not(.ant-menu-item-selected),
-.drawer-menu:not(.vela-more-page *) .ant-menu-item-active:not(.ant-menu-item-selected),
 .sider-nav .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover,
-.sider-utility .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover,
-.drawer-menu:not(.vela-more-page *)
-  .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover {
+.sider-utility .ant-menu-item:not(.ant-menu-item-selected):not(.ant-menu-item-disabled):hover {
   background-color: color-mix(in srgb, var(--ant-color-primary) 10%, transparent) !important;
   color: var(--ant-color-primary) !important;
-}
-
-.vela-more-page > .vela-slide-add[data-variant='management'] {
-  flex: none;
-  margin: 8px 12px 0;
-  width: calc(100% - 24px);
-  --vela-slide-label-color: var(--vi-text);
-  --vela-slide-sheen-color: var(--vi-link);
-}
-
-.vela-more-page > .vela-appearance {
-  margin-block-start: 12px;
-  padding: 8px 16px 14px;
-  border-radius: 23px;
-}
-
-@media (max-width: 359px) {
-  .vela-more-page > .vela-appearance {
-    padding-inline: 12px;
-  }
-}
-
-.vela-more-page .sider-version {
-  color: var(--vi-muted);
-}
-
-.vela-more-page .drawer-menu {
-  margin: 12px 12px 0;
-  padding: 4px;
-  border: 1px solid var(--vi-border);
-  border-radius: 20px;
-  background: var(--vi-surface);
-  color: var(--vi-text);
-  overflow: clip;
-}
-
-.vela-more-page .drawer-menu :is(.ant-menu-item, .ant-menu-submenu-title) {
-  width: 100%;
-  min-height: var(--vela-list-row);
-  margin: 0;
-  border-radius: 0;
-  color: var(--vi-text);
-  font-size: var(--vela-list-font);
-}
-
-.vela-more-page .drawer-menu > :is(.ant-menu-item, .ant-menu-submenu)
-  + :is(.ant-menu-item, .ant-menu-submenu) {
-  background-image: linear-gradient(var(--vi-border), var(--vi-border));
-  background-position: center top;
-  background-size: calc(100% - 32px) 1px;
-  background-repeat: no-repeat;
-}
-
-.vela-more-page .drawer-menu .ant-menu-item-selected {
-  background: var(--vi-raised);
-  color: var(--vi-selected);
-}
-
-.vela-more-page .sidebar-command-kbd {
-  display: none !important;
-}
-
-.vela-more-page .sidebar-command-trigger {
-  flex-shrink: 0;
-  min-height: 44px;
-  background: var(--vi-surface);
-  border-color: var(--vi-border);
-  color: var(--vi-text);
-}
-
-.vela-more-page .drawer-menu {
-  width: auto;
-  flex-shrink: 0;
-}
-
-.vela-more-layout {
-  min-height: 100dvh;
-  background: var(--vi-page);
-}
-
-.vela-more-page {
-  flex: 1;
-  min-width: 0;
-  color: var(--vi-text);
-}
-
-html
-  body
-  .vela-more-page
-  .drawer-menu
-  :is(.ant-menu-item, .ant-menu-submenu-title):is(
-    :hover,
-    :active,
-    .ant-menu-item-active,
-    .ant-menu-item-selected
-  ) {
-  color: var(--vi-text);
-  background: var(--vi-raised);
-}
-
-html body .vela-more-page .drawer-menu .ant-menu-item .anticon {
-  color: currentColor;
-  font-size: 18px;
-}
-
-.vela-more-page .drawer-footer summary {
-  min-height: 44px;
-  width: fit-content;
-  cursor: pointer;
-}
-
-.vela-more-page .drawer-menu .ant-menu-item:focus-visible {
-  outline: 1px solid var(--vi-focus);
-  outline-offset: -2px;
 }

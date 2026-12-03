@@ -924,6 +924,88 @@ try {
     await docs.locator('.parameters input:visible').first().waitFor();
     assert.ok(await auditKeyboardFields(docs, 'api-docs/query') > 0);
 
+    await page.goto(origin + '/panel/more');
+    const managementPage = page.locator('.vela-management-page');
+    const managementNav = managementPage.locator('.vela-management-directory');
+    const managementTab = page.locator('.vela-mobile-nav button').last();
+    const managementSlider = managementPage.locator('.vela-slide-add[data-variant="management"]');
+    const routes = ['/groups', '/nodes', '/certificates', '/hosts', '/outbound',
+      '/routing', '/settings', '/xray', '/api-docs'];
+    await managementNav.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(await managementTab.getAttribute('aria-current'), 'page');
+    assert.equal(await managementPage.locator('[role="menu"]').count(), 0);
+    assert.equal(await managementNav.getByRole('link').count(), routes.length);
+    assert.ok(await managementPage.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+    const cards = await managementNav.locator('.vela-management-card').all();
+    const firstCard = await cards[0].boundingBox();
+    const secondCard = await cards[1].boundingBox();
+    const sliderBox = await managementSlider.boundingBox();
+    assert.equal(firstCard.x, sliderBox.x);
+    assert.equal(firstCard.width, sliderBox.width);
+    assert.equal(Math.round(firstCard.y - sliderBox.y - sliderBox.height), 12);
+    assert.equal(Math.round(secondCard.y - firstCard.y - firstCard.height), 12);
+    const rowSizes = await managementNav.locator('.vela-management-row').evaluateAll((elements) =>
+      elements.map((element) => [element.offsetHeight, getComputedStyle(element).fontSize]));
+    assert.ok(rowSizes.every(([height, font]) => height >= 52 && font === '17px'));
+    await capture('management-directory');
+    const appearance = managementPage.getByRole('switch', { name: '全站氛围灯' });
+    await appearance.scrollIntoViewIfNeeded();
+    await capture('management-appearance');
+    await appearance.click();
+    assert.equal(await appearance.getAttribute('aria-checked'), 'true');
+    const rose = managementPage.getByRole('button', { name: '玫红' });
+    await rose.click();
+    assert.equal(await rose.getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('html').getAttribute('data-vela-ambient-color'), 'rose');
+    await appearance.click();
+    assert.equal(await appearance.getAttribute('aria-checked'), 'false');
+
+    await managementPage.evaluate((element) => { element.scrollTop = 116; });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const savedPosition = await managementPage.evaluate((element) => element.scrollTop);
+    assert.ok(savedPosition > 0);
+    await managementNav.locator('[href$="/panel/settings"]').click();
+    await page.waitForURL((url) => url.pathname === '/panel/settings');
+    await page.locator('.vela-settings-header').getByRole('link', { name: '返回' }).click();
+    await page.waitForURL((url) => url.pathname === '/panel/more');
+    await managementNav.waitFor();
+    assert.equal(await managementPage.evaluate((element) => element.scrollTop), savedPosition);
+
+    for (const path of routes) {
+      const link = managementNav.locator(`[href$="/panel${path}"]`);
+      await link.click();
+      await page.waitForURL((url) => url.pathname === '/panel' + path);
+      await managementTab.click();
+      await page.waitForURL((url) => url.pathname === '/panel/more');
+    }
+
+    await managementNav.getByRole('button', { name: '命令面板' }).click();
+    const managementPalette = page.locator('.command-palette-modal');
+    await managementPalette.waitFor();
+    assert.equal(await managementPalette.locator('input').evaluate((field) => field === document.activeElement), false);
+    await page.keyboard.press('Escape');
+    await managementPalette.waitFor({ state: 'hidden' });
+
+    await managementSlider.scrollIntoViewIfNeeded();
+    const trackBox = await managementSlider.boundingBox();
+    const thumbBox = await managementSlider.locator('.vela-slide-add-thumb').boundingBox();
+    const x = Math.round(thumbBox.x + thumbBox.width / 2);
+    const y = Math.round(thumbBox.y + thumbBox.height / 2);
+    const endX = Math.round(trackBox.x + trackBox.width - thumbBox.width / 2 - 6);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const fraction of [0.25, 0.5, 0.75, 1]) {
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', touchPoints: [{ x: Math.round(x + (endX - x) * fraction), y }],
+      });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForURL((url) => url.pathname === '/panel/settings');
+    await managementTab.click();
+    await page.waitForURL((url) => url.pathname === '/panel/more');
+    assert.equal(await managementSlider.isEnabled(), true);
+    console.log(theme + ' management: card geometry, appearance, nine routes, back restoration, search and slide passed');
+
     for (const path of ['/', '/inbounds', '/clients', '/groups', '/nodes', '/certificates',
       '/hosts', '/outbound', '/routing', '/settings', '/xray', '/api-docs', '/more']) {
       await page.goto(origin + '/panel' + path);

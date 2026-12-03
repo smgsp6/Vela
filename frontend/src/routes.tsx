@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import { createBrowserRouter, type RouteObject } from 'react-router';
-import { Layout } from 'antd';
-import AppSidebar from '@/layouts/AppSidebar';
+import ManagementPage from '@/pages/management/ManagementPage';
 import PanelLayout from '@/layouts/PanelLayout';
 import { MOBILE_NAV_PATHS, PANEL_ROUTES } from '@/routes/panelRoutes';
 
@@ -10,14 +9,7 @@ export const routes: RouteObject[] = [
     path: '/',
     element: <PanelLayout />,
     children: [
-      {
-        path: 'more',
-        element: (
-          <Layout className="vela-more-layout">
-            <AppSidebar />
-          </Layout>
-        ),
-      },
+      { path: 'more', element: <ManagementPage /> },
       ...PANEL_ROUTES.map((route) => {
         const element = (
           <Suspense

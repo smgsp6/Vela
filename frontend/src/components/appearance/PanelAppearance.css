@@ -112,7 +112,7 @@ html[data-vela-ambient]
   body
   :is(
     .vela-appearance,
-    .vela-more-page .drawer-menu,
+    .vela-management-card,
     .vela-settings-content,
     .vela-mobile-editor .ant-drawer-section,
     .vela-mobile-editor .vela-mobile-editor-card,

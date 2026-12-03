@@ -618,7 +618,7 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
     outline-offset: 2px;
   }
 
-  .vela-panel-surface .content-area:not(.vela-more-page, .api-docs-page *) {
+  .vela-panel-surface .content-area:not(.api-docs-page *) {
     padding-inline: 12px;
   }
 

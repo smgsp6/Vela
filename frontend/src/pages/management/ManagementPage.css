@@ -1,0 +1,116 @@
+.vela-management-layout {
+  flex-direction: row;
+  background: var(--vi-page);
+}
+
+.vela-management-page {
+  flex: 1;
+  min-inline-size: 0;
+  color: var(--vi-text);
+}
+
+.vela-management-content,
+.vela-management-directory {
+  display: grid;
+  gap: var(--vela-list-spacing);
+}
+
+.vela-management-content {
+  padding-block: 8px 12px;
+  font-family: var(--vela-list-font-family);
+}
+
+.vela-management-content > .vela-slide-add[data-variant='management'] {
+  margin-block-end: 0;
+  --vela-slide-label-color: var(--vi-text);
+  --vela-slide-sheen-color: var(--vi-link);
+}
+
+.vela-management-card {
+  min-inline-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--vi-border);
+  border-radius: 20px;
+  background: var(--vi-surface);
+}
+
+.vela-management-card .vela-management-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  min-block-size: var(--vela-list-row);
+  inline-size: 100%;
+  padding: 8px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--vi-text);
+  font: inherit;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+  text-align: start;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.vela-management-row + .vela-management-row::before {
+  position: absolute;
+  inset: 0 14px auto;
+  border-block-start: 1px solid var(--vi-border);
+  content: '';
+}
+
+.vela-management-row .vela-management-icon {
+  display: inline-grid;
+  place-items: center;
+  font-size: 18px;
+}
+
+.vela-management-row .vela-management-chevron {
+  justify-self: center;
+  color: var(--vi-muted);
+  font-size: 12px;
+}
+
+.vela-management-card .vela-management-row:is(:hover, :active) {
+  background: var(--vi-raised);
+}
+
+.vela-management-row:focus-visible,
+.vela-management-version summary:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-management-content > .vela-appearance {
+  margin: 0;
+  padding-inline: 14px;
+  border-radius: 20px;
+}
+
+.vela-management-content .vela-appearance .vela-appearance-row {
+  min-block-size: var(--vela-list-row);
+}
+
+.vela-management-version {
+  margin-inline: 14px;
+  color: var(--vi-muted);
+  font-size: 13px;
+}
+
+.vela-management-version summary {
+  min-block-size: 44px;
+  align-content: center;
+  width: fit-content;
+  cursor: pointer;
+}
+
+@media (min-width: 769px) {
+  .vela-management-content {
+    max-inline-size: 540px;
+    margin-inline: auto;
+    padding: 24px;
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, CSSProperties } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -25,15 +25,12 @@ import {
 } from '@ant-design/icons';
 
 import { HttpUtil } from '@/utils';
-import { isTelegramWebView } from '@/utils/telegramViewport';
 import { formatPanelVersion } from '@/lib/panel-version';
 import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
 import { MOBILE_NAV_PATHS, PANEL_ROUTES, preloadMobileTab } from '@/routes/panelRoutes';
-import PanelAppearance from '@/components/appearance/PanelAppearance';
 import MobileNavIcon from '@/components/MobileNavIcon';
-import MobileSlideAdd from '@/components/MobileSlideAdd';
 import type { PanelBackState } from '@/components/PanelBackLink';
 import './AppSidebar.css';
 
@@ -46,7 +43,6 @@ const SIDER_WIDTH = 220;
 const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
 
 let hoveredAcrossRemounts = false;
-let moreScrollTop = 0;
 
 export function MobilePanelNav() {
   const { t } = useTranslation();
@@ -155,11 +151,6 @@ export default function AppSidebar() {
     [pinned],
   );
   const rootRef = useRef<HTMLDivElement>(null);
-  const morePageRef = useRef<HTMLElement>(null);
-  const [openingSettings, setOpeningSettings] = useState(false);
-  useLayoutEffect(() => {
-    if (pathname === '/more' && morePageRef.current) morePageRef.current.scrollTop = moreScrollTop;
-  }, [pathname]);
 
   const updateHovered = useCallback((value: boolean) => {
     hoveredAcrossRemounts = value;
@@ -436,73 +427,6 @@ export default function AppSidebar() {
           </div>
         </Layout.Sider>
       </div>
-      {pathname === '/more' && (
-        <main
-          ref={morePageRef}
-          className="vela-more-page content-area"
-          aria-label={t('appearance.management', { defaultValue: 'Manage' })}
-          onScroll={(event) => {
-            moreScrollTop = event.currentTarget.scrollTop;
-          }}
-        >
-          <MobileSlideAdd
-            variant="management"
-            label={t('menu.settings')}
-            caption={t('appearance.slideToPanelSettings', { defaultValue: 'Slide to open panel settings' })}
-            editorOpen={openingSettings}
-            onAdd={() => {
-              setOpeningSettings(true);
-              void navigate('/settings', { state: { panelBackTo: '/more' } satisfies PanelBackState });
-            }}
-          />
-          <PanelAppearance theme={t(themeModeKey(mode))} onThemeChange={advanceTheme} />
-          <button
-            type="button"
-            className="sidebar-command-trigger"
-            onClick={openCommandPalette}
-            aria-label={t('commandPalette.title') || 'Command Palette (Ctrl + K)'}
-            style={{ margin: '8px 12px 4px', width: 'calc(100% - 24px)' }}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <SearchOutlined aria-hidden className="sidebar-command-icon" />
-              <span>{t('commandPalette.search') || 'Search...'}</span>
-            </span>
-            <span className="sidebar-command-kbd">
-              <span className="kbd-cmd">{SHORTCUT_MODIFIER}</span>
-              <span className="kbd-key">K</span>
-            </span>
-          </button>
-          <Menu
-            theme={currentTheme}
-            mode="inline"
-            selectedKeys={[pathname]}
-            className="drawer-menu drawer-nav"
-            items={navItems
-              .filter(({ key }) => !MOBILE_NAV_PATHS.includes(key))
-              .map(({ key, icon: Icon, title }) => ({
-                key,
-                icon: <Icon aria-hidden />,
-                label: title,
-              }))}
-            onClick={onMenuClick}
-          />
-          {!isTelegramWebView() && (
-            <Menu
-              theme={currentTheme}
-              mode="inline"
-              className="drawer-menu drawer-utility"
-              items={toMenuItems(utilItems)}
-              onClick={onMenuClick}
-            />
-          )}
-          <div className="drawer-footer">
-            <details>
-              <summary>Vela</summary>
-              <VersionBadge version={panelVersion} />
-            </details>
-          </div>
-        </main>
-      )}
     </>
   );
 }
