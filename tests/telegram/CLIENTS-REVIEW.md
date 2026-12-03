@@ -67,3 +67,11 @@
 深浅 Chromium 使用 390 × 844 CSS px、合成数据和模拟键盘高度。回归覆盖慢请求、关联入站搜索、中文输入、键盘开合、勾选、原位返回、草稿和提交重试。测试分支回退点为 `bff2b3f3fd2f74f18b63227ce60ff53442572c86`。正式发布为 App 32，iPhone Telegram 与第三方键盘待验。
 
 候选 `11abac4e46421633d9dfdc81a36dd4a2e361e088` 已通过本地深浅入站、用户回归，另抽查了添加节点和添加主机中的入站选择。用 App 32 构建复现了顶部滑道先出现，以及「关联入站」点击即聚焦搜索输入。[GitHub 回归与合成截图](https://github.com/smgsp6/Vela/actions/runs/47020670243)
+
+## App 33 发布
+
+主人已确认发布。Linux amd64 的 `dev+velapp33` 已发布到原通道 `vela-app-preview-2026-11-30`，包含手机端键盘、滚动、关联入站选择与首页滑入入站和用户时的首屏同步修复。前端取自上面的通过候选，前端资源与已回归的构建一致。Go 后端沿用 App 32。[固定发布提交](https://github.com/smgsp6/Vela/commit/3884be1da8fb25da24d90718800bd721ae3bc0ae)
+
+从固定提交重新下载后已核对安装包 SHA-256 `67c1e063da4322c80e4cce26af443bfe44e99959c562b135ed7491d57b4341d7`，内置程序 SHA-256 `802ff8cb211006b05bc54a7105e8a9664542379f1c845646e4a2dafb085b4af3` 和版本输出。
+
+GitHub Actions 深浅回归、依赖校验、Go 会话与控制器测试均通过。隔离环境使用 App 32 初始化的合成 SQLite 验证了启动、Telegram 登录、嵌入前端和数据库完整性，并模拟 App 25 至 App 32 的备份、失败回滚、升级和重复运行。VPS 升级与 iPhone Telegram 真机待验。[App 32 固定回退提交](https://github.com/smgsp6/Vela/commit/78e02a7e7f87a0a56171efe677b40696719b5f0b)
