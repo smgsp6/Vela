@@ -359,3 +359,7 @@ Linux amd64 版本 `dev+velapp30` 已发布到原通道 `vela-app-preview-2026-1
 候选源码 `5b44644f035e05b8cd0c4149d448d7d4e57d40a7`，测试分支回退点 `9b4da2c58d16396a5f37bd4eac7891afd712735e`。在 390 × 844 CSS px 的深浅 Chromium 视口中，用合成数据复现旧版直接回列表，验证新版本的三种返回方式、重新进入和原历史记录。GitHub 回归包含路线、删除确认和空列表，截图随运行保存。[测试记录与截图](https://github.com/smgsp6/Vela/actions/runs/46928981981)
 
 依主人确认，双卡图标与批量返回并入下次发版。正式通道仍为 App 31，升级及 iPhone Telegram 真机复验待发布后进行。
+
+## App 32 合并发布
+
+入站双卡图标和批量管理返回已随用户板块合发。VPS 升级和 iPhone Telegram 真机待验。[App 32 发布、校验和回退记录](CLIENTS-REVIEW.md#app-32-合并发布)

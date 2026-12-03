@@ -49,3 +49,11 @@
 二维码的选中项按身份保留，异步加载连接链接后仍显示点开的配置。「前往设置」返回恢复原用户的 Happ 页。深浅 Chromium 使用 390 × 844 CSS px、合成数据和模拟 Telegram 安全区。回退点为 `658a6498fd8e6b4fa266802ac79c26c6d82a2a24`，正式版仍为 App 31，真实账号和 iPhone Telegram 真机待验。
 
 候选 `b8b7637a1f7c643ca1dbb7766dd8113fdd1ce3bf` 将批量订阅的复制和下载接入统一底栏。本地通过用户深浅回归和前端构建，用户回归保存了 82 张合成截图。预览上浅下深，从左到右是附加、分离、分组、批量订阅、续期预览、AmneziaWG 配置、TUIC 二维码和 Happ 已启用二维码。[深浅预览](previews/vela-iphone14-client-layer-audit.png) · [GitHub 回归](https://github.com/smgsp6/Vela/actions/runs/47015413750)
+
+## App 32 合并发布
+
+主人已确认合发。Linux amd64 的 `dev+velapp32` 发布到原通道 `vela-app-preview-2026-11-30`，包括用户手机端逐层重做、入站双卡图标和批量管理返回。前端取自通过 GitHub 深浅回归的 `b8b7637a1f7c643ca1dbb7766dd8113fdd1ce3bf`，Go 后端沿用 App 31。[前端回归与截图](https://github.com/smgsp6/Vela/actions/runs/47015413750)
+
+固定发布提交 `78e02a7e7f87a0a56171efe677b40696719b5f0b`。从该提交重新下载并逐字节核对后，安装包 SHA-256 为 `763b69ebc5b6ad3c5876f3ea262fbb362e57d4e52a903b28200f2bc9908bdfcf`，内置程序 SHA-256 为 `5b2af7117d02a8fd71083ab08d6ae3bfe24793fe0b62dfc0ac847bc86e3795f3`，版本输出为 `dev+velapp32`。[固定发布提交](https://github.com/smgsp6/Vela/commit/78e02a7e7f87a0a56171efe677b40696719b5f0b)
+
+前端构建、依赖审查、Go 模块校验、会话和控制器测试已通过。隔离环境用 App 31 初始化的合成 SQLite 验证了回环 HTTPS、Telegram 登录、入站与用户接口以及嵌入前端。用模拟服务从 App 25 至 App 31 各验证了损坏包拒绝、SQLite 和程序备份、启动失败自动回滚、升级成功与重复运行。App 31 回退包已校验。VPS 升级和 iPhone Telegram 真机待验。[App 31 回退点](https://github.com/smgsp6/Vela/commit/22d00cfeab8ea69df6dac2c8e3b953eda068047b)
