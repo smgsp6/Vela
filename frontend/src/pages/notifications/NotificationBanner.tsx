@@ -1,0 +1,94 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { BellOutlined, CloseOutlined, RightOutlined } from '@ant-design/icons';
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router';
+
+import type { PanelBackState } from '@/routes/PanelBackState';
+import { getNoticeData, noticeKey, type Notice, type NoticePage } from './notificationApi';
+
+const bannerDuration = 7000;
+const keyboardAttribute = 'data-vela-keyboard';
+type BannerNotice = Pick<Notice, 'id' | 'kind'>;
+
+function keyboardVisible() {
+  return document.documentElement.hasAttribute(keyboardAttribute);
+}
+
+function subscribeKeyboard(callback: () => void) {
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, { attributeFilter: [keyboardAttribute] });
+  return () => observer.disconnect();
+}
+
+export default function NotificationBanner() {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const lastSeenId = useRef<number | null>(null);
+  const pending = useRef<BannerNotice>(undefined);
+  const [notice, setNotice] = useState<BannerNotice>();
+  const keyboardOpen = useSyncExternalStore(subscribeKeyboard, keyboardVisible);
+  const latest = useQuery({
+    queryKey: [...noticeKey, 'banner'],
+    queryFn: () => getNoticeData<NoticePage>('/inbox'),
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: 'always',
+    retry: false,
+  });
+  useEffect(() => {
+    if (!latest.isFetchedAfterMount || !latest.data) return;
+    const previous = lastSeenId.current;
+    const { items } = latest.data;
+    if (!Array.isArray(items)) return;
+    lastSeenId.current = Math.max(previous ?? 0, items[0]?.id ?? 0);
+    if (previous === null || document.hidden) return;
+    const next = items.find((item) => item.id > previous && !item.read);
+    if (!next) return;
+    const value = { id: next.id, kind: next.kind };
+    if (keyboardVisible()) {
+      pending.current = value;
+    } else {
+      pending.current = undefined;
+      setNotice(value);
+    }
+  }, [latest.data, latest.isFetchedAfterMount]);
+
+  useEffect(() => {
+    if (keyboardOpen || !pending.current) return;
+    if (!document.hidden) setNotice(pending.current);
+    pending.current = undefined;
+  }, [keyboardOpen]);
+
+  useEffect(() => {
+    if (!notice || keyboardOpen) return;
+    const timer = window.setTimeout(() => setNotice(undefined), bannerDuration);
+    return () => window.clearTimeout(timer);
+  }, [notice, keyboardOpen]);
+
+  const visible = notice && pathname !== `/notifications/${notice.id}` ? notice : undefined;
+  const title = visible
+    ? t(`velaNotifications.events.${visible.kind.replace('.', '_')}`, { defaultValue: t('velaNotifications.detail') })
+    : '';
+  return (
+    <>
+      <span className="vela-notice-announcement" role="status" aria-atomic="true">{title}</span>
+      {visible && (
+        <div className="vela-notice-banner" key={visible.id}>
+          <Link to={`/notifications/${visible.id}`} aria-label={title}
+            state={pathname === '/notifications' ? { panelBackTo: pathname } satisfies PanelBackState : undefined}
+            onClick={() => setNotice(undefined)}>
+            <BellOutlined aria-hidden="true" />
+            <span className="vela-notice-banner-copy">
+              <span>{t('velaNotifications.inbox')}</span>
+              <strong>{title}</strong>
+            </span>
+            <RightOutlined aria-hidden="true" />
+          </Link>
+          <button type="button" aria-label={t('close')} onClick={() => setNotice(undefined)}>
+            <CloseOutlined aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </>
+  );
+}

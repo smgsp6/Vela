@@ -21,6 +21,7 @@ export function useWebSocketBridge() {
       if (p?.type === 'vela-notifications') {
         void queryClient.invalidateQueries({ queryKey: [...noticeKey, 'count'] });
         void queryClient.invalidateQueries({ queryKey: [...noticeKey, 'inbox'] });
+        void queryClient.invalidateQueries({ queryKey: [...noticeKey, 'banner'] });
         return;
       }
       if (!p || (p.type !== 'inbounds' && p.type !== 'clients')) return;
@@ -34,6 +35,10 @@ export function useWebSocketBridge() {
           queryClient.invalidateQueries({ queryKey: ['clients'] });
         }
       }, 200);
+    };
+
+    const onConnect = () => {
+      void queryClient.invalidateQueries({ queryKey: [...noticeKey, 'banner'] }, { cancelRefetch: false });
     };
 
     const onOutbounds: Handler = (payload) => {
@@ -52,6 +57,7 @@ export function useWebSocketBridge() {
     };
 
     client.on('invalidate', onInvalidate);
+    client.on('connected', onConnect);
     client.on('outbounds', onOutbounds);
     client.on('nodes', onNodes);
     client.on('inbounds', onInbounds);
@@ -59,6 +65,7 @@ export function useWebSocketBridge() {
 
     return () => {
       client.off('invalidate', onInvalidate);
+      client.off('connected', onConnect);
       client.off('outbounds', onOutbounds);
       client.off('nodes', onNodes);
       client.off('inbounds', onInbounds);

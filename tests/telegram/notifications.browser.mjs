@@ -36,6 +36,20 @@ try {
     let configured = true;
     let socket;
     let inboxRequests = 0;
+    const panelData = {
+      'clients/list/paged': { items: [], total: 0, filtered: 0, page: 1, pageSize: 25,
+        summary: { total: 0, active: 0, onlineCount: 0, deactiveCount: 0, online: [], depleted: [], expiring: [], deactive: [] }, groups: [] },
+      'inbounds/list/slim': [],
+      'clients/activeInbounds': {},
+      'clients/onlinesByGuid': {},
+      'clients/lastOnline': {},
+      'setting/all': {},
+      'server/overviewResources': {},
+      'server/status': { cpu: 23, cpuCores: 2, logicalPro: 4, loads: [0.7, 0.6, 0.4],
+        mem: { current: 2040e6, total: 4000e6 }, disk: { current: 23e9, total: 60e9 },
+        xray: { state: 'stop', version: 'preview' } },
+      'setting/defaultSettings': { pageSize: 25 },
+    };
     await context.routeWebSocket('**/ws', (ws) => { socket = ws; });
     let fail = true;
     await context.route('**/*', async (route) => {
@@ -45,7 +59,8 @@ try {
       if (url.pathname.endsWith('/csrf-token')) return route.fulfill({ json: { success: true, obj: 'synthetic' } });
       const prefix = '/panel/api/vela-notifications';
       if (!url.pathname.startsWith(prefix)) {
-        if (url.pathname.includes('/panel/api/')) return route.fulfill({ json: { success: true, obj: {} } });
+        const key = url.pathname.split('/panel/api/')[1];
+        if (key) return route.fulfill({ json: { success: true, obj: panelData[key] ?? [] } });
         return route.continue();
       }
       const path = url.pathname.slice(prefix.length);
@@ -79,20 +94,37 @@ try {
 
     const page = await context.newPage();
     const touch = await context.newCDPSession(page);
-    async function drag(x, y, dx, dy) {
+    async function drag(x, y, dx, dy, beforeEnd) {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
       for (const fraction of [0.2, 0.4, 0.6, 0.8, 1]) {
         await touch.send('Input.dispatchTouchEvent', {
           type: 'touchMove', touchPoints: [{ x: Math.round(x + dx * fraction), y: Math.round(y + dy * fraction) }],
         });
       }
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      try {
+        await beforeEnd?.();
+      } finally {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
     }
     async function goBackBySwipe() {
       const footer = await page.locator('.vela-managed-footer').boundingBox();
       await drag(30, Math.round(footer.y - 85), 190, 0);
     }
+    async function assertBelowTop(feedback) {
+      assert.equal(await page.locator('html').getAttribute('data-vela-telegram-title'), '');
+      const brand = await page.locator('.vela-brand-header[data-panel]').boundingBox();
+      const box = await feedback.boundingBox();
+      assert.ok(brand.y + brand.height >= 96, `the native title must include the iPhone 14 safe area: ${JSON.stringify(brand)}`);
+      assert.ok(box.y >= brand.y + brand.height && box.y + box.height < 230);
+      assert.ok(box.x >= 12 && box.x + box.width <= 378);
+    }
+    const banner = page.locator('.vela-notice-banner');
+    const pull = page.locator('.vela-pull-indicator');
+    const baseline = page.waitForResponse((response) => response.url().endsWith('/vela-notifications/inbox'));
     await page.goto(origin + '/panel/more');
+    await baseline;
+    assert.equal(await banner.count(), 0, 'existing unread notifications must not announce on launch');
     await page.getByRole('link', { name: /收件箱/ }).click();
     await page.locator('.vela-notice-preview').first().waitFor();
     const geometry = await page.locator('.vela-notice-preview').evaluateAll((cards) =>
@@ -109,10 +141,12 @@ try {
     await page.screenshot({ path: `${output}/${theme}-inbox.png` });
     assert.ok(socket, 'the notification check needs the existing WebSocket');
     const previousInboxRequests = inboxRequests;
-    const liveRefresh = page.waitForResponse((response) => response.url().endsWith('/vela-notifications/inbox'), { timeout: 2500 });
     socket.send(JSON.stringify({ type: 'invalidate', payload: { type: 'vela-notifications' } }));
-    await liveRefresh;
-    assert.equal(inboxRequests, previousInboxRequests + 1);
+    for (let attempt = 0; inboxRequests < previousInboxRequests + 2 && attempt < 20; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.equal(inboxRequests, previousInboxRequests + 2);
+    assert.equal(await banner.count(), 0, 'an unchanged inbox must not announce again');
     await page.getByRole('link', { name: /节点已离线/ }).click();
     await page.getByRole('heading', { name: '节点已离线' }).waitFor();
     await goBackBySwipe();
@@ -176,14 +210,83 @@ try {
     );
     await page.goto(origin + '/panel/notifications/settings');
     await page.getByText('使用当前小程序机器人').waitFor();
+    const dashboardFooterTop = (await footer.boundingBox()).y;
+    await drag(130, 176, 0, 140, async () => {
+      await page.getByText('松开刷新', { exact: true }).waitFor({ timeout: 2500 });
+      await assertBelowTop(pull);
+      assert.equal((await footer.boundingBox()).y, dashboardFooterTop);
+    });
+    await pull.waitFor({ state: 'detached' });
     await page.screenshot({ path: `${output}/${theme}-settings.png` });
+
+    for (const [path, target, endpoint] of [
+      ['/', '.index-page .content-area', 'server/status'],
+      ['/inbounds', '.inbounds-page .vela-slide-add', 'inbounds/list/slim'],
+      ['/clients', '.clients-page .vela-slide-add', 'clients/list/paged'],
+      ['/more', '.vela-management-page .vela-slide-add', 'vela-notifications/inbox?count=1'],
+    ]) {
+      await page.goto(origin + '/panel' + path);
+      await page.locator(target).waitFor({ timeout: 8000 });
+      const box = await page.locator(target).boundingBox();
+      const x = Math.round(box.x + Math.min(box.width * 0.5, 190));
+      const y = Math.max(160, Math.round(box.y + Math.min(40, box.height / 2)));
+      const request = page.waitForRequest((request) => request.url().includes(`/panel/api/${endpoint}`));
+      await drag(x, y, 0, 140, async () => {
+        await page.getByText('松开刷新', { exact: true }).waitFor({ timeout: 2500 });
+        await assertBelowTop(pull);
+        if (path === '/inbounds' || path === '/clients') {
+          const indicator = await pull.boundingBox();
+          const card = await page.locator(target).boundingBox();
+          assert.ok(indicator.y + indicator.height <= card.y, 'pull feedback must not cover the add card');
+          await page.screenshot({ path: `${output}/${theme}-pull-${path.slice(1)}.png` });
+        }
+      });
+      await request;
+      await pull.waitFor({ state: 'detached' });
+      assert.equal(new URL(page.url()).pathname.replace(/\/$/, ''), '/panel' + (path === '/' ? '' : path));
+    }
+
+    function addNotice(kind) {
+      const item = { id: items[0].id + 1, kind, subject: '合成消息', detail: '192.0.2.*', read: false,
+        createdAt: items[0].createdAt };
+      items.unshift(item);
+      socket.send(JSON.stringify({ type: 'invalidate', payload: { type: 'vela-notifications' } }));
+      return item;
+    }
+    const first = addNotice('node.down');
+    await banner.getByText('节点已离线').waitFor();
+    await assertBelowTop(banner);
+    const bannerBox = await banner.boundingBox();
+    const managementSlide = await page.locator('.vela-management-page .vela-slide-add').boundingBox();
+    assert.ok(bannerBox.y + bannerBox.height <= managementSlide.y, 'notification must not cover the first card');
+    await page.screenshot({ path: `${output}/${theme}-notification-banner.png` });
+    await banner.getByRole('button', { name: '关闭' }).tap();
+    await banner.waitFor({ state: 'detached' });
+    assert.equal(first.read, false, 'dismissal must leave the item unread');
+    await page.evaluate(() => document.documentElement.setAttribute('data-vela-keyboard', ''));
+    const arrivedWhileTyping = page.waitForResponse((response) => response.url().endsWith('/vela-notifications/inbox'));
+    const second = addNotice('login.success');
+    await arrivedWhileTyping;
+    assert.equal(await banner.count(), 0, 'new notifications must not move the page while the keyboard is up');
+    await page.evaluate(() => document.documentElement.removeAttribute('data-vela-keyboard'));
+    await banner.getByRole('link', { name: /Vela 登录成功/ }).waitFor();
+    assert.doesNotMatch(await banner.innerText(), /192\.0\.2/);
+    const read = page.waitForResponse((response) => response.url().endsWith(`/inbox/${second.id}/read`));
+    await banner.getByRole('link', { name: /Vela 登录成功/ }).tap();
+    await page.waitForURL(origin + `/panel/notifications/${second.id}`);
+    await page.getByText('登录 IP 192.0.2.42').waitFor();
+    await read;
+    assert.equal(second.read, true);
+    await goBackBySwipe();
+    await page.waitForURL(origin + '/panel/notifications');
+
     configured = false;
     await page.goto(origin + '/panel/settings#telegram');
     await page.getByText('请在服务器配置小程序机器人').waitFor();
     assert.ok(await page.getByRole('switch', { name: '节点已离线 · Telegram' }).isDisabled());
     assert.equal(await page.locator('input[type=password]').count(), 0);
     await context.close();
-    console.log(`${theme}: equal card width, five icons, inbox read state, touch scroll and toggle, preferences save and retry, old entry redirect`);
+    console.log(`${theme}: notification banner and pull-to-refresh stay below the iPhone 14 title; four tabs refresh; inbox state, touch scroll, settings retry and old entry redirect passed`);
   }
 } finally {
   await browser.close();

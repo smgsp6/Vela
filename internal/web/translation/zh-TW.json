@@ -45,6 +45,13 @@
     "actionFailed": "憑證操作失敗。",
     "xrayReload": "入站使用憑證檔案並關閉「一次性載入」時，Xray 會自動檢查更新。請先核對正在使用的憑證，再決定是否重新啟動。"
   },
+  "velaPullRefresh": {
+    "pull": "下拉重新整理",
+    "release": "放開以重新整理",
+    "loading": "正在重新整理…",
+    "updated": "已更新",
+    "failed": "重新整理失敗"
+  },
   "velaNotifications": {
     "loginAddress": "登入 IP {address}",
     "loginAddressUnavailable": "未取得登入 IP",

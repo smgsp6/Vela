@@ -45,6 +45,13 @@
     "actionFailed": "Certificate operation failed.",
     "xrayReload": "Xray checks the renewed file when one-time loading is off. Verify the live certificate before restarting Xray."
   },
+  "velaPullRefresh": {
+    "pull": "Pull to refresh",
+    "release": "Release to refresh",
+    "loading": "Refreshing…",
+    "updated": "Updated",
+    "failed": "Refresh failed"
+  },
   "velaNotifications": {
     "loginAddress": "Sign-in IP {address}",
     "loginAddressUnavailable": "Sign-in IP unavailable",

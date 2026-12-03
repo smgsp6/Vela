@@ -97,14 +97,8 @@
     padding-block-start: 0;
   }
 
-  [data-vela-telegram-title] .vela-panel-surface .content-area::before {
-    display: block;
-    height: var(--vela-panel-safe-top);
-    flex: none;
-    content: '';
-  }
-
   [data-vela-telegram-title] .vela-panel-surface .content-area {
+    --vela-panel-content-top: var(--vela-panel-safe-top);
     scroll-padding-block-start: var(--vela-panel-safe-top);
   }
 

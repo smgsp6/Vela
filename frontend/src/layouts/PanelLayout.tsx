@@ -1,5 +1,7 @@
 import { ConfigProvider } from 'antd';
-import { useCallback, useEffect } from 'react';
+import { ArrowDownOutlined, CheckOutlined, CloseOutlined, SyncOutlined } from '@ant-design/icons';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
 import { useWebSocketBridge } from '@/api/websocketBridge';
@@ -19,15 +21,26 @@ import {
   preloadMobileTab,
 } from '@/routes/panelRoutes';
 import { noticeLaunchPath } from '@/pages/notifications/notificationApi';
+import NotificationBanner from '@/pages/notifications/NotificationBanner';
 import type { PanelBackState } from '@/routes/PanelBackState';
-import { markTelegramReady, registerTelegramBackAction } from '@/utils/telegramViewport';
+import { isTelegramWebView, markTelegramReady, registerTelegramBackAction } from '@/utils/telegramViewport';
+
+const pullIcons = {
+  pull: ArrowDownOutlined,
+  release: ArrowDownOutlined,
+  loading: SyncOutlined,
+  updated: CheckOutlined,
+  failed: CloseOutlined,
+};
 
 export default function PanelLayout() {
   useWebSocketBridge();
   usePageTitle();
   const { pathname, hash, state } = useLocation();
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
+  const topFeedback = useRef<HTMLDivElement>(null);
   const inboundEdit = useMatch(INBOUND_EDIT_ROUTE);
   const inboundNew = useMatch(INBOUND_NEW_ROUTE);
   const inboundTask = useMatch(INBOUND_TASK_ROUTE);
@@ -47,7 +60,22 @@ export default function PanelLayout() {
     if ((state as PanelBackState | null)?.panelBackTo === parent) void navigate(-1);
     else void navigate(parent, { replace: true });
   }, [hash, navigate, pathname, state]);
-  const pullLabel = useMobilePanelGestures(pathname, navigate, goBack);
+  const pullStatus = useMobilePanelGestures(pathname, navigate, goBack);
+  const PullIcon = pullStatus && pullIcons[pullStatus];
+
+  useLayoutEffect(() => {
+    const element = topFeedback.current;
+    const surface = element?.parentElement;
+    if (!element || !surface) return;
+    const measure = () => surface.style.setProperty('--vela-panel-feedback-height', `${element.offsetHeight}px`);
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      surface.style.removeProperty('--vela-panel-feedback-height');
+    };
+  }, [isMobile]);
 
   useEffect(() => {
     markTelegramReady();
@@ -81,9 +109,14 @@ export default function PanelLayout() {
           {isMobile && <VelaBrandHeader panel />}
           <Outlet />
           {isMobile && !phoneSubpage && <MobilePanelNav />}
-          {pullLabel && (
-            <div className="vela-pull-indicator" role="status">
-              {pullLabel}
+          {isMobile && (
+            <div className="vela-panel-top-feedback" ref={topFeedback}>
+              {PullIcon && (
+                <div className="vela-pull-indicator" data-status={pullStatus} role="status">
+                  <PullIcon aria-hidden="true" />{t(`velaPullRefresh.${pullStatus}`)}
+                </div>
+              )}
+              {isTelegramWebView() && <NotificationBanner />}
             </div>
           )}
           <CommandPalette />

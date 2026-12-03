@@ -6,7 +6,8 @@ import { MOBILE_PANEL_TABS, preloadMobileTab } from '@/routes/panelRoutes';
 
 const gestureLocks =
   '.vela-brand-header, .vela-mobile-nav, input, textarea, select, [contenteditable], [role="dialog"], [role="menu"], ' +
-  '[role="slider"], [role="combobox"], .ant-table-content, .ant-tabs-nav, .vela-slide-add';
+  '[role="combobox"], .vela-notice-banner';
+const horizontalLocks = '[role="slider"], .ant-table-content, .ant-tabs-nav, .vela-slide-add';
 const gestureSurfaces = '.vela-panel-surface :is(.content-area, .vela-inbound-settings-scroll, .vela-mobile-panel-scroll)';
 const inboundBack = '.vela-inbound-settings-back, .vela-mobile-panel-back';
 const refreshDistance = 110;
@@ -15,16 +16,19 @@ type Gesture = {
   target: HTMLElement;
   x: number;
   y: number;
-  atTop: boolean;
+  canPull: boolean;
+  canSwipe: boolean;
   scroll: number;
   back?: () => void;
   axis?: 'horizontal' | 'pull';
   distance: number;
 };
 
-export function useMobilePanelGestures(pathname: string, navigate: NavigateFunction, goBack: () => void): string {
+type PullFeedback = '' | 'pull' | 'release' | 'loading' | 'updated' | 'failed';
+
+export function useMobilePanelGestures(pathname: string, navigate: NavigateFunction, goBack: () => void) {
   const queryClient = useQueryClient();
-  const [feedback, setFeedback] = useState({ pathname, label: '' });
+  const [feedback, setFeedback] = useState<{ pathname: string; status: PullFeedback }>({ pathname, status: '' });
 
   useEffect(() => {
     const mobile = window.matchMedia('(max-width: 768px)');
@@ -37,9 +41,9 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
     let swipeAnimation: Animation | undefined;
     let lastDrag: { surface: HTMLElement; until: number } | undefined;
 
-    function show(label: string) {
+    function show(status: PullFeedback) {
       setFeedback((previous) =>
-        previous.pathname === pathname && previous.label === label ? previous : { pathname, label },
+        previous.pathname === pathname && previous.status === status ? previous : { pathname, status },
       );
     }
 
@@ -66,8 +70,11 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
         ? target.closest<HTMLElement>('.vela-mobile-panel-scroll')
         : target.closest<HTMLElement>(gestureSurfaces);
       if (!content) return;
+      let nestedScrollY = false;
       for (let node: Element | null = target; node && node !== content; node = node.parentElement) {
-        if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(getComputedStyle(node).overflowX)) return;
+        const style = getComputedStyle(node);
+        if (node.scrollWidth > node.clientWidth && /auto|scroll/.test(style.overflowX)) return;
+        if (node.scrollHeight > node.clientHeight && /auto|scroll/.test(style.overflowY)) nestedScrollY = true;
       }
       const page = screen ?? content.closest('.vela-inbound-settings, .vela-mobile-panel-page');
       const button = (page ?? content).querySelector<HTMLButtonElement>(
@@ -79,7 +86,9 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
         target: content,
         x: touch.clientX,
         y: touch.clientY,
-        atTop: !page && !target.closest('button, a') && content.scrollTop <= 1,
+        // Draft screens keep their own data and native scroll behavior.
+        canPull: !page && !nestedScrollY && content.scrollTop <= 1 && !target.closest('[role="slider"]'),
+        canSwipe: !target.closest(horizontalLocks),
         scroll: content.scrollTop,
         back: button ? () => button.click() : MOBILE_PANEL_TABS.includes(pathname) ? undefined : goBack,
         distance: 0,
@@ -93,9 +102,9 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
       const dy = touch.clientY - gesture.y;
       if (!gesture.axis) {
         if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx) * 1.15) {
-          gesture.axis = dy > 0 && gesture.atTop && !refreshing ? 'pull' : undefined;
+          gesture.axis = dy > 0 && gesture.canPull && !refreshing ? 'pull' : undefined;
         } else if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-          gesture.axis = destination(gesture, dx) ? 'horizontal' : undefined;
+          gesture.axis = gesture.canSwipe && destination(gesture, dx) ? 'horizontal' : undefined;
         } else {
           return;
         }
@@ -114,7 +123,7 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
         gesture.target.style.translate = `${gesture.distance}px 0`;
       } else {
         gesture.distance = dy;
-        show(dy >= refreshDistance ? '松开刷新' : '下拉刷新');
+        show(dy >= refreshDistance ? 'release' : 'pull');
       }
     }
 
@@ -154,18 +163,18 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
         return;
       }
       refreshing = true;
-      show('正在刷新…');
-      const complete = (label: string) => {
+      show('loading');
+      const complete = (status: PullFeedback) => {
         if (!active) return;
-        show(label);
+        show(status);
         feedbackTimer = window.setTimeout(() => {
           refreshing = false;
           show('');
         }, 550);
       };
       void queryClient.refetchQueries({ type: 'active' }, { throwOnError: true }).then(
-        () => complete('已更新'),
-        () => complete('刷新失败'),
+        () => complete('updated'),
+        () => complete('failed'),
       );
     }
 
@@ -206,5 +215,5 @@ export function useMobilePanelGestures(pathname: string, navigate: NavigateFunct
     };
   }, [pathname, navigate, queryClient, goBack]);
 
-  return feedback.pathname === pathname ? feedback.label : '';
+  return feedback.pathname === pathname ? feedback.status : '';
 }
