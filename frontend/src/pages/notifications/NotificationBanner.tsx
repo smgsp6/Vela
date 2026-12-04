@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { BellOutlined, CloseOutlined, RightOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 
@@ -27,6 +28,7 @@ export default function NotificationBanner() {
   const { pathname } = useLocation();
   const lastSeenId = useRef<number | null>(null);
   const lastAnnouncedId = useRef<number>(0);
+  const screenEdge = useRef<HTMLDivElement>(null);
   const pending = useRef<BannerNotice>(undefined);
   const [notice, setNotice] = useState<BannerNotice>();
   const keyboardOpen = useSyncExternalStore(subscribeKeyboard, keyboardVisible);
@@ -80,6 +82,19 @@ export default function NotificationBanner() {
   useEffect(() => {
     if (!visibleId || visibleId <= lastAnnouncedId.current || document.hidden) return;
     lastAnnouncedId.current = visibleId;
+    const edge = screenEdge.current;
+    if (edge && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const animation of edge.getAnimations()) animation.cancel();
+      edge.animate([
+        { opacity: 1, offset: 0 },
+        { opacity: 1, offset: 0.12 },
+        { opacity: 0, offset: 0.28 },
+        { opacity: 0, offset: 0.4 },
+        { opacity: 1, offset: 0.5 },
+        { opacity: 1, offset: 0.64 },
+        { opacity: 0, offset: 1 },
+      ], 560);
+    }
     playPanelChime();
   }, [visibleId]);
 
@@ -88,6 +103,7 @@ export default function NotificationBanner() {
     : '';
   return (
     <>
+      {createPortal(<div ref={screenEdge} className="vela-notice-screen-edge" aria-hidden="true" />, document.body)}
       <span className="vela-notice-announcement" role="status" aria-atomic="true">{title}</span>
       {visible && (
         <div className="vela-notice-banner" key={visible.id}>

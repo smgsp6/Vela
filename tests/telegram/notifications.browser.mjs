@@ -281,7 +281,15 @@ try {
     assert.ok(beforeNotice.scrollTop > 0);
     assert.deepEqual(await page.evaluate(() => window.noticeTestChimes), []);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const edge = page.locator('.vela-notice-screen-edge');
+    assert.equal(await edge.evaluate((element) => getComputedStyle(element).opacity), '0');
     const first = addNotice('node.down');
+    await page.waitForFunction(() => {
+      const [animation] = document.querySelector('.vela-notice-screen-edge')?.getAnimations() ?? [];
+      if (!animation) return false;
+      animation.pause();
+      return true;
+    });
     await banner.getByText('节点已离线').waitFor();
     assert.equal(await banner.evaluate((element) => getComputedStyle(element).animationName), 'vela-panel-feedback-in');
     await banner.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
@@ -291,7 +299,25 @@ try {
     const [chime] = await page.evaluate(() => window.noticeTestChimes);
     assert.equal(chime.state, 'running');
     assert.ok(chime.duration >= 0.094 && chime.duration < 0.095, 'the notice plays the short slide chime');
+    const edgePulse = await edge.evaluate(async (element) => {
+      const [animation] = element.getAnimations();
+      await animation.ready;
+      const opacity = [40, 180, 310, 560].map((time) => {
+        animation.currentTime = time;
+        return Number(getComputedStyle(element).opacity);
+      });
+      const { x, y, width, height } = element.getBoundingClientRect();
+      const { boxShadow, pointerEvents } = getComputedStyle(element);
+      animation.currentTime = 310;
+      return { opacity, x, y, width, height, boxShadow, pointerEvents };
+    });
+    assert.deepEqual(edgePulse.opacity, [1, 0, 1, 0], 'the edge lights up exactly twice');
+    assert.deepEqual([edgePulse.x, edgePulse.y, edgePulse.width, edgePulse.height], [0, 0, 390, 844]);
+    assert.match(edgePulse.boxShadow, /rgb\(245, 82, 125\)/, 'the screen edge uses the Vela red');
+    assert.equal(edgePulse.pointerEvents, 'none');
     await home.evaluate((panel) => { panel.scrollTop = 0; });
+    await page.screenshot({ path: `${output}/${theme}-notification-flash.png` });
+    await edge.evaluate((element) => element.getAnimations()[0].finish());
     await page.screenshot({ path: `${output}/${theme}-notification-banner.png` });
     await home.evaluate((panel, scrollTop) => { panel.scrollTop = scrollTop; }, beforeNotice.scrollTop);
     await banner.getByRole('button', { name: '关闭' }).tap();
@@ -308,6 +334,7 @@ try {
     await page.evaluate(() => document.documentElement.removeAttribute('data-vela-keyboard'));
     await banner.getByRole('link', { name: /Vela 登录成功/ }).waitFor();
     assert.equal(await banner.evaluate((element) => getComputedStyle(element).animationName), 'none');
+    assert.equal(await edge.evaluate((element) => element.getAnimations().length), 0);
     await page.waitForFunction(() => window.noticeTestChimes.length === 2);
     assert.doesNotMatch(await banner.innerText(), /192\.0\.2/);
     const read = page.waitForResponse((response) => response.url().endsWith(`/inbox/${second.id}/read`));
@@ -358,7 +385,7 @@ try {
     assert.ok(warningClose.width >= 44 && warningClose.height >= 44);
     await page.screenshot({ path: `${output}/${theme}-panel-http-warning.png` });
     await context.close();
-    console.log(`${theme}: homepage notification slides over stable content and plays one chime; keyboard and reduced motion respected; inbox and pull-to-refresh passed`);
+    console.log(`${theme}: homepage notification plays one chime and flashes the full screen edge twice; layout, keyboard, reduced motion, inbox, and pull-to-refresh passed`);
     console.log(`${theme}: HTTPS loopback, direct listener and plain HTTP panel warnings passed`);
   }
 } finally {

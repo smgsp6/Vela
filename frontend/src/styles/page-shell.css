@@ -413,11 +413,26 @@ body.dark .ant-dropdown-menu-item-divider {
     outline-offset: -3px;
   }
 
+  .vela-notice-screen-edge {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 5px var(--vi-danger),
+      inset 0 0 14px color-mix(in srgb, var(--vi-danger) 50%, transparent);
+    opacity: 0;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .vela-pull-indicator,
     .vela-pull-indicator[data-status='loading'] .anticon,
     .vela-notice-banner {
       animation: none;
+    }
+
+    .vela-notice-screen-edge {
+      display: none;
     }
   }
 }
