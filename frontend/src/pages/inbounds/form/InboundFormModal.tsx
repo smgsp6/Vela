@@ -288,6 +288,7 @@ export default function InboundFormModal({
   const activeTab = editSection ?? localTab;
   const editBasicDetail = activeTab === 'basic' ? editDetail : undefined;
   const setActiveTab = onEditSectionChange ?? setLocalTab;
+  const quicParams = useWatch({ control, name: 'streamSettings.finalmask.quicParams' });
   const activeIssues = validation?.source === 'field'
     ? validation.issues.filter(({ field }) =>
       !field || methods.getFieldState(field as FieldPath<InboundFormValues>, methods.formState).invalid)
@@ -323,6 +324,12 @@ export default function InboundFormModal({
   function clearDraftIssue(draft: string) {
     setValidation((current) => current?.source === 'draft' && current.draft === draft ? null : current);
   }
+
+  useEffect(() => {
+    if (validation?.draft === 'quic-bandwidth' && !quicBandwidthIssue(quicParams)) {
+      clearDraftIssue('quic-bandwidth');
+    }
+  }, [quicParams, validation?.draft]);
 
   const trackAdvancedDraft = (key: string) => useSettingsDirectory
     ? (invalid: boolean) => {
