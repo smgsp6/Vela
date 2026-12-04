@@ -20,6 +20,7 @@ import {
 import { formatPanelVersion } from '@/lib/panel-version';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
 import { activateOnKey } from '@/utils/a11y';
+import { playPanelChime } from '@/utils/panelChime';
 import type { Status } from '@/models/status';
 
 interface OverviewActionBarProps {
@@ -60,39 +61,6 @@ const XRAY_STATE_KEYS: Record<string, string> = {
 };
 
 const XRAY_FLASH_DURATION_MS = { running: 900, stop: 450 };
-
-let slideAudio: AudioContext | undefined;
-
-function playXrayStartSound() {
-  try {
-    const audio = (slideAudio ??= new AudioContext());
-    const duration = 0.042;
-    const secondTapStart = 0.052;
-    const sound = audio.createBuffer(
-      1,
-      Math.ceil(audio.sampleRate * (secondTapStart + duration)),
-      audio.sampleRate,
-    );
-    const samples = sound.getChannelData(0);
-    for (const [start, frequency, volume] of [[0, 670, 0.13], [secondTapStart, 440, 0.16]]) {
-      const offset = Math.round(start * audio.sampleRate);
-      for (let i = 0; i < Math.floor(duration * audio.sampleRate); i++) {
-        const time = i / audio.sampleRate;
-        const envelope = Math.min(time / 0.003, 1) * Math.exp(-time * 105) * (1 - time / duration);
-        const phase = 2 * Math.PI * (frequency * time - 550 * time * time);
-        samples[offset + i] = volume * envelope * (Math.sin(phase) + 0.22 * Math.sin(2 * phase));
-      }
-    }
-
-    const source = audio.createBufferSource();
-    source.buffer = sound;
-    source.connect(audio.destination);
-    source.start();
-    if (audio.state === 'suspended') void audio.resume().catch(() => {});
-  } catch {
-    // Audio can be unavailable in an embedded browser.
-  }
-}
 
 interface XrayTransition {
   from: string;
@@ -143,7 +111,7 @@ export default function OverviewActionBar({
     if (!layer || !flash) return;
     layer.style.setProperty('--ov-page-flash-duration', `${XRAY_FLASH_DURATION_MS[flash.to]}ms`);
     if (flash.to === 'running') {
-      playXrayStartSound();
+      playPanelChime({ allowResume: true });
       return;
     }
     const thumb = layer.parentElement?.querySelector('.vela-slide-add-thumb');

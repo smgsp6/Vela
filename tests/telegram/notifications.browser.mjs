@@ -16,6 +16,12 @@ try {
     });
     await context.addInitScript(({ mode }) => {
       localStorage.setItem('theme-mode', mode);
+      window.noticeTestChimes = [];
+      const startAudio = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.noticeTestChimes.push({ state: this.context.state, duration: this.buffer?.duration });
+        return startAudio.apply(this, args);
+      };
       window.TelegramWebviewProxy = {
         postEvent(event) {
           const receive = window.TelegramGameProxy?.receiveEvent;
@@ -258,23 +264,51 @@ try {
       socket.send(JSON.stringify({ type: 'invalidate', payload: { type: 'vela-notifications' } }));
       return item;
     }
+    const homeInboxReady = page.waitForResponse((response) => response.url().endsWith('/vela-notifications/inbox'));
+    await page.goto(origin + '/panel/');
+    await homeInboxReady;
+    const home = page.locator('.index-page .content-area');
+    await home.locator('.ov-resource-summary').waitFor();
+    await page.touchscreen.tap(386, 300);
+    await home.evaluate((panel) => { panel.scrollTop = 64; });
+    const homeLayout = () => home.evaluate((panel) => ({
+      top: panel.getBoundingClientRect().top,
+      scrollTop: panel.scrollTop,
+      scrollHeight: panel.scrollHeight,
+      cardTop: panel.querySelector('.ov-resource-summary').getBoundingClientRect().top,
+    }));
+    const beforeNotice = await homeLayout();
+    assert.ok(beforeNotice.scrollTop > 0);
+    assert.deepEqual(await page.evaluate(() => window.noticeTestChimes), []);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     const first = addNotice('node.down');
     await banner.getByText('节点已离线').waitFor();
+    assert.equal(await banner.evaluate((element) => getComputedStyle(element).animationName), 'vela-panel-feedback-in');
+    await banner.evaluate((element) => Promise.all(element.getAnimations().map((animation) => animation.finished)));
     await assertBelowTop(banner);
-    const bannerBox = await banner.boundingBox();
-    const managementSlide = await page.locator('.vela-management-page .vela-slide-add').boundingBox();
-    assert.ok(bannerBox.y + bannerBox.height <= managementSlide.y, 'notification must not cover the first card');
+    assert.deepEqual(await homeLayout(), beforeNotice, 'showing a notice must leave the home page in place');
+    await page.waitForFunction(() => window.noticeTestChimes.length === 1);
+    const [chime] = await page.evaluate(() => window.noticeTestChimes);
+    assert.equal(chime.state, 'running');
+    assert.ok(chime.duration >= 0.094 && chime.duration < 0.095, 'the notice plays the short slide chime');
+    await home.evaluate((panel) => { panel.scrollTop = 0; });
     await page.screenshot({ path: `${output}/${theme}-notification-banner.png` });
+    await home.evaluate((panel, scrollTop) => { panel.scrollTop = scrollTop; }, beforeNotice.scrollTop);
     await banner.getByRole('button', { name: '关闭' }).tap();
     await banner.waitFor({ state: 'detached' });
+    assert.deepEqual(await homeLayout(), beforeNotice, 'closing a notice must leave the home page in place');
     assert.equal(first.read, false, 'dismissal must leave the item unread');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => document.documentElement.setAttribute('data-vela-keyboard', ''));
     const arrivedWhileTyping = page.waitForResponse((response) => response.url().endsWith('/vela-notifications/inbox'));
     const second = addNotice('login.success');
     await arrivedWhileTyping;
     assert.equal(await banner.count(), 0, 'new notifications must not move the page while the keyboard is up');
+    assert.equal(await page.evaluate(() => window.noticeTestChimes.length), 1);
     await page.evaluate(() => document.documentElement.removeAttribute('data-vela-keyboard'));
     await banner.getByRole('link', { name: /Vela 登录成功/ }).waitFor();
+    assert.equal(await banner.evaluate((element) => getComputedStyle(element).animationName), 'none');
+    await page.waitForFunction(() => window.noticeTestChimes.length === 2);
     assert.doesNotMatch(await banner.innerText(), /192\.0\.2/);
     const read = page.waitForResponse((response) => response.url().endsWith(`/inbox/${second.id}/read`));
     await banner.getByRole('link', { name: /Vela 登录成功/ }).tap();
@@ -324,7 +358,7 @@ try {
     assert.ok(warningClose.width >= 44 && warningClose.height >= 44);
     await page.screenshot({ path: `${output}/${theme}-panel-http-warning.png` });
     await context.close();
-    console.log(`${theme}: notification banner and pull-to-refresh stay below the iPhone 14 title; four tabs refresh; inbox state, touch scroll, settings retry and old entry redirect passed`);
+    console.log(`${theme}: homepage notification slides over stable content and plays one chime; keyboard and reduced motion respected; inbox and pull-to-refresh passed`);
     console.log(`${theme}: HTTPS loopback, direct listener and plain HTTP panel warnings passed`);
   }
 } finally {

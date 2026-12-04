@@ -40,7 +40,7 @@ export default function PanelLayout() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
-  const topFeedback = useRef<HTMLDivElement>(null);
+  const pullFeedback = useRef<HTMLDivElement>(null);
   const inboundEdit = useMatch(INBOUND_EDIT_ROUTE);
   const inboundNew = useMatch(INBOUND_NEW_ROUTE);
   const inboundTask = useMatch(INBOUND_TASK_ROUTE);
@@ -64,16 +64,16 @@ export default function PanelLayout() {
   const PullIcon = pullStatus && pullIcons[pullStatus];
 
   useLayoutEffect(() => {
-    const element = topFeedback.current;
-    const surface = element?.parentElement;
+    const element = pullFeedback.current;
+    const surface = element?.closest<HTMLElement>('.vela-panel-surface');
     if (!element || !surface) return;
-    const measure = () => surface.style.setProperty('--vela-panel-feedback-height', `${element.offsetHeight}px`);
+    const measure = () => surface.style.setProperty('--vela-panel-pull-height', `${element.offsetHeight}px`);
     const observer = new ResizeObserver(measure);
     measure();
     observer.observe(element);
     return () => {
       observer.disconnect();
-      surface.style.removeProperty('--vela-panel-feedback-height');
+      surface.style.removeProperty('--vela-panel-pull-height');
     };
   }, [isMobile]);
 
@@ -110,12 +110,14 @@ export default function PanelLayout() {
           <Outlet />
           {isMobile && !phoneSubpage && <MobilePanelNav />}
           {isMobile && (
-            <div className="vela-panel-top-feedback" ref={topFeedback}>
-              {PullIcon && (
-                <div className="vela-pull-indicator" data-status={pullStatus} role="status">
-                  <PullIcon aria-hidden="true" />{t(`velaPullRefresh.${pullStatus}`)}
-                </div>
-              )}
+            <div className="vela-panel-top-feedback">
+              <div className="vela-panel-pull-feedback" ref={pullFeedback}>
+                {PullIcon && (
+                  <div className="vela-pull-indicator" data-status={pullStatus} role="status">
+                    <PullIcon aria-hidden="true" />{t(`velaPullRefresh.${pullStatus}`)}
+                  </div>
+                )}
+              </div>
               {isTelegramWebView() && <NotificationBanner />}
             </div>
           )}

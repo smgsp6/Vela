@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 
 import type { PanelBackState } from '@/routes/PanelBackState';
+import { playPanelChime, preparePanelChime } from '@/utils/panelChime';
 import { getNoticeData, noticeKey, type Notice, type NoticePage } from './notificationApi';
 
 const bannerDuration = 7000;
@@ -25,6 +26,7 @@ export default function NotificationBanner() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const lastSeenId = useRef<number | null>(null);
+  const lastAnnouncedId = useRef<number>(0);
   const pending = useRef<BannerNotice>(undefined);
   const [notice, setNotice] = useState<BannerNotice>();
   const keyboardOpen = useSyncExternalStore(subscribeKeyboard, keyboardVisible);
@@ -35,6 +37,14 @@ export default function NotificationBanner() {
     refetchOnWindowFocus: 'always',
     retry: false,
   });
+  useEffect(() => {
+    const gestures = ['click', 'touchend', 'keydown'];
+    for (const gesture of gestures) document.addEventListener(gesture, preparePanelChime, true);
+    return () => {
+      for (const gesture of gestures) document.removeEventListener(gesture, preparePanelChime, true);
+    };
+  }, []);
+
   useEffect(() => {
     if (!latest.isFetchedAfterMount || !latest.data) return;
     const previous = lastSeenId.current;
@@ -65,7 +75,14 @@ export default function NotificationBanner() {
     return () => window.clearTimeout(timer);
   }, [notice, keyboardOpen]);
 
-  const visible = notice && pathname !== `/notifications/${notice.id}` ? notice : undefined;
+  const visible = !keyboardOpen && notice && pathname !== `/notifications/${notice.id}` ? notice : undefined;
+  const visibleId = visible?.id;
+  useEffect(() => {
+    if (!visibleId || visibleId <= lastAnnouncedId.current || document.hidden) return;
+    lastAnnouncedId.current = visibleId;
+    playPanelChime();
+  }, [visibleId]);
+
   const title = visible
     ? t(`velaNotifications.events.${visible.kind.replace('.', '_')}`, { defaultValue: t('velaNotifications.detail') })
     : '';
