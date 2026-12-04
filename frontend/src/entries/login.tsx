@@ -8,7 +8,7 @@ import { keepTelegramExpanded } from '@/utils/telegramViewport';
 import { applyDocumentTitle } from '@/utils';
 import { ThemeProvider } from '@/hooks/useTheme';
 import VelaBrandMark from '@/components/VelaBrandMark';
-import { noticeLaunchPath } from '@/pages/notifications/notificationApi';
+import { noticeLaunchPath, rememberLoginNotice } from '@/pages/notifications/notificationApi';
 import VelaBrandHeader from '@/components/VelaBrandHeader';
 
 installMobileKeyboardViewport();
@@ -53,9 +53,13 @@ async function start() {
         },
         body: JSON.stringify({ initData }),
       });
-      if (response.ok && (await response.json()).success === true) {
-        window.location.replace(base + 'panel/' + noticeLaunchPath(initData));
-        return;
+      if (response.ok) {
+        const result = await response.json() as { success?: boolean; loginNoticeId?: unknown };
+        if (result.success === true) {
+          rememberLoginNotice(result.loginNoticeId);
+          window.location.replace(base + 'panel/' + noticeLaunchPath(initData));
+          return;
+        }
       }
     } catch {
       // The same retry instructions apply when the connection drops mid-login.

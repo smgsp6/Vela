@@ -26,6 +26,29 @@ export interface NoticePage {
 
 export const noticeKey = ['vela-notifications'];
 export const noticePath = '/panel/api/vela-notifications';
+const loginNoticeKey = 'vela-login-notice-id';
+
+export function rememberLoginNotice(id: unknown) {
+  try {
+    if (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) {
+      sessionStorage.setItem(loginNoticeKey, String(id));
+    } else {
+      sessionStorage.removeItem(loginNoticeKey);
+    }
+  } catch {
+    // A WebView can block session storage.
+  }
+}
+
+export function takeLoginNotice() {
+  try {
+    const id = Number(sessionStorage.getItem(loginNoticeKey));
+    sessionStorage.removeItem(loginNoticeKey);
+    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function getNoticeData<T>(path: string): Promise<T> {
   const response = await HttpUtil.get<T>(noticePath + path, undefined, { silent: true });

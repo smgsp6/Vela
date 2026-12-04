@@ -7,7 +7,7 @@ import { Link, useLocation } from 'react-router';
 
 import type { PanelBackState } from '@/routes/PanelBackState';
 import { noticeSecondBeatMs, playNoticeChime, preparePanelChime } from '@/utils/panelChime';
-import { getNoticeData, noticeKey, type Notice, type NoticePage } from './notificationApi';
+import { getNoticeData, noticeKey, takeLoginNotice, type Notice, type NoticePage } from './notificationApi';
 
 const bannerDuration = 7000;
 const edgeFlashDuration = 560;
@@ -24,6 +24,15 @@ function subscribeKeyboard(callback: () => void) {
   return () => observer.disconnect();
 }
 
+function pageIsVisible() {
+  return !document.hidden;
+}
+
+function subscribePageVisibility(callback: () => void) {
+  document.addEventListener('visibilitychange', callback);
+  return () => document.removeEventListener('visibilitychange', callback);
+}
+
 export default function NotificationBanner() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -33,11 +42,13 @@ export default function NotificationBanner() {
   const pending = useRef<BannerNotice>(undefined);
   const [notice, setNotice] = useState<BannerNotice>();
   const keyboardOpen = useSyncExternalStore(subscribeKeyboard, keyboardVisible);
+  const pageVisible = useSyncExternalStore(subscribePageVisibility, pageIsVisible);
   const latest = useQuery({
     queryKey: [...noticeKey, 'banner'],
     queryFn: () => getNoticeData<NoticePage>('/inbox'),
     refetchOnMount: 'always',
     refetchOnWindowFocus: 'always',
+    refetchInterval: 10_000,
     retry: false,
   });
   useEffect(() => {
@@ -49,13 +60,15 @@ export default function NotificationBanner() {
   }, []);
 
   useEffect(() => {
-    if (!latest.isFetchedAfterMount || !latest.data) return;
+    if (!pageVisible || !latest.isFetchedAfterMount || !latest.data) return;
     const previous = lastSeenId.current;
     const { items } = latest.data;
     if (!Array.isArray(items)) return;
     lastSeenId.current = Math.max(previous ?? 0, items[0]?.id ?? 0);
-    if (previous === null || document.hidden) return;
-    const next = items.find((item) => item.id > previous && !item.read);
+    const loginNoticeId = previous === null ? takeLoginNotice() : undefined;
+    const next = items.find((item) => !item.read && (previous === null
+      ? item.id === loginNoticeId && item.kind === 'login.success'
+      : item.id > previous));
     if (!next) return;
     const value = { id: next.id, kind: next.kind };
     if (keyboardVisible()) {
@@ -64,13 +77,13 @@ export default function NotificationBanner() {
       pending.current = undefined;
       setNotice(value);
     }
-  }, [latest.data, latest.isFetchedAfterMount]);
+  }, [latest.data, latest.isFetchedAfterMount, pageVisible]);
 
   useEffect(() => {
-    if (keyboardOpen || !pending.current) return;
-    if (!document.hidden) setNotice(pending.current);
+    if (keyboardOpen || !pageVisible || !pending.current) return;
+    setNotice(pending.current);
     pending.current = undefined;
-  }, [keyboardOpen]);
+  }, [keyboardOpen, pageVisible]);
 
   useEffect(() => {
     if (!notice || keyboardOpen) return;

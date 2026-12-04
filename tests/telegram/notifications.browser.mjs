@@ -262,11 +262,11 @@ try {
       assert.equal(new URL(page.url()).pathname.replace(/\/$/, ''), '/panel' + (path === '/' ? '' : path));
     }
 
-    function addNotice(kind) {
+    function addNotice(kind, realtime = true) {
       const item = { id: items[0].id + 1, kind, subject: '合成消息', detail: '192.0.2.*', read: false,
         createdAt: items[0].createdAt };
       items.unshift(item);
-      socket.send(JSON.stringify({ type: 'invalidate', payload: { type: 'vela-notifications' } }));
+      if (realtime) socket.send(JSON.stringify({ type: 'invalidate', payload: { type: 'vela-notifications' } }));
       return item;
     }
     const homeInboxReady = page.waitForResponse((response) => response.url().endsWith('/vela-notifications/inbox'));
@@ -348,7 +348,7 @@ try {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.evaluate(() => document.documentElement.setAttribute('data-vela-keyboard', ''));
     const arrivedWhileTyping = page.waitForResponse((response) => response.url().endsWith('/vela-notifications/inbox'));
-    const second = addNotice('login.success');
+    const second = addNotice('login.success', false);
     await arrivedWhileTyping;
     assert.equal(await banner.count(), 0, 'new notifications must not move the page while the keyboard is up');
     assert.equal(await page.evaluate(() => window.noticeTestChimes.length), 1);
