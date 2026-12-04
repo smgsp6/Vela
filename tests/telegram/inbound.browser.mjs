@@ -24,6 +24,7 @@ const records = ['日常使用', '备用线路', '临时测试'].map((remark, in
   streamSettings: JSON.stringify({ network: 'tcp', security: 'none' }),
   sniffing: JSON.stringify({ enabled: false, destOverride: ['http', 'tls'] }),
 }));
+const historyStart = Math.floor(Date.now() / 5000) * 5 - 15;
 const fixtures = {
   'inbounds/list/slim': records,
   'inbounds/options': records,
@@ -43,8 +44,8 @@ const fixtures = {
     disk: { current: 23e9, total: 60e9 },
     xray: { state: 'stop', version: 'preview' },
   },
-  'server/history/tcpCount/2': [24, 63, 40].map((v, index) => ({ t: 1796206700 + index * 5, v })),
-  'server/history/udpCount/2': [8, 13, 26].map((v, index) => ({ t: 1796206700 + index * 5, v })),
+  'server/history/tcpCount/2': [24, 63, 40].map((v, index) => ({ t: historyStart + index * 5, v })),
+  'server/history/udpCount/2': [8, 13, 26].map((v, index) => ({ t: historyStart + index * 5, v })),
   'server/logs/20': ['2026/12/02 18:18:20 DEBUG - Synthetic log'],
   'openapi.json': {
     openapi: '3.0.3',
