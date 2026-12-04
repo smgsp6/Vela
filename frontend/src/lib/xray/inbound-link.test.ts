@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inboundFromDb } from './inbound-from-db';
-import { genAllLinks } from './inbound-link';
+import { genAllLinks, resolveAddr, resolveShareHost } from './inbound-link';
 
 const certHost = 'paris.example.test';
 const panelHost = 'miniapp.example.test';
@@ -46,5 +46,46 @@ describe('managed Trojan share links', () => {
     expect(trojanLink({ serverName: 'other.example.test' }).hostname).toBe(panelHost);
     expect(trojanLink({ listen: '127.0.0.1' }).hostname).toBe(panelHost);
     expect(decodeURIComponent(trojanLink({ remark: 'fixture' }).hash)).toBe('#fixture-client');
+  });
+});
+
+describe('managed certificate endpoints across inbound protocols', () => {
+  function directInbound(protocol: string, network: string) {
+    return inboundFromDb({
+      port: 8443, protocol, listen: '', settings: {
+        ...(protocol === 'tuic' ? { server: { certificate: bundle, private_key: bundle, sni: certHost } } : {}),
+      }, sniffing: {}, streamSettings: {
+        network, security: 'tls',
+        tlsSettings: { serverName: certHost, certificates: [{ certificateFile: bundle, keyFile: bundle }] },
+      },
+    });
+  }
+
+  it.each([
+    ['trojan', 'tcp'], ['vless', 'tcp'], ['vmess', 'tcp'], ['shadowsocks', 'tcp'],
+    ['hysteria', 'hysteria'], ['masque', 'masque'], ['tuic', 'tcp'],
+  ])('uses the managed certificate for %s / %s', (protocol, network) => {
+    expect(resolveAddr(directInbound(protocol, network), '', panelHost)).toBe(certHost);
+  });
+
+  it.each(['ws', 'grpc', 'httpupgrade', 'xhttp'])('keeps the existing fallback for TLS over %s', (network) => {
+    expect(resolveAddr(directInbound('vless', network), '', panelHost)).toBe(panelHost);
+  });
+
+  it('exports HY2 with its own address, UDP port and TLS name and preserves explicit endpoints', () => {
+    const inbound = directInbound('hysteria', 'hysteria');
+    const input = { inbound, client: { auth: 'fixture' }, fallbackHostname: panelHost };
+    const link = new URL(genAllLinks(input)[0].link);
+    expect(link.protocol).toBe('hysteria2:');
+    expect(link.host).toBe(`${certHost}:8443`);
+    expect(link.searchParams.get('sni')).toBe(certHost);
+    expect(new URL(genAllLinks({ ...input, hostOverride: 'node.example.test' })[0].link).hostname).toBe('node.example.test');
+    expect(resolveAddr({ ...inbound, listen: '127.0.0.1' }, '', panelHost)).toBe(panelHost);
+  });
+
+  it('uses the same certificate address for the lightweight client settings', () => {
+    expect(resolveShareHost({ certificateShareHost: certHost }, '', panelHost)).toBe(certHost);
+    expect(resolveShareHost({ certificateShareHost: certHost, shareAddrStrategy: 'custom', shareAddr: 'custom.example.test' }, '', panelHost))
+      .toBe('custom.example.test');
   });
 });

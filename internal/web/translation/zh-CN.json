@@ -1005,6 +1005,11 @@
           "quic": "QUIC 参数",
           "quicHint": "拥塞控制、超时与流控"
         },
+        "quicRate": {
+          "required": "Force Brutal 必须填写 Brutal Up，且速率大于 0。",
+          "minimum": "{{field}} 至少为 0.5 Mbps，清空可使用默认值。",
+          "invalid": "{{field}} 的速率格式无效。输入数字或带单位的速率，如 60 mbps。"
+        },
         "xdrive": {
           "service": "存储服务",
           "serviceLocal": "本地文件夹",

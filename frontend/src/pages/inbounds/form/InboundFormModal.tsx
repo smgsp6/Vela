@@ -1,4 +1,5 @@
 import { finalMaskSections } from '@/lib/xray/forms/transport/FinalMaskForm';
+import { quicBandwidthIssue } from '@/lib/xray/quic-bandwidth';
 import { mobileStreamGroups, type StreamGroup } from './transport/mobileStreamGroups';
 import MobileSockopt from './transport/MobileSockopt';
 import InboundMobileSettings from './InboundMobileSettings';
@@ -365,6 +366,20 @@ export default function InboundFormModal({
     else reportError(text);
   }
 
+  function validateQuicBandwidth() {
+    const issue = quicBandwidthIssue(methods.getValues('streamSettings.finalmask.quicParams'));
+    if (!issue) {
+      clearDraftIssue('quic-bandwidth');
+      return true;
+    }
+    const field = issue.field === 'brutalUp' ? 'Brutal Up' : 'Brutal Down';
+    const text = t('pages.inbounds.form.quicRate.' + issue.reason, { field });
+    if (useSettingsDirectory) {
+      setValidation({ source: 'draft', draft: 'quic-bandwidth', issues: [{ text, section: 'stream', detail: 'mask-quic' }] });
+    } else reportError(text, 'stream');
+    return false;
+  }
+
   const selectableNodes = (availableNodes || []).filter((n) => n.enable);
   const protocol = (useWatch({ control, name: 'protocol' }) ?? '') as string;
   const isNodeEligible = !!NODE_ELIGIBLE_PROTOCOLS[protocol];
@@ -719,7 +734,7 @@ export default function InboundFormModal({
       else reportError(formatInboundValidation(issues, values, t), tabForValidationPath(issues[0].path));
       return;
     }
-    if (saving) return;
+    if (saving || !validateQuicBandwidth()) return;
     if (!fallbacksLoaded) {
       reportSaveFailure(t('pages.inbounds.fallbacks.saveFailed'));
       return;
@@ -1521,7 +1536,10 @@ export default function InboundFormModal({
     key: activeStreamGroup.key,
     label: activeStreamGroup.title,
     back: () => onDetailChange?.(''),
-    complete: activeStreamGroup.key !== 'network' ? async () => onDetailChange?.('') : undefined,
+    complete: activeStreamGroup.key !== 'network' ? async () => {
+      if (activeMask === 'quic' && !validateQuicBandwidth()) return;
+      onDetailChange?.('');
+    } : undefined,
   };
   const mobileStream = (
     <>

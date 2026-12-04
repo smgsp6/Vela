@@ -1378,6 +1378,7 @@ export interface ShareHostFields {
   listen?: string;
   shareAddr?: string;
   shareAddrStrategy?: string;
+  certificateShareHost?: string;
 }
 
 // resolveShareHost picks the host that goes into share/QR links, the browser-side
@@ -1390,12 +1391,12 @@ export function resolveShareHost(
   fields: ShareHostFields,
   hostOverride: string,
   fallbackHostname: string,
-  certificateHost = '',
+  certificateHost = fields.certificateShareHost ?? '',
 ): string {
   const nodeAddr = normalizeShareHost(hostOverride);
   const listenAddr = shareableListenFrom(fields.listen ?? '');
   const customAddr = normalizeShareHost(fields.shareAddr ?? '');
-  const fallbackAddr = certificateHost || normalizeShareHost(fallbackHostname) || fallbackHostname.trim();
+  const fallbackAddr = normalizeShareHost(certificateHost) || normalizeShareHost(fallbackHostname) || fallbackHostname.trim();
   switch (normalizeShareAddrStrategy(fields.shareAddrStrategy)) {
     case 'listen':
       return listenAddr || nodeAddr || fallbackAddr;
@@ -1416,23 +1417,38 @@ export function resolveAddr(
   hostOverride: string,
   fallbackHostname: string,
 ): string {
-  return resolveShareHost(inbound, hostOverride, fallbackHostname, managedTrojanShareHost(inbound));
+  return resolveShareHost(inbound, hostOverride, fallbackHostname, managedTlsShareHost(inbound));
 }
 
-// A direct Trojan inbound using Vela's managed TLS bundle can use its
-// certificate hostname when there is no configured share, node or bind host.
-function managedTrojanShareHost(inbound: Inbound): string {
+// A direct TLS listener can use Vela's managed certificate hostname after
+// explicit endpoints and before the panel hostname. HTTP transports can have
+// a separate CDN endpoint, so a certificate alone cannot identify their address.
+function managedTlsShareHost(inbound: Inbound): string {
+  if (!['', '0.0.0.0', '::', '::0', '[::]', '[::0]'].includes((inbound.listen ?? '').trim())) return '';
+  if (inbound.protocol === 'tuic') {
+    const server = resolveTuicServerSettings(inbound.settings as Record<string, unknown>);
+    return managedCertificateHostname(server.certificate, server.private_key, server.sni);
+  }
   const stream = inbound.streamSettings;
-  if (inbound.protocol !== 'trojan' || stream?.network !== 'tcp' || stream.security !== 'tls' ||
-      !['', '0.0.0.0', '::', '::0', '[::]', '[::0]'].includes((inbound.listen ?? '').trim())) return '';
+  if (stream?.security !== 'tls') return '';
+  const network: string = stream.network ?? '';
+  const direct = inbound.protocol === 'hysteria' || inbound.protocol === 'masque'
+    ? ['', 'tcp', inbound.protocol].includes(network)
+    : ['trojan', 'vless', 'vmess', 'shadowsocks'].includes(inbound.protocol) &&
+      ['', 'tcp', 'raw'].includes(network);
+  if (!direct) return '';
   const tls = stream.tlsSettings;
   if (tls?.certificates?.length !== 1) return '';
   const [cert] = tls.certificates;
-  if (!('certificateFile' in cert) || cert.keyFile !== cert.certificateFile ||
-      (cert.usage && cert.usage !== 'encipherment')) return '';
-  const match = /^\/(?:[^/]+\/)*node-certificates\/([^/]+)\/tls\.pem$/.exec(cert.certificateFile);
+  if (!('certificateFile' in cert) || (cert.usage && cert.usage !== 'encipherment')) return '';
+  return managedCertificateHostname(cert.certificateFile, cert.keyFile, tls.serverName);
+}
+
+function managedCertificateHostname(certFile: unknown, keyFile: unknown, serverName: unknown): string {
+  if (typeof certFile !== 'string' || certFile !== keyFile) return '';
+  const match = /^\/(?:[^/]+\/)*node-certificates\/([^/]+)\/tls\.pem$/.exec(certFile);
   const domain = match?.[1] ?? '';
-  const sni = tls.serverName.trim();
+  const sni = typeof serverName === 'string' ? serverName.trim() : '';
   return domain.includes('.') && SHARE_HOSTNAME_RE.test(domain) &&
     (!sni || sni.toLowerCase() === domain.toLowerCase()) ? domain : '';
 }

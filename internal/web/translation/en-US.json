@@ -986,6 +986,11 @@
           "quic": "QUIC parameters",
           "quicHint": "Congestion, timeouts and flow control"
         },
+        "quicRate": {
+          "required": "Force Brutal requires a nonzero Brutal Up rate.",
+          "minimum": "{{field}} must be at least 0.5 Mbps. Clear the field for the default.",
+          "invalid": "{{field}} has an invalid rate. Enter a number or an explicit rate such as 60 mbps."
+        },
         "xdrive": {
           "service": "Storage service",
           "serviceLocal": "Local folder",

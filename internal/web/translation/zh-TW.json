@@ -985,6 +985,11 @@
           "quic": "QUIC 參數",
           "quicHint": "壅塞控制、逾時與流量控制"
         },
+        "quicRate": {
+          "required": "Force Brutal 必須填寫 Brutal Up，且速率大於 0。",
+          "minimum": "{{field}} 至少為 0.5 Mbps，清空可使用預設值。",
+          "invalid": "{{field}} 的速率格式無效。輸入數字或帶單位的速率，例如 60 mbps。"
+        },
         "xdrive": {
           "service": "儲存服務",
           "serviceLocal": "本機資料夾",
