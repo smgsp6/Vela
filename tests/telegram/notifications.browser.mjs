@@ -19,7 +19,12 @@ try {
       window.noticeTestChimes = [];
       const startAudio = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
-        window.noticeTestChimes.push({ state: this.context.state, duration: this.buffer?.duration });
+        window.noticeTestChimes.push({
+          state: this.context.state,
+          duration: this.buffer?.duration,
+          sampleRate: this.buffer?.sampleRate,
+          samples: this.buffer?.getChannelData(0),
+        });
         return startAudio.apply(this, args);
       };
       window.TelegramWebviewProxy = {
@@ -296,9 +301,22 @@ try {
     await assertBelowTop(banner);
     assert.deepEqual(await homeLayout(), beforeNotice, 'showing a notice must leave the home page in place');
     await page.waitForFunction(() => window.noticeTestChimes.length === 1);
-    const [chime] = await page.evaluate(() => window.noticeTestChimes);
+    const chime = await page.evaluate(() => {
+      const [{ state, duration, sampleRate, samples }] = window.noticeTestChimes;
+      const frequency = (from, until) => {
+        let crossings = 0;
+        for (let i = Math.ceil(from * sampleRate); i < Math.floor(until * sampleRate); i++) {
+          if (samples[i - 1] <= 0 && samples[i] > 0) crossings++;
+        }
+        return crossings / (until - from);
+      };
+      const secondBeat = samples.findIndex((sample, i) => i > 0.12 * sampleRate && Math.abs(sample) > 0.0001);
+      return { state, duration, firstFrequency: frequency(0.01, 0.07), secondFrequency: frequency(0.24, 0.3), secondBeatMs: 1000 * secondBeat / sampleRate };
+    });
     assert.equal(chime.state, 'running');
-    assert.ok(chime.duration >= 0.094 && chime.duration < 0.095, 'the notice plays the short slide chime');
+    assert.ok(chime.duration >= 0.318 && chime.duration < 0.319, 'the new two-note alert plays once');
+    assert.ok(chime.firstFrequency > 1000 && chime.firstFrequency < 1100);
+    assert.ok(chime.secondFrequency > 740 && chime.secondFrequency < 830);
     const edgePulse = await edge.evaluate(async (element) => {
       const [animation] = element.getAnimations();
       await animation.ready;
@@ -308,10 +326,13 @@ try {
       });
       const { x, y, width, height } = element.getBoundingClientRect();
       const { boxShadow, pointerEvents } = getComputedStyle(element);
+      const effect = animation.effect;
+      const secondFlashMs = effect.getKeyframes()[3].computedOffset * effect.getComputedTiming().duration;
       animation.currentTime = 310;
-      return { opacity, x, y, width, height, boxShadow, pointerEvents };
+      return { opacity, x, y, width, height, boxShadow, pointerEvents, secondFlashMs };
     });
     assert.deepEqual(edgePulse.opacity, [1, 0, 1, 0], 'the edge lights up exactly twice');
+    assert.ok(Math.abs(chime.secondBeatMs - edgePulse.secondFlashMs) < 2, 'the second note starts with the second flash');
     assert.deepEqual([edgePulse.x, edgePulse.y, edgePulse.width, edgePulse.height], [0, 0, 390, 844]);
     assert.match(edgePulse.boxShadow, /rgb\(245, 82, 125\)/, 'the screen edge uses the Vela red');
     assert.equal(edgePulse.pointerEvents, 'none');

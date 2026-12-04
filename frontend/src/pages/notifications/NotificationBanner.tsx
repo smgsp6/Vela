@@ -6,10 +6,11 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 
 import type { PanelBackState } from '@/routes/PanelBackState';
-import { playPanelChime, preparePanelChime } from '@/utils/panelChime';
+import { noticeSecondBeatMs, playNoticeChime, preparePanelChime } from '@/utils/panelChime';
 import { getNoticeData, noticeKey, type Notice, type NoticePage } from './notificationApi';
 
 const bannerDuration = 7000;
+const edgeFlashDuration = 560;
 const keyboardAttribute = 'data-vela-keyboard';
 type BannerNotice = Pick<Notice, 'id' | 'kind'>;
 
@@ -89,13 +90,13 @@ export default function NotificationBanner() {
         { opacity: 1, offset: 0 },
         { opacity: 1, offset: 0.12 },
         { opacity: 0, offset: 0.28 },
-        { opacity: 0, offset: 0.4 },
+        { opacity: 0, offset: noticeSecondBeatMs / edgeFlashDuration },
         { opacity: 1, offset: 0.5 },
         { opacity: 1, offset: 0.64 },
         { opacity: 0, offset: 1 },
-      ], 560);
+      ], edgeFlashDuration);
     }
-    playPanelChime();
+    playNoticeChime();
   }, [visibleId]);
 
   const title = visible
