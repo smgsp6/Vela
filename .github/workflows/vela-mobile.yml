@@ -1,10 +1,10 @@
-name: Vela App 56 test release
+name: Vela App 57 test release
 
 on:
   workflow_dispatch:
   push:
     branches: [test/vela-fresh-install-download-v1]
-    paths: [app56-upgrade/**, .github/workflows/vela-mobile.yml]
+    paths: [app57-upgrade/**, .github/workflows/vela-mobile.yml]
 
 permissions:
   contents: read
@@ -17,17 +17,17 @@ jobs:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          sparse-checkout: app56-upgrade
+          sparse-checkout: app57-upgrade
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: '26.10.0'
           package-manager-cache: false
       - name: Verify release files and unpack corresponding source
-        working-directory: app56-upgrade
+        working-directory: app57-upgrade
         run: |
           set -euo pipefail
-          sha256sum --strict -c vela-app56-linux-amd64.sh.sha256 vela-app56-corresponding-source.tar.gz.sha256
-          tar -xzf vela-app56-corresponding-source.tar.gz -C "$RUNNER_TEMP"
+          sha256sum --strict -c vela-app57-linux-amd64.sh.sha256 vela-app57-corresponding-source.tar.gz.sha256
+          tar -xzf vela-app57-corresponding-source.tar.gz -C "$RUNNER_TEMP"
       - name: Build and test archived Vela frontend
         run: |
           set -euo pipefail
