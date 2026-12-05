@@ -1,0 +1,44 @@
+name: Vela App 55 test release
+
+on:
+  push:
+    branches: [test/vela-fresh-install-download-v1]
+    paths: [app55-upgrade/**, .github/workflows/vela-app55-release.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '26.10.0'
+          package-manager-cache: false
+      - name: Verify release files and unpack corresponding source
+        working-directory: app55-upgrade
+        run: |
+          set -euo pipefail
+          sha256sum --strict -c vela-app55-france-linux-amd64.sh.sha256 vela-app55-corresponding-source.tar.gz.sha256
+          tar -xzf vela-app55-corresponding-source.tar.gz -C "$RUNNER_TEMP"
+      - name: Build and test archived Vela frontend
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/vela-fresh-install-source"
+          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+          npm --prefix frontend run typecheck
+          npm --prefix frontend run build
+          node --test tests/telegram/viewport.test.mjs
+          ./frontend/node_modules/.bin/vite preview frontend --host 127.0.0.1 --port 5173 --strictPort &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl -fsS http://127.0.0.1:5173/panel/servers -o /dev/null; then break; fi
+            sleep 1
+          done
+          node tests/telegram/servers.browser.mjs
