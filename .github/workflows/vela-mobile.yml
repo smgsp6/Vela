@@ -1,4 +1,4 @@
-name: Vela App 60 test release
+name: Vela App 60 revision test release
 
 on:
   workflow_dispatch:
@@ -23,17 +23,18 @@ jobs:
           node-version: '26.10.0'
           package-manager-cache: false
       - name: Verify release files and unpack corresponding source
-        working-directory: app60-upgrade
+        working-directory: app60-upgrade/ui-r1
         run: |
           set -euo pipefail
-          sha256sum --strict -c vela-app60-linux-amd64.sh.sha256 vela-app60-corresponding-source.tar.gz.sha256
-          tar -xzf vela-app60-corresponding-source.tar.gz -C "$RUNNER_TEMP"
+          sha256sum --strict -c vela-app60-r1-linux-amd64.sh.sha256 vela-app60-r1-corresponding-source.tar.gz.sha256
+          tar -xzf vela-app60-r1-corresponding-source.tar.gz -C "$RUNNER_TEMP"
       - name: Build and test archived Vela frontend
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/vela-fresh-install-source"
           npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
           npm --prefix frontend run typecheck
+          npm --prefix frontend test
           npm --prefix frontend run build
           node --test tests/telegram/viewport.test.mjs
           ./frontend/node_modules/.bin/vite preview frontend --host 127.0.0.1 --port 5173 --strictPort &
