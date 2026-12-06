@@ -1,7 +1,7 @@
 import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { HttpUtil } from '@/utils';
 
-interface NodeCertificate {
+export interface NodeCertificate {
   domain: string;
   path?: string;
   expiresAt?: string;
@@ -10,6 +10,7 @@ interface NodeCertificate {
   issuer?: string;
   updatedAt?: string;
   ip?: boolean;
+  source?: 'panel-ip';
   inbounds?: Array<{ id: number; name: string; enabled: boolean }>;
 }
 

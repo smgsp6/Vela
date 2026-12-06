@@ -40,7 +40,7 @@ func (s *Store) Inventory(ctx context.Context) ([]Certificate, error) {
 	}
 	paths := make(map[string]int, len(list))
 	for index, cert := range list {
-		paths[s.path(cert.Domain, "tls.pem")] = index
+		paths[s.certificatePath(cert.Domain, cert.Source)] = index
 	}
 	for _, inbound := range inbounds {
 		seen := map[int]bool{}
@@ -59,12 +59,19 @@ func (s *Store) Inventory(ctx context.Context) ([]Certificate, error) {
 
 // CheckLoaded compares the managed certificate with the certificate presented by
 // an enabled TCP inbound. Probes stay on the local machine and send no app data.
-func (s *Store) CheckLoaded(ctx context.Context, domain string) ([]LoadedInbound, error) {
+func (s *Store) CheckLoaded(ctx context.Context, domain string, sources ...string) ([]LoadedInbound, error) {
 	domain, valid := certificateName(domain)
 	if !valid {
 		return nil, errors.New("请输入完整域名或公网 IP")
 	}
-	path := s.path(domain, "tls.pem")
+	source := ""
+	if len(sources) > 0 {
+		source = sources[0]
+	}
+	path := s.certificatePath(domain, source)
+	if path == "" {
+		return nil, errors.New("证书来源在本机不可用")
+	}
 	pair, err := tls.LoadX509KeyPair(path, path)
 	if err != nil {
 		return nil, errors.New("无法读取证书文件")

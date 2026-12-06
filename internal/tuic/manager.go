@@ -13,6 +13,7 @@ import (
 type managed struct {
 	server       *Server
 	tag          string
+	listenerFP   string
 	structuralFP string
 	usersFP      string
 }
@@ -69,11 +70,18 @@ func (m *Manager) ensureLocked(inst Instance) error {
 		return nil
 	}
 
+	listenerFP := inst.listenerFingerprint()
 	structuralFP := inst.StructuralFingerprint()
 	usersFP := inst.UsersFingerprint()
 
 	if existing, ok := m.servers[inst.Id]; ok && existing != nil {
-		if existing.server != nil && existing.server.IsRunning() && existing.structuralFP == structuralFP {
+		if existing.server != nil && existing.server.IsRunning() && existing.listenerFP == listenerFP {
+			if existing.structuralFP != structuralFP {
+				if err := existing.server.reloadCertificate(inst.Certificate, inst.PrivateKey); err != nil {
+					return err
+				}
+				existing.structuralFP = structuralFP
+			}
 			existing.tag = inst.Tag
 			existing.server.UpdateRuntimeSettings(inst.Tag, inst.CongestionControl, inst.LogLevel)
 			if existing.usersFP != usersFP {
@@ -101,6 +109,7 @@ func (m *Manager) ensureLocked(inst Instance) error {
 	m.servers[inst.Id] = &managed{
 		server:       server,
 		tag:          inst.Tag,
+		listenerFP:   listenerFP,
 		structuralFP: structuralFP,
 		usersFP:      usersFP,
 	}

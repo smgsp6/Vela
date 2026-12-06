@@ -38,6 +38,7 @@ type Server struct {
 	users *UserRegistry
 	relay *SocksRelay
 
+	certificate   atomic.Pointer[tls.Certificate]
 	tlsConfig     *tls.Config
 	quicConfig    *quic.Config
 	quicListener  *quic.Listener
@@ -78,11 +79,6 @@ func NewServer(inst Instance, relay *SocksRelay) (*Server, error) {
 	alpn := inst.ALPN
 	if len(alpn) == 0 {
 		alpn = []string{"h3", "spdy/3.1"}
-	}
-
-	tlsConfig := &tls.Config{
-		Certificates: []tls.Certificate{tlsCert},
-		NextProtos:   alpn,
 	}
 
 	maxIdle := inst.MaxIdleTime
@@ -130,13 +126,29 @@ func NewServer(inst Instance, relay *SocksRelay) (*Server, error) {
 		activeConns:           make(map[[16]byte]map[*quic.Conn]*User),
 		connections:           make(map[*quic.Conn]struct{}),
 		relay:                 relay,
-		tlsConfig:             tlsConfig,
 		quicConfig:            quicConfig,
 		ctx:                   ctx,
 		cancel:                cancel,
 	}
+	s.certificate.Store(&tlsCert)
+	s.tlsConfig = &tls.Config{
+		NextProtos: alpn,
+		GetCertificate: func(_ *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			return s.certificate.Load(), nil
+		},
+	}
 	s.updateRuntimeSettings(inst.Tag, inst.CongestionControl, inst.LogLevel)
 	return s, nil
+}
+
+// reloadCertificate publishes a complete key pair to subsequent handshakes.
+func (s *Server) reloadCertificate(certInput, keyInput string) error {
+	cert, err := loadCertificate(certInput, keyInput)
+	if err != nil {
+		return fmt.Errorf("tuic: load renewed TLS certificate: %w", err)
+	}
+	s.certificate.Store(&cert)
+	return nil
 }
 
 // Start opens the UDP socket and starts the QUIC listener.

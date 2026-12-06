@@ -1,5 +1,5 @@
 import { NativeSelect } from '@/components/form/NativeSelect';
-import { useContext, useState, useId } from 'react';
+import { useContext, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
@@ -14,36 +14,35 @@ import {
   message,
 } from 'antd';
 import Select, { MobileChoiceContext } from '@/components/form/FormSelect';
-import { CloudDownloadOutlined, SyncOutlined } from '@ant-design/icons';
+import { SyncOutlined } from '@ant-design/icons';
 import { useFormContext, useWatch } from 'react-hook-form';
 
 import { selectTagRender } from '@/components/form';
 import { FormField } from '@/components/form/rhf';
-import { HttpUtil } from '@/utils';
-import { Protocols } from '@/schemas/primitives';
 import InboundSubsectionLinks from '@/pages/inbounds/InboundSubsectionLinks';
 import { useNodeCertificates } from '@/api/queries/useNodeCertificates';
 
 export function useTuicCertificate() {
   const { t } = useTranslation();
   const [messageApi, messageContextHolder] = message.useMessage();
-  const { control, getValues, setValue } = useFormContext();
-  const [loadingPanelCert, setLoadingPanelCert] = useState(false);
+  const { control, setValue } = useFormContext();
 
   const sni = (useWatch({ control, name: 'settings.server.sni' }) ?? '') as string;
   const certificate = (useWatch({ control, name: 'settings.server.certificate' }) ?? '') as string;
   const privateKey = (useWatch({ control, name: 'settings.server.private_key' }) ?? '') as string;
   const nodeId = useWatch({ control, name: 'nodeId' }) as number | null | undefined;
   const managed = useNodeCertificates(nodeId);
-  const managedOptions = (managed.data ?? []).flatMap(({ domain, path, ip }) => path
-    ? [{ value: domain, label: ip ? `${domain} · ${t('velaCertificates.ip')}` : domain, path }] : []);
-  const selectedManaged = managedOptions.find(({ path }) => path === certificate && path === privateKey)?.value;
+  const managedOptions = (managed.data ?? []).flatMap(({ domain, path, ip, source }) => path
+    ? [{ value: path, domain, label: ip
+      ? `${domain} · ${t(source === 'panel-ip' ? 'velaCertificates.loginIP' : 'velaCertificates.ip')}`
+      : domain }] : []);
+  const selectedManaged = managedOptions.find(({ value }) => value === certificate && value === privateKey)?.value;
   const useManaged = (value: string) => {
     const chosen = managedOptions.find((entry) => entry.value === value);
     if (!chosen) return;
-    setValue('settings.server.sni', chosen.value, { shouldDirty: true });
-    setValue('settings.server.certificate', chosen.path, { shouldDirty: true });
-    setValue('settings.server.private_key', chosen.path, { shouldDirty: true });
+    setValue('settings.server.sni', chosen.domain, { shouldDirty: true });
+    setValue('settings.server.certificate', chosen.value, { shouldDirty: true });
+    setValue('settings.server.private_key', chosen.value, { shouldDirty: true });
   };
 
   const autofillFromSni = () => {
@@ -54,37 +53,6 @@ export function useTuicCertificate() {
     }
     setValue('settings.server.certificate', `/root/cert/${cleanSni}/fullchain.pem`);
     setValue('settings.server.private_key', `/root/cert/${cleanSni}/privkey.pem`);
-  };
-
-  const setCertFromPanel = async () => {
-    setLoadingPanelCert(true);
-    try {
-      const msg =
-        typeof nodeId === 'number'
-          ? await HttpUtil.get(`/panel/api/nodes/webCert/${nodeId}`, undefined, { silent: true })
-          : await HttpUtil.post('/panel/api/setting/all', undefined, { silent: true });
-      if (getValues('protocol') !== Protocols.TUIC || getValues('nodeId') !== nodeId) return;
-      if (!msg?.success) {
-        messageApi.warning(msg?.msg || t('pages.inbounds.setDefaultCertEmpty'));
-        return;
-      }
-      const obj = msg.obj as { webCertFile?: string; webKeyFile?: string };
-      if (!obj?.webCertFile && !obj?.webKeyFile) {
-        messageApi.warning(t('pages.inbounds.setDefaultCertEmpty'));
-        return;
-      }
-      if (obj.webCertFile) {
-        setValue('settings.server.certificate', obj.webCertFile);
-      }
-      if (obj.webKeyFile) {
-        setValue('settings.server.private_key', obj.webKeyFile);
-      }
-      messageApi.success(t('success'));
-    } catch {
-      messageApi.error(t('somethingWentWrong'));
-    } finally {
-      setLoadingPanelCert(false);
-    }
   };
 
   const certOptions = sni
@@ -109,8 +77,8 @@ export function useTuicCertificate() {
   };
 
   return {
-    messageContextHolder, loadingPanelCert, sni, certificate, privateKey, certOptions, keyOptions,
-    autofillFromSni, setCertFromPanel, clearCertificate, managedOptions, selectedManaged, useManaged,
+    messageContextHolder, sni, certificate, privateKey, certOptions, keyOptions,
+    autofillFromSni, clearCertificate, managedOptions, selectedManaged, useManaged,
   };
 }
 
@@ -120,8 +88,8 @@ export default function TuicFields() {
   const uid = useId();
   const { setValue } = useFormContext();
   const {
-    messageContextHolder, loadingPanelCert, sni, certificate, privateKey, certOptions, keyOptions,
-    autofillFromSni, setCertFromPanel, clearCertificate, managedOptions, selectedManaged, useManaged,
+    messageContextHolder, sni, certificate, privateKey, certOptions, keyOptions,
+    autofillFromSni, clearCertificate, managedOptions, selectedManaged, useManaged,
   } = useTuicCertificate();
 
   const advancedItems = [
@@ -207,14 +175,6 @@ export default function TuicFields() {
 
       <Form.Item className="vela-inbound-inline-actions" label=" ">
         <Space wrap style={{ display: 'flex', flexWrap: 'wrap', width: '100%' }}>
-          <Button
-            type="primary"
-            icon={<CloudDownloadOutlined aria-hidden />}
-            loading={loadingPanelCert}
-            onClick={setCertFromPanel}
-          >
-            {t('pages.inbounds.setDefaultCert')}
-          </Button>
           <Button icon={<SyncOutlined aria-hidden />} onClick={autofillFromSni}>
             {t('pages.inbounds.form.autoFill')}
           </Button>

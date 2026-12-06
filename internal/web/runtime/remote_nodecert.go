@@ -35,8 +35,8 @@ func (r *Remote) RenewNodeCertificate(ctx context.Context, domain string) (nodec
 	return result, err
 }
 
-func (r *Remote) VerifyNodeCertificate(ctx context.Context, domain string) ([]nodecert.LoadedInbound, error) {
-	env, err := r.do(ctx, http.MethodPost, nodeCertificatesPath, nodecert.Request{Domain: domain, Action: "verify"})
+func (r *Remote) VerifyNodeCertificate(ctx context.Context, domain, source string) ([]nodecert.LoadedInbound, error) {
+	env, err := r.do(ctx, http.MethodPost, nodeCertificatesPath, nodecert.Request{Domain: domain, Action: "verify", Source: source})
 	if err != nil {
 		return nil, err
 	}

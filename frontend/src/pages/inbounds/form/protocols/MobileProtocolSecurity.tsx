@@ -86,8 +86,8 @@ export function TuicMobileCertificate() {
   const { t } = useTranslation();
   const managedId = useId();
   const {
-    messageContextHolder, loadingPanelCert, certOptions, keyOptions,
-    autofillFromSni, setCertFromPanel, clearCertificate, managedOptions, selectedManaged, useManaged,
+    messageContextHolder, certOptions, keyOptions,
+    autofillFromSni, clearCertificate, managedOptions, selectedManaged, useManaged,
   } = useTuicCertificate();
   return (
     <div className="vela-basic-fields">
@@ -106,13 +106,10 @@ export function TuicMobileCertificate() {
       <InboundSettingField name="settings.server.private_key" kind="text" technical
         label={t('pages.inbounds.privatekey')} suggestions={keyOptions.map(({ value }) => value)} />
       <div className="vela-protocol-actions">
-        <button type="button" className="vela-protocol-action" disabled={loadingPanelCert} onClick={setCertFromPanel}>
-          {loadingPanelCert ? t('loading') : t('pages.inbounds.setDefaultCert')}
-        </button>
-        <button type="button" className="vela-protocol-action" disabled={loadingPanelCert} onClick={autofillFromSni}>
+        <button type="button" className="vela-protocol-action" onClick={autofillFromSni}>
           {t('pages.inbounds.form.autoFill')}
         </button>
-        <button type="button" className="vela-protocol-action" disabled={loadingPanelCert} onClick={clearCertificate}>
+        <button type="button" className="vela-protocol-action" onClick={clearCertificate}>
           {t('clear')}
         </button>
       </div>

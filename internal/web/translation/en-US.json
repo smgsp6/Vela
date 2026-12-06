@@ -22,6 +22,8 @@
     "certificate": "Panel certificate"
   },
   "velaCertificates": {
+    "loginIP": "Mini App login IP certificate",
+    "loginIPRenewal": "Renewed automatically by the Mini App HTTPS proxy",
     "allServers": "All servers",
     "linkedInbounds": "Linked inbounds",
     "ip": "Public IP certificate",

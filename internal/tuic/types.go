@@ -59,10 +59,12 @@ func (inst Instance) BindTo() string {
 }
 
 func (inst Instance) StructuralFingerprint() string {
+	return inst.listenerFingerprint() + "|" + fingerprintMaterial(inst.Certificate) + "|" + fingerprintMaterial(inst.PrivateKey)
+}
+
+func (inst Instance) listenerFingerprint() string {
 	parts := []string{
 		inst.BindTo(),
-		fingerprintMaterial(inst.Certificate),
-		fingerprintMaterial(inst.PrivateKey),
 		strings.Join(inst.ALPN, ","),
 		strconv.FormatBool(inst.ZeroRTTHandshake),
 		strconv.Itoa(inst.MaxIdleTime),

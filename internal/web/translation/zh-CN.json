@@ -22,6 +22,8 @@
     "certificate": "面板 HTTPS 证书"
   },
   "velaCertificates": {
+    "loginIP": "小程序登录 IP 证书",
+    "loginIPRenewal": "由小程序 HTTPS 入口自动续签",
     "empty": "暂无托管证书",
     "domain": "入站域名",
     "server": "证书所在服务器",

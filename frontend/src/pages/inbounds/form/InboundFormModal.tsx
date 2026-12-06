@@ -120,6 +120,7 @@ import {
 } from './transport';
 import { RealityForm, TlsForm } from './security';
 import { securityPageLabel } from './security/MobileSecurityPanels';
+import { useNodeCertificates } from '@/api/queries/useNodeCertificates';
 import { useSecurityActions } from './useSecurityActions';
 import { useInboundFallbacks } from './useInboundFallbacks';
 import FallbacksCard from './FallbacksCard';
@@ -451,6 +452,13 @@ export default function InboundFormModal({
   const wTotal = (useWatch({ control, name: 'total' }) as number | undefined) ?? 0;
   const wExpiry = (useWatch({ control, name: 'expiryTime' }) as number | undefined) ?? 0;
   const trafficReset = useWatch({ control, name: 'trafficReset' }) ?? 'never';
+  const appliedLoginCertificate = useRef(false);
+  const localTrojanTLS = open && mode === 'add' && !wNodeId && !targetNodeId &&
+    protocol === Protocols.TROJAN && security === 'tls';
+  const certificateInventory = useNodeCertificates(null, localTrojanTLS);
+  const loginCertificate = certificateInventory.data?.find(
+    (cert) => cert.source === 'panel-ip' && cert.state === 'ready' && cert.path,
+  );
   const autoTagRef = useRef(true);
   const lastWrittenTagRef = useRef('');
   const realityWatchDraft = useRef<RealityWatchEntry | null>(null);
@@ -484,7 +492,6 @@ export default function InboundFormModal({
     clearEchCert,
     pinFromCert,
     pinFromRemote,
-    setCertFromPanel,
     clearCertFiles,
     onSecurityChange,
   } = useSecurityActions({
@@ -492,7 +499,6 @@ export default function InboundFormModal({
     setSaving,
     messageApi,
     confirm: confirmSecurityAction,
-    nodeId: typeof wNodeId === 'number' ? wNodeId : null,
     setScanResult,
     setScanning,
   });
@@ -610,6 +616,7 @@ export default function InboundFormModal({
         ? withoutClients(rawInboundToFormValues(dbInbound))
         : buildAddModeValues(targetNodeId);
     methods.reset(initial);
+    appliedLoginCertificate.current = false;
     realityWatchDraft.current = null;
     savedInboundId.current = null;
     setScanResult(null);
@@ -638,6 +645,24 @@ export default function InboundFormModal({
 
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
   }, [open, mode, dbInbound, methods, targetNodeId]);
+
+  useEffect(() => {
+    if (!localTrojanTLS || !loginCertificate?.path || appliedLoginCertificate.current) return;
+    const get = methods.getValues as unknown as (name: string) => unknown;
+    const set = methods.setValue as unknown as (name: string, value: unknown, options?: { shouldDirty: boolean }) => void;
+    const base = 'streamSettings.tlsSettings';
+    const cert = `${base}.certificates.0`;
+    if (get('nodeId') || get('protocol') !== Protocols.TROJAN || get('streamSettings.security') !== 'tls' ||
+        !get(`${cert}.useFile`) || get(`${cert}.certificateFile`) || get(`${cert}.keyFile`) ||
+        get(`${base}.serverName`)) return;
+    appliedLoginCertificate.current = true;
+    const options = { shouldDirty: true };
+    set(`${cert}.certificateFile`, loginCertificate.path, options);
+    set(`${cert}.keyFile`, loginCertificate.path, options);
+    set(`${cert}.oneTimeLoading`, false, options);
+    set(`${base}.serverName`, loginCertificate.domain, options);
+    set(`${base}.rejectUnknownSni`, false, options);
+  }, [localTrojanTLS, loginCertificate, methods]);
 
   useEffect(() => {
     if (!open) return;
@@ -1721,7 +1746,6 @@ export default function InboundFormModal({
         <TlsForm
           navigation={securityNavigation}
           saving={saving}
-          setCertFromPanel={setCertFromPanel}
           clearCertFiles={clearCertFiles}
           pinFromCert={pinFromCert}
           pinFromRemote={pinFromRemote}

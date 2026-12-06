@@ -22,6 +22,7 @@ const renewIPBefore = 72 * time.Hour
 
 const HTTP01 = "http-01"
 const DNS01 = "dns-01"
+const PanelIPSource = "panel-ip"
 
 var label = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
 var zoneID = regexp.MustCompile(`^[a-f0-9]{32}$`)
@@ -33,6 +34,7 @@ type Request struct {
 	Token  string `json:"token"`
 	Method string `json:"method,omitempty"`
 	Action string `json:"action,omitempty"`
+	Source string `json:"source,omitempty"`
 }
 
 type Certificate struct {
@@ -44,6 +46,7 @@ type Certificate struct {
 	Issuer    string               `json:"issuer,omitempty"`
 	UpdatedAt time.Time            `json:"updatedAt,omitzero"`
 	IP        bool                 `json:"ip,omitempty"`
+	Source    string               `json:"source,omitempty"`
 	Inbounds  []CertificateInbound `json:"inbounds,omitempty"`
 }
 
@@ -55,6 +58,7 @@ type credentials struct {
 
 type Store struct {
 	root     string
+	panelIP  string
 	mu       sync.Mutex
 	jobs     map[string]string
 	httpSlot chan struct{}
@@ -62,6 +66,28 @@ type Store struct {
 
 func New(root string) *Store {
 	return &Store{root: root, jobs: make(map[string]string), httpSlot: make(chan struct{}, 1)}
+}
+
+// NewWithPanelIP enables the shared login certificate when the public IP
+// installer explicitly provisions it for this machine.
+func NewWithPanelIP(root, address string) *Store {
+	store := New(root)
+	if ip, ok := common.PublicCertificateIP(address); ok {
+		store.panelIP = ip.String()
+	}
+	return store
+}
+
+func (s *Store) certificatePath(domain, source string) string {
+	switch source {
+	case "":
+		return s.path(domain, "tls.pem")
+	case PanelIPSource:
+		if domain != "" && domain == s.panelIP {
+			return filepath.Join(filepath.Dir(s.root), "panel-ip", filepath.Base(s.root), domain, "tls.pem")
+		}
+	}
+	return ""
 }
 
 func validDomain(domain string) bool {
@@ -100,10 +126,9 @@ func (s *Store) path(domain, name string) string {
 	return filepath.Join(s.root, domain, name)
 }
 
-func (s *Store) fileStatus(domain string) Certificate {
+func fileCertificate(domain, path, source string) Certificate {
 	_, ip := common.PublicCertificateIP(domain)
-	result := Certificate{Domain: domain, State: "pending", IP: ip}
-	path := s.path(domain, "tls.pem")
+	result := Certificate{Domain: domain, State: "pending", IP: ip, Source: source}
 	if pair, err := tls.LoadX509KeyPair(path, path); err == nil {
 		if leaf, err := verifiedLeaf(pair, domain); err == nil {
 			result.ExpiresAt = leaf.NotAfter
@@ -116,11 +141,16 @@ func (s *Store) fileStatus(domain string) Certificate {
 	if !result.ExpiresAt.IsZero() {
 		result.Path = path
 		result.State = "ready"
-		if time.Now().After(result.ExpiresAt) {
+		if !time.Now().Before(result.ExpiresAt) {
 			result.Path = ""
 			result.State = "expired"
 		}
 	}
+	return result
+}
+
+func (s *Store) fileStatus(domain string) Certificate {
+	result := fileCertificate(domain, s.certificatePath(domain, ""), "")
 	if credential, ok := s.credentials(domain); ok {
 		result.Method = credential.Method
 	}
@@ -153,6 +183,9 @@ func verifiedLeaf(pair tls.Certificate, domain string) (*x509.Certificate, error
 
 func (s *Store) List() ([]Certificate, error) {
 	result := []Certificate{}
+	if s.panelIP != "" {
+		result = append(result, fileCertificate(s.panelIP, s.certificatePath(s.panelIP, PanelIPSource), PanelIPSource))
+	}
 	dirs, err := os.ReadDir(s.root)
 	if errors.Is(err, fs.ErrNotExist) {
 		return result, nil
@@ -171,6 +204,9 @@ func (s *Store) List() ([]Certificate, error) {
 // Start queues an ACME order. Successful orders save credentials for renewal.
 // The caller controls the service lifetime independently of the HTTP request.
 func (s *Store) Start(ctx context.Context, req Request) error {
+	if req.Source != "" {
+		return errors.New("证书申请不接受现有证书来源")
+	}
 	name, valid := certificateName(req.Domain)
 	req.Domain = name
 	req.ZoneID = strings.ToLower(strings.TrimSpace(req.ZoneID))

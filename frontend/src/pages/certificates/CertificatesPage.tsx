@@ -72,7 +72,7 @@ function CertificateInventory({ scope }: { scope?: number }) {
   const [requestOpen, setRequestOpen] = useState(false);
   const [method, setMethod] = useState(() => defaultMethod(nodeId));
   const methodId = useId();
-  const [detail, setDetail] = useState<{ domain: string; nodeId: number }>();
+  const [detail, setDetail] = useState<{ domain: string; nodeId: number; source?: string }>();
   const [renewing, setRenewing] = useState(false);
   const [checking, setChecking] = useState(false);
   const [loaded, setLoaded] = useState<LoadedInbound[]>();
@@ -97,7 +97,7 @@ function CertificateInventory({ scope }: { scope?: number }) {
     query.error ? [{ name: visibleServers[index].label, message: query.error.message, retry: query.refetch }] : []);
   const loading = queries.some((query) => query.isLoading);
   const refresh = (target: number) => client.invalidateQueries({ queryKey: ['server', 'nodeCertificates', target] });
-  const selected = detail && inventory.find((certificate) => certificate.domain === detail.domain && certificate.nodeId === detail.nodeId);
+  const selected = detail && inventory.find((certificate) => certificate.domain === detail.domain && certificate.nodeId === detail.nodeId && certificate.source === detail.source);
   const methodHelp = t(method === 'public-ip' ? 'velaCertificates.ipHelp' :
     method === 'http-01' ? 'velaCertificates.httpHelp' : 'pages.certificates.help');
 
@@ -170,7 +170,7 @@ function CertificateInventory({ scope }: { scope?: number }) {
     }
   }
 
-  async function verify(domain: string, target: number) {
+  async function verify(domain: string, target: number, source?: string) {
     if (!secure || !allowed || inFlight.current) return;
     inFlight.current = true;
     setChecking(true);
@@ -178,7 +178,7 @@ function CertificateInventory({ scope }: { scope?: number }) {
     setCheckError('');
     try {
       const response = await HttpUtil.post<LoadedInbound[]>(nodeCertificatesEndpoint(target),
-        { action: 'verify', domain }, { silent: true, headers: { 'Content-Type': 'application/json' } });
+        { action: 'verify', domain, source }, { silent: true, headers: { 'Content-Type': 'application/json' } });
       if (!response?.success || !Array.isArray(response.obj)) {
         throw new Error(response?.msg || t('velaCertificates.verifyFailed'));
       }
@@ -261,16 +261,16 @@ function CertificateInventory({ scope }: { scope?: number }) {
                   <p className="vela-management-note" role="alert">{name} · {message}</p>
                   <ClientMobileEntry icon={<ReloadOutlined />} next={false} onClick={() => void retry()}>{t('refresh')}</ClientMobileEntry>
                 </div>)}
-                {inventory.map(({ domain, nodeId: target, serverName, state, expiresAt, ip }) => (
-                  <ClientMobileEntry key={`${target}:${domain}`} icon={<SafetyCertificateOutlined />}
+                {inventory.map(({ domain, nodeId: target, serverName, state, expiresAt, ip, source }) => (
+                  <ClientMobileEntry key={`${target}:${source ?? 'managed'}:${domain}`} icon={<SafetyCertificateOutlined />}
                     detail={[
                       showAll ? serverName : '',
-                      ip ? t('velaCertificates.ip') : '',
+                      ip ? t(source === 'panel-ip' ? 'velaCertificates.loginIP' : 'velaCertificates.ip') : '',
                       expiresAt ? `${t('pages.certificates.expires')} ${expirationTime.format(new Date(expiresAt))}`
                         : certificateStates.has(state) ? t(`pages.certificates.${state}`) : state,
                     ].filter(Boolean).join(' · ')}
                     onClick={() => {
-                      setDetail({ domain, nodeId: target });
+                      setDetail({ domain, nodeId: target, source });
                       setRenewalMessage(null);
                       setLoaded(undefined);
                       setCheckError('');
@@ -306,7 +306,8 @@ function CertificateInventory({ scope }: { scope?: number }) {
                     {t(selected.method === 'http-01' ? 'velaCertificates.http' : 'velaCertificates.dns')}
                   </ClientMobileValue>}
                   <ClientMobileValue label={t('velaCertificates.automatic')}>
-                    {t(selected.method ? 'velaCertificates.automaticOn' : 'velaCertificates.automaticUnknown')}
+                    {t(selected.source === 'panel-ip' ? 'velaCertificates.loginIPRenewal' :
+                      selected.method ? 'velaCertificates.automaticOn' : 'velaCertificates.automaticUnknown')}
                   </ClientMobileValue>
                 </ClientMobileGroup>
                 {renewalMessage && <p className="vela-management-note"
@@ -319,7 +320,7 @@ function CertificateInventory({ scope }: { scope?: number }) {
                   {!(loaded ?? selected.inbounds)?.length && <p className="vela-management-note" role="status">{t('velaCertificates.noInbound')}</p>}
                   {selected.path && (
                   <ClientMobileEntry next={false} icon={<SafetyCertificateOutlined />} disabled={!secure || renewing || checking}
-                    onClick={() => void verify(selected.domain, selected.nodeId)}>
+                    onClick={() => void verify(selected.domain, selected.nodeId, selected.source)}>
                     {t(checking ? 'velaCertificates.verifying' : 'velaCertificates.verify')}
                   </ClientMobileEntry>
                   )}
@@ -394,12 +395,12 @@ function CertificateInventory({ scope }: { scope?: number }) {
                   <p className="certificate-help">{t('pages.certificates.empty')}</p>
                 )}
                 <ul className="certificate-list">
-                  {inventory.map(({ domain, state, expiresAt, method: validation, nodeId: target, serverName, ip, inbounds }) => (
-                    <li key={`${target}:${domain}`}>
+                  {inventory.map(({ domain, state, expiresAt, method: validation, nodeId: target, serverName, ip, inbounds, source }) => (
+                    <li key={`${target}:${source ?? 'managed'}:${domain}`}>
                       <strong>{domain}</strong>
                       <span>
                         {showAll && `${serverName} · `}
-                        {ip && `${t('velaCertificates.ip')} · `}
+                        {ip && `${t(source === 'panel-ip' ? 'velaCertificates.loginIP' : 'velaCertificates.ip')} · `}
                         {certificateStates.has(state) ? t(`pages.certificates.${state}`) : state}
                         {expiresAt &&
                           ` · ${t('pages.certificates.expires')} ${expirationTime.format(new Date(expiresAt)).replaceAll('-', '.')}`}

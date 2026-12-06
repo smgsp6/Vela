@@ -1,10 +1,13 @@
 package tuic
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -117,6 +120,72 @@ func TestEnsureHotUpdatesUsersWithoutRestart(t *testing.T) {
 	// Verify both users are now in user registry
 	if len(server2.users.users) != 2 {
 		t.Fatalf("expected 2 users in registry, got %d", len(server2.users.users))
+	}
+}
+
+func TestEnsureRotatesCertificateWithoutRestart(t *testing.T) {
+	oldPEM, oldKey := generateTestCert(t)
+	newPEM, newKey := generateTestCert(t)
+	certPath := filepath.Join(t.TempDir(), "cert.pem")
+	keyPath := filepath.Join(t.TempDir(), "key.pem")
+	writePair := func(cert, key []byte) {
+		t.Helper()
+		if err := os.WriteFile(certPath, cert, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(keyPath, key, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writePair(oldPEM, oldKey)
+	inst := Instance{
+		Id: 15, Tag: "tuic-cert-rotation", Listen: "127.0.0.1",
+		Certificate: certPath, PrivateKey: keyPath, AuthenticationTimeout: 15,
+		Clients: []TuicClientSettings{{UUID: "a0000000-0000-0000-0000-000000000001", Password: "p", Email: "e"}},
+	}
+	m := &Manager{servers: map[int]*managed{}, lastStartErr: map[int]string{}}
+	t.Cleanup(m.StopAll)
+	if err := m.Ensure(inst); err != nil {
+		t.Fatal(err)
+	}
+	server := m.servers[inst.Id].server
+	dial := func() *quic.Conn {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		// Isolated fixture certificates are compared byte for byte below.
+		conn, err := quic.DialAddr(ctx, server.packetConn.LocalAddr().String(), &tls.Config{
+			InsecureSkipVerify: true,
+			NextProtos:         []string{"h3"},
+		}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = conn.CloseWithError(0, "") })
+		return conn
+	}
+	before := dial()
+	oldLeaf := before.ConnectionState().TLS.PeerCertificates[0].Raw
+	writePair(newPEM, oldKey)
+	if err := m.Ensure(inst); err == nil {
+		t.Fatal("loaded an invalid key pair")
+	}
+	if current := dial().ConnectionState().TLS.PeerCertificates[0].Raw; !bytes.Equal(current, oldLeaf) {
+		t.Fatal("invalid renewal changed the current certificate")
+	}
+	writePair(newPEM, newKey)
+	if err := m.Ensure(inst); err != nil {
+		t.Fatal(err)
+	}
+	if m.servers[inst.Id].server != server || before.Context().Err() != nil {
+		t.Fatal("certificate renewal replaced the listener or closed the existing connection")
+	}
+	expected, err := tls.X509KeyPair(newPEM, newKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after := dial().ConnectionState().TLS.PeerCertificates[0].Raw; !bytes.Equal(after, expected.Certificate[0]) {
+		t.Fatal("new QUIC connection did not receive the renewed certificate")
 	}
 }
 

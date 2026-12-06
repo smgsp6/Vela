@@ -164,7 +164,7 @@ func NewServer(subLinkProvider service.SubLinkProvider) *Server {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	server := &Server{
-		certificates: nodecert.New(filepath.Join(config.GetDBFolderPath(), "node-certificates")),
+		certificates: nodecert.NewWithPanelIP(filepath.Join(config.GetDBFolderPath(), "node-certificates"), os.Getenv("VELA_PANEL_IP_CERT")),
 		ctx:          ctx,
 		cancel:       cancel,
 	}

@@ -89,17 +89,17 @@ func registerNodeCertificates(g *gin.RouterGroup, ctx context.Context, store *no
 				return
 			}
 			if remote != nil {
-				result, err := remote.VerifyNodeCertificate(c.Request.Context(), req.Domain)
+				result, err := remote.VerifyNodeCertificate(c.Request.Context(), req.Domain, req.Source)
 				if err != nil {
 					err = errors.New("无法核对远端入站证书，请检查节点版本及连接")
 				}
 				jsonObj(c, result, err)
 				return
 			}
-			result, err := store.CheckLoaded(c.Request.Context(), req.Domain)
+			result, err := store.CheckLoaded(c.Request.Context(), req.Domain, req.Source)
 			jsonObj(c, result, err)
 		case "renew":
-			if req.Method != "" || req.ZoneID != "" || req.Token != "" {
+			if req.Source != "" || req.Method != "" || req.ZoneID != "" || req.Token != "" {
 				jsonObj(c, nil, errors.New("续签使用已保存的验证方式"))
 				return
 			}

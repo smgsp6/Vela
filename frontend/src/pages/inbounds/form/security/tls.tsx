@@ -48,7 +48,6 @@ const CERT_LINES_TRANSFORM = {
 interface TlsFormProps {
   navigation?: SecurityNavigation;
   saving: boolean;
-  setCertFromPanel: (certName: number) => void;
   clearCertFiles: (certName: number) => void;
   pinFromCert: () => void;
   pinFromRemote: () => void;
@@ -62,7 +61,6 @@ interface CertRowProps {
   total: number;
   saving: boolean;
   onRemove: () => void;
-  setCertFromPanel: (certName: number) => void;
   clearCertFiles: (certName: number) => void;
 }
 
@@ -72,7 +70,6 @@ function CertRow({
   total,
   saving,
   onRemove,
-  setCertFromPanel,
   clearCertFiles,
 }: CertRowProps) {
   const { t } = useTranslation();
@@ -94,18 +91,20 @@ function CertRow({
     typeof nodeId === 'number' ? nodeId : null,
     !!useFile,
   );
-  const ready = certificatesQuery.data?.flatMap(({ domain, path, ip }) =>
-    path ? [{ domain, path, ip }] : [],
+  const ready = certificatesQuery.data?.flatMap(({ domain, path, ip, source }) =>
+    path ? [{ domain, path, ip, label: ip
+      ? `${domain} · ${t(source === 'panel-ip' ? 'velaCertificates.loginIP' : 'velaCertificates.ip')}`
+      : domain }] : [],
   ) ?? [];
   const certificateFile = useWatch({ control, name: `${certPath}.certificateFile` });
-  const selectedManaged = ready?.find((cert) => cert.path === certificateFile)?.domain;
-  const useManagedCertificate = (domain: string) => {
-    const cert = ready?.find((entry) => entry.domain === domain);
+  const selectedManaged = ready.find((cert) => cert.path === certificateFile)?.path;
+  const useManagedCertificate = (path: string) => {
+    const cert = ready.find((entry) => entry.path === path);
     if (!cert?.path) return;
     setValue(`${certPath}.certificateFile`, cert.path, { shouldDirty: true });
     setValue(`${certPath}.keyFile`, cert.path, { shouldDirty: true });
     setValue(`${certPath}.oneTimeLoading`, false, { shouldDirty: true });
-    setValue('streamSettings.tlsSettings.serverName', domain, { shouldDirty: true });
+    setValue('streamSettings.tlsSettings.serverName', cert.domain, { shouldDirty: true });
     if (cert.ip) setValue('streamSettings.tlsSettings.rejectUnknownSni', false, { shouldDirty: true });
   };
   if (mobile) {
@@ -144,7 +143,7 @@ function CertRow({
                   <select id={managedCertId} value={selectedManaged ?? ''} onChange={(event) =>
                     useManagedCertificate(event.currentTarget.value)}>
                     <option value="" disabled>{t('pages.certificates.select')}</option>
-                    {ready.map(({ domain, ip }) => <option key={domain} value={domain}>{ip ? `${domain} · ${t('velaCertificates.ip')}` : domain}</option>)}
+                    {ready.map(({ path, label }) => <option key={path} value={path}>{label}</option>)}
                   </select>
                   <DownOutlined aria-hidden />
                 </div>
@@ -167,9 +166,9 @@ function CertRow({
               <div id={pathsId} role="status" className="vela-basic-detail-note">
                 {ready.length > 0 ? (
                   <dl className="vela-cert-paths">
-                    {ready.map(({ domain, path }) => (
-                      <div key={domain}>
-                        <dt>{domain}</dt>
+                    {ready.map(({ label, path }) => (
+                      <div key={path}>
+                        <dt>{label}</dt>
                         <dd><code>{path}</code></dd>
                       </div>
                     ))}
@@ -231,16 +230,13 @@ function CertRow({
                 id={managedCertId}
                 value={selectedManaged}
                 placeholder={t('pages.certificates.select')}
-                options={ready.map((cert) => ({ value: cert.domain, label: cert.ip ? `${cert.domain} · ${t('velaCertificates.ip')}` : cert.domain }))}
+                options={ready.map(({ path, label }) => ({ value: path, label }))}
                 onChange={useManagedCertificate}
               />
             </Form.Item>
           )}
           <Form.Item className="vela-inbound-inline-actions" label=" ">
             <Space>
-              <Button type="primary" loading={saving} onClick={() => setCertFromPanel(index)}>
-                {t('pages.inbounds.setDefaultCert')}
-              </Button>
               <Button danger onClick={() => clearCertFiles(index)}>
                 {t('clear')}
               </Button>
@@ -514,7 +510,6 @@ function MobilePeerFields({ saving, pinFromCert, pinFromRemote }: Pick<
 export default function TlsForm({
   navigation,
   saving,
-  setCertFromPanel,
   clearCertFiles,
   pinFromCert,
   pinFromRemote,
@@ -659,7 +654,6 @@ export default function TlsForm({
       total={fields.length}
       saving={saving}
       onRemove={() => remove(idx)}
-      setCertFromPanel={setCertFromPanel}
       clearCertFiles={clearCertFiles}
     />
   ));

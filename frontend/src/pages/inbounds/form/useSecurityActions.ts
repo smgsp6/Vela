@@ -15,12 +15,6 @@ interface UseSecurityActionsArgs {
   setSaving: Dispatch<SetStateAction<boolean>>;
   messageApi: MessageInstance;
   confirm: (options: InboundConfirmation) => void;
-  /*
-   * Node the inbound is deployed to (null = central panel). "Set Cert from
-   * Panel" must read the node's own cert paths for a node-assigned inbound —
-   * the central panel's paths don't exist on the node. See issue #4854.
-   */
-  nodeId: number | null;
   setScanResult: Dispatch<SetStateAction<RealityScanResult | null>>;
   setScanning: Dispatch<SetStateAction<boolean>>;
 }
@@ -36,7 +30,6 @@ export function useSecurityActions({
   setSaving,
   messageApi,
   confirm,
-  nodeId,
   setScanResult,
   setScanning,
 }: UseSecurityActionsArgs) {
@@ -303,36 +296,6 @@ export function useSecurityActions({
     }
   };
 
-  const setCertFromPanel = async (certName: number) => {
-    setSaving(true);
-    try {
-      /*
-       * Node-assigned inbounds run on the node, so their cert files must be the
-       * node's own paths (fetched through the central panel), not this panel's.
-       */
-      const msg =
-        typeof nodeId === 'number'
-          ? await HttpUtil.get(`/panel/api/nodes/webCert/${nodeId}`, undefined, { silent: true })
-          : await HttpUtil.post('/panel/api/setting/all', undefined, { silent: true });
-      if (!msg?.success) {
-        messageApi.warning(msg?.msg || t('pages.inbounds.setDefaultCertEmpty'));
-        return;
-      }
-      const obj = msg.obj as { webCertFile?: string; webKeyFile?: string };
-      if (!obj?.webCertFile && !obj?.webKeyFile) {
-        messageApi.warning(t('pages.inbounds.setDefaultCertEmpty'));
-        return;
-      }
-      setValue(
-        `streamSettings.tlsSettings.certificates.${certName}.certificateFile`,
-        obj.webCertFile ?? '',
-      );
-      setValue(`streamSettings.tlsSettings.certificates.${certName}.keyFile`, obj.webKeyFile ?? '');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const clearCertFiles = (certName: number) => {
     setValue(`streamSettings.tlsSettings.certificates.${certName}.certificateFile`, '');
     setValue(`streamSettings.tlsSettings.certificates.${certName}.keyFile`, '');
@@ -392,7 +355,6 @@ export function useSecurityActions({
     clearEchCert,
     pinFromCert,
     pinFromRemote,
-    setCertFromPanel,
     clearCertFiles,
     onSecurityChange,
   };
