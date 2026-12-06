@@ -12,6 +12,7 @@ import socket
 import ssl
 import sys
 import tempfile
+import time
 
 
 PACKAGE = Path(__file__).resolve().parent
@@ -28,7 +29,9 @@ installer = load_sibling("vela-install")
 maintenance = load_sibling("vela-maintain")
 PANEL_UNIT = "x-ui.service"
 SYNC = "vela-panel-ip-sync"
-CADDY = installer.CADDY_CONFIG_DIR / "Caddyfile"
+CADDY = Path("/etc/vela-caddy/Caddyfile")
+CADDY_BINARY = Path("/usr/local/bin/vela-caddy")
+CADDY_UNIT = "vela-caddy.service"
 BINARY = installer.PANEL_DIR / "x-ui"
 MARKER = installer.PANEL_CONFIG / "installed.json"
 DROPINS = installer.UNIT_DIR / f"{PANEL_UNIT}.d"
@@ -36,6 +39,12 @@ COPY = installer.PANEL_DIR / f"{SYNC}.py"
 OWNED_FILES = (COPY, DROPINS / "60-vela-panel-ip.conf",
                installer.UNIT_DIR / f"{SYNC}.service", installer.UNIT_DIR / f"{SYNC}.timer")
 
+
+LEGACY_CADDY_HTTP = b"""http:// {
+    reverse_proxy /.well-known/acme-challenge/* 127.0.0.1:8053
+    respond 404
+}
+"""
 
 CADDY_ACME_FALLBACK = b"""http:// {
     handle /.well-known/acme-challenge/* {
@@ -49,8 +58,20 @@ CADDY_ACME_FALLBACK = b"""http:// {
 
 
 def upgrade_caddy_config(host, origin):
-    fixed = installer.caddy_config(host, origin, public_ip=True)
-    legacy = fixed.replace(installer.caddy_ip_http_config(host), installer.LEGACY_CADDY_HTTP, 1)
+    known = installer.caddy_config(host, origin, public_ip=True)
+    if known.count(LEGACY_CADDY_HTTP) != 1:
+        raise installer.SetupError("旧测试版的 Caddy 模板无法核对。")
+    legacy = known.replace(b"    admin off\n", f"    admin off\n    default_sni {host.strip('[]')}\n".encode(), 1)
+    ip_http = f"""http://{host} {{
+    handle /.well-known/acme-challenge/* {{
+        reverse_proxy 127.0.0.1:8053
+    }}
+    handle {{
+        redir https://{host}{{uri}} 308
+    }}
+}}
+""".encode()
+    fixed = legacy.replace(LEGACY_CADDY_HTTP, ip_http, 1)
     return fixed + b"\n" + CADDY_ACME_FALLBACK, (legacy, fixed)
 
 
@@ -65,6 +86,17 @@ def regular(path, owner=0):
 
 
 def local_https(address, path):
+    deadline = time.monotonic() + 20
+    while True:
+        try:
+            return check_https(address, path)
+        except (OSError, installer.SetupError):
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(1)
+
+
+def check_https(address, path):
     with socket.create_connection(("127.0.0.1", 443), timeout=5) as conn:
         with ssl.create_default_context().wrap_socket(conn, server_hostname=address) as tls:
             host = f"[{address}]" if ":" in address else address
@@ -93,7 +125,7 @@ def caddy_credentials(address):
 def sync_assets(address, certificate, key, destination):
     service = f"""[Unit]
 Description=Sync Vela login IP certificate to local inbounds
-After={installer.CADDY_UNIT}
+After={CADDY_UNIT}
 
 [Service]
 Type=oneshot
@@ -144,7 +176,7 @@ def restore(backup, address, selection):
         systemctl("daemon-reload")
         systemctl("reset-failed", PANEL_UNIT)
         systemctl("start", PANEL_UNIT)
-        systemctl("restart", installer.CADDY_UNIT)
+        systemctl("restart", CADDY_UNIT)
     installer.wait_for_local_panel(argparse.Namespace(**selection))
     local_https(address, selection["path"])
 
@@ -207,7 +239,7 @@ def upgrade(binary_sha):
     with tempfile.TemporaryDirectory(prefix="vela-ip-caddy-") as directory:
         file = Path(directory) / "Caddyfile"
         file.write_bytes(updated)
-        installer.command(str(installer.CADDY_BINARY), "adapt", "--config", str(file), "--adapter", "caddyfile")
+        installer.command(str(CADDY_BINARY), "adapt", "--config", str(file), "--adapter", "caddyfile")
     for folder in reversed(destination.parents):
         if folder in (installer.PANEL_DATA / "panel-ip", destination.parent):
             create_state(folder, account)
@@ -240,7 +272,7 @@ def upgrade(binary_sha):
         installer.write_file(CADDY, updated, 0o644)
         systemctl("daemon-reload")
         systemctl("start", PANEL_UNIT)
-        systemctl("restart", installer.CADDY_UNIT)
+        systemctl("restart", CADDY_UNIT)
         installer.wait_for_local_panel(argparse.Namespace(**selection))
         local_https(address, path)
         systemctl("enable", "--now", f"{SYNC}.timer")
