@@ -23,11 +23,11 @@ jobs:
           node-version: '26.10.0'
           package-manager-cache: false
       - name: Verify release files and unpack corresponding source
-        working-directory: app60-upgrade/ui-r1
+        working-directory: app60-upgrade/ui-r2
         run: |
           set -euo pipefail
-          sha256sum --strict -c vela-app60-r1-linux-amd64.sh.sha256 vela-app60-r1-corresponding-source.tar.gz.sha256
-          tar -xzf vela-app60-r1-corresponding-source.tar.gz -C "$RUNNER_TEMP"
+          sha256sum --strict -c vela-app60-r2-linux-amd64.sh.sha256 vela-app60-r2-corresponding-source.tar.gz.sha256
+          tar -xzf vela-app60-r2-corresponding-source.tar.gz -C "$RUNNER_TEMP"
       - name: Build and test archived Vela frontend
         run: |
           set -euo pipefail
