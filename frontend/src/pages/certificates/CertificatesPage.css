@@ -97,7 +97,7 @@
 
 .vela-certificate-method-options {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   min-block-size: var(--vela-field-height);
   border-radius: var(--vela-field-radius);
   background: var(--vi-raised);
@@ -114,8 +114,15 @@
   padding: 4px 6px;
   border-radius: var(--vela-field-radius);
   text-align: center;
-  overflow-wrap: anywhere;
+  font-size: 15px;
   touch-action: manipulation;
+}
+
+.vela-certificate-method-options > label > span:first-of-type {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .vela-certificate-method-options input {

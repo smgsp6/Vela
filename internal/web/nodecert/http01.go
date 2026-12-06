@@ -22,7 +22,11 @@ func challengeHandler(domain, path, response string) http.HandlerFunc {
 		if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
 			host = host[1 : len(host)-1]
 		}
-		if r.Method != http.MethodGet || !strings.EqualFold(host, domain) || r.URL.EscapedPath() != path {
+		matches := strings.EqualFold(host, domain)
+		if ip := net.ParseIP(domain); ip != nil {
+			matches = ip.Equal(net.ParseIP(host))
+		}
+		if r.Method != http.MethodGet || !matches || r.URL.EscapedPath() != path {
 			http.NotFound(w, r)
 			return
 		}

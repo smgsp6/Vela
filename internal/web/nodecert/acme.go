@@ -90,7 +90,18 @@ func (s *Store) issue(ctx context.Context, domain string, dns credentials) error
 
 func (s *Store) authorize(ctx context.Context, client *acme.Client, authURL, domain, identifierType string, dns credentials) error {
 	auth, err := client.GetAuthorization(ctx, authURL)
-	if err != nil || auth.Identifier.Type != identifierType || auth.Identifier.Value != domain {
+	if err != nil || auth.Identifier.Type != identifierType {
+		return errors.New("无法读取证书验证信息")
+	}
+	name := auth.Identifier.Value
+	if identifierType == "ip" {
+		address, ok := common.PublicCertificateIP(name)
+		if !ok {
+			return errors.New("无法读取证书验证信息")
+		}
+		name = address.String()
+	}
+	if name != domain {
 		return errors.New("无法读取证书验证信息")
 	}
 	if auth.Status == acme.StatusValid {

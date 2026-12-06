@@ -642,7 +642,7 @@ try {
         return [x, width, height];
       }));
       assert.equal(dimensions.length, 4);
-      assert.ok(dimensions.every((size) => size.join(',') === dimensions[0].join(',')));
+      assert.ok(dimensions.every((size) => size.join(',') === dimensions[0].join(',')), JSON.stringify(dimensions));
       assert.equal(dimensions[0][2], 44);
       assert.deepEqual(await mobileEditorChrome(request), connectChrome);
       await checkMobileFooterActions(request);
