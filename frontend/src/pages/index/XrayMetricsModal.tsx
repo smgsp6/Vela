@@ -14,6 +14,7 @@ import {
 import { HttpUtil, Msg, SizeFormatter } from '@/utils';
 import { Sparkline } from '@/components/viz';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import OverviewDialogFooter from './OverviewDialogFooter';
 import './XrayMetricsModal.css';
 
 const OBS_KEY = 'xrObs';
@@ -297,7 +298,8 @@ export default function XrayMetricsModal({ open, onClose }: XrayMetricsModalProp
   return (
     <Modal
       open={open}
-      footer={null}
+      closable={!isMobile}
+      footer={isMobile ? <OverviewDialogFooter onBack={onClose} /> : null}
       width={isMobile ? '95vw' : 900}
       onCancel={onClose}
       title={

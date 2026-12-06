@@ -8,7 +8,6 @@ import {
   CheckCircleFilled,
   ClockCircleOutlined,
   CloseCircleFilled,
-  CloseOutlined,
   CloudServerOutlined,
   ClusterOutlined,
   CodeOutlined,
@@ -37,11 +36,14 @@ import { ClipboardManager, HttpUtil, SizeFormatter } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
 import { useInboundOptions } from '@/api/queries/useInboundOptions';
 import { useAllSettings } from '@/api/queries/useAllSettings';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { MENU_VISIBILITY_PATH, useMenuVisibility } from '@/hooks/useMenuVisibility';
 import { themeModeKey, useTheme } from '@/hooks/useTheme';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
 import type { ClientRecord, InboundOption } from '@/schemas/client';
+import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
+import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import { commandPaletteStore, useCommandPalette } from './useCommandPalette';
 import './CommandPalette.css';
 
@@ -114,6 +116,7 @@ export default function CommandPalette() {
 
   useEffect(() => {
     function handleGlobalKeyDown(e: KeyboardEvent) {
+      if (e.isComposing) return;
       const isK = e.code === 'KeyK' || e.key === 'k' || e.key === 'K';
       if ((e.metaKey || e.ctrlKey) && isK) {
         e.preventDefault();
@@ -124,6 +127,11 @@ export default function CommandPalette() {
         }
       } else if (e.key === 'Escape' && isOpen) {
         e.preventDefault();
+        e.stopPropagation();
+        if (isMobile && dismissMobileKeyboard()) {
+          requestTelegramHideKeyboard();
+          return;
+        }
         close();
       }
     }
@@ -132,7 +140,7 @@ export default function CommandPalette() {
     return () => {
       window.removeEventListener('keydown', handleGlobalKeyDown, { capture: true });
     };
-  }, [isOpen, close]);
+  }, [isOpen, close, isMobile]);
 
   const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
   if (isOpen !== prevIsOpen) {
@@ -364,7 +372,7 @@ export default function CommandPalette() {
       });
     });
 
-    const pages = PANEL_ROUTES.filter(({ path }) => isEntryVisible(path)).map((route) => ({
+    const pages = PANEL_ROUTES.filter(({ path, desktopOnly }) => isEntryVisible(path) && !(isMobile && desktopOnly)).map((route) => ({
       path: route.path,
       title: t(route.titleKey),
       keywords: PALETTE_KEYWORDS[route.path] ?? [],
@@ -621,6 +629,7 @@ export default function CommandPalette() {
   }, [clampedActiveIndex]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       setActiveIndex((prev) => (items.length ? (prev + 1) % items.length : 0));
@@ -640,6 +649,122 @@ export default function CommandPalette() {
   let lastCategory = '';
   const themeModeClass = isUltra ? 'ultra' : isDark ? 'dark' : 'light';
 
+  const searchField = (
+    <>
+      {isClientSearching ? (
+        <LoadingOutlined aria-hidden className="command-palette-search-icon spinning" />
+      ) : (
+        <SearchOutlined aria-hidden className="command-palette-search-icon" />
+      )}
+      <input
+        ref={inputRef}
+        className="command-palette-input"
+        type="text"
+        aria-label={t('search')}
+        placeholder={t(isMobile ? 'commandPalette.mobilePlaceholder' : 'commandPalette.placeholder')}
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+        }}
+        onKeyDown={handleKeyDown}
+      />
+    </>
+  );
+
+  const results = (
+    <div ref={listRef}>
+      {!isClientSearching && items.length === 0 && (
+        <div className="command-palette-empty">{t('noData')}</div>
+      )}
+
+      {items.map((item, index) => {
+        const isFirstOfCategory = item.category !== lastCategory;
+        lastCategory = item.category;
+
+        const categoryLabel =
+          item.category === 'clients'
+            ? t('menu.clients')
+            : item.category === 'inbounds'
+              ? t('menu.inbounds')
+              : item.category === 'navigation'
+                ? t('commandPalette.navigation')
+                : item.category === 'settings'
+                  ? t('commandPalette.settings') || t('menu.settings')
+                  : t('commandPalette.actions');
+
+        return (
+          <div key={item.id} className="command-palette-group">
+            {isFirstOfCategory && (
+              <div className="command-palette-group-title">{categoryLabel}</div>
+            )}
+            <div
+              role="button"
+              tabIndex={0}
+              className={`command-palette-item ${index === clampedActiveIndex ? 'active' : ''}`}
+              data-index={index}
+              onClick={() => item.action()}
+              onKeyDown={(e) => {
+                // Enter on the nested copy button must activate that
+                // button, not the row it sits in.
+                if (e.target === e.currentTarget) activateOnKey(() => item.action())(e);
+              }}
+              onMouseEnter={() => setActiveIndex(index)}
+            >
+              <div className="command-palette-item-main">
+                <span className="command-palette-item-icon">{item.icon}</span>
+                <div className="command-palette-item-content">
+                  <span className="command-palette-item-title">{item.title}</span>
+                  {item.subtitle && (
+                    <span className="command-palette-item-subtitle">{item.subtitle}</span>
+                  )}
+                </div>
+              </div>
+
+              <div className="command-palette-item-actions">
+                {item.tag}
+                {item.secondaryAction && (
+                  <Tooltip
+                    title={item.secondaryAction.label}
+                    placement="top"
+                    zIndex={2500}
+                    rootClassName="command-palette-tooltip"
+                  >
+                    <button
+                      type="button"
+                      className="command-palette-action-btn"
+                      onClick={item.secondaryAction.execute}
+                      aria-label={item.secondaryAction.label}
+                    >
+                      {item.secondaryAction.icon}
+                    </button>
+                  </Tooltip>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  if (isMobile) {
+    return (
+      <ConfigProvider theme={antdThemeConfig}>
+        {messageContextHolder}
+        <MobilePanelSurface
+          mode="screen"
+          className="vela-global-search vela-management-task"
+          title={t('search')}
+          backLabel={t('appearance.back', { defaultValue: 'Back' })}
+          onClose={close}
+          navigation={<div className="vela-global-search-field">{searchField}</div>}
+        >
+          {results}
+        </MobilePanelSurface>
+      </ConfigProvider>
+    );
+  }
+
   return (
     <ConfigProvider theme={antdThemeConfig}>
       {messageContextHolder}
@@ -656,106 +781,9 @@ export default function CommandPalette() {
           aria-modal="true"
           aria-label={t('commandPalette.title')}
         >
-          <div className="command-palette-header">
-            {isClientSearching ? (
-              <LoadingOutlined aria-hidden className="command-palette-search-icon spinning" />
-            ) : (
-              <SearchOutlined aria-hidden className="command-palette-search-icon" />
-            )}
-            <input
-              ref={inputRef}
-              className="command-palette-input"
-              type="text"
-              placeholder={t('commandPalette.placeholder')}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-              }}
-              onKeyDown={handleKeyDown}
-            />
-            <button
-              type="button"
-              className="command-palette-dismiss"
-              aria-label={t('close')}
-              onClick={close}
-            >
-              <CloseOutlined aria-hidden />
-            </button>
-          </div>
+          <div className="command-palette-header">{searchField}</div>
 
-          <div className="command-palette-body" ref={listRef}>
-            {!isClientSearching && items.length === 0 && (
-              <div className="command-palette-empty">{t('noData')}</div>
-            )}
-
-            {items.map((item, index) => {
-              const isFirstOfCategory = item.category !== lastCategory;
-              lastCategory = item.category;
-
-              const categoryLabel =
-                item.category === 'clients'
-                  ? t('menu.clients')
-                  : item.category === 'inbounds'
-                    ? t('menu.inbounds')
-                    : item.category === 'navigation'
-                      ? t('commandPalette.navigation')
-                      : item.category === 'settings'
-                        ? t('commandPalette.settings') || t('menu.settings')
-                        : t('commandPalette.actions');
-
-              return (
-                <div key={item.id} className="command-palette-group">
-                  {isFirstOfCategory && (
-                    <div className="command-palette-group-title">{categoryLabel}</div>
-                  )}
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    className={`command-palette-item ${index === clampedActiveIndex ? 'active' : ''}`}
-                    data-index={index}
-                    onClick={() => item.action()}
-                    onKeyDown={(e) => {
-                      // Enter on the nested copy button must activate that
-                      // button, not the row it sits in.
-                      if (e.target === e.currentTarget) activateOnKey(() => item.action())(e);
-                    }}
-                    onMouseEnter={() => setActiveIndex(index)}
-                  >
-                    <div className="command-palette-item-main">
-                      <span className="command-palette-item-icon">{item.icon}</span>
-                      <div className="command-palette-item-content">
-                        <span className="command-palette-item-title">{item.title}</span>
-                        {item.subtitle && (
-                          <span className="command-palette-item-subtitle">{item.subtitle}</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="command-palette-item-actions">
-                      {item.tag}
-                      {item.secondaryAction && (
-                        <Tooltip
-                          title={item.secondaryAction.label}
-                          placement="top"
-                          zIndex={2500}
-                          rootClassName="command-palette-tooltip"
-                        >
-                          <button
-                            type="button"
-                            className="command-palette-action-btn"
-                            onClick={item.secondaryAction.execute}
-                            aria-label={item.secondaryAction.label}
-                          >
-                            {item.secondaryAction.icon}
-                          </button>
-                        </Tooltip>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <div className="command-palette-body">{results}</div>
 
           <div className="command-palette-footer">
             <div className="command-palette-kbd-group">

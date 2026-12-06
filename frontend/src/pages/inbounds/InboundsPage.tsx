@@ -16,7 +16,7 @@ import {
   message,
 } from 'antd';
 
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 
 import { setMessageInstance } from '@/utils/messageBus';
 import {
@@ -50,9 +50,12 @@ import type { TextModalTab } from '@/components/feedback/TextModal';
 const PromptModal = lazy(() => import('@/components/feedback/PromptModal'));
 
 import { useInbounds } from './useInbounds';
+import ServerScopeHeading from '@/components/ServerScopeHeading';
+import { readServerId } from '@/routes/serverScope';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
 import MobilePanelSurface, { MobilePanelPageContext, MobilePanelPageHost } from '@/components/MobilePanelSurface';
 import InboundMobileSummary from './InboundMobileSummary';
+import InboundMobileIdentity from './InboundMobileIdentity';
 import InboundMobileFailure from './InboundMobileFailure';
 import { InboundList } from './list';
 import { isInboundMultiUser } from './list/helpers';
@@ -87,9 +90,17 @@ type InboundTask = 'operations' | 'batch' | 'record-actions' | 'record-share' | 
 
 interface EditNavigation {
   fromList?: boolean;
+  serverScope?: number;
   fromSettings?: boolean;
   fromDetail?: boolean;
   fromRecord?: 'list' | 'direct';
+}
+
+function inboundFormSearch(serverScope?: number, field?: string) {
+  const params = new URLSearchParams();
+  if (serverScope !== undefined) params.set('server', String(serverScope));
+  if (field) params.set('field', field);
+  return params.toString();
 }
 
 function InboundSubpage({ task, children }: { task?: string; children: ReactNode }) {
@@ -148,6 +159,8 @@ export default function InboundsPage() {
     : '';
   const editBase = creating ? '/inbounds/new' : `/inbounds/${editId}/edit`;
   const editHistory = navigationState as EditNavigation | null;
+  const serverScope = readServerId(new URLSearchParams(search).get('server')) ?? editHistory?.serverScope;
+  const scoped = serverScope !== undefined;
   const listViewport = useRef<HTMLElement>(null);
   const listOffset = useRef<number | null>(null);
   const subpageEntry = useRef<string | null>(null);
@@ -171,12 +184,12 @@ export default function InboundsPage() {
   const {
     fetched,
     fetchError,
-    dbInbounds,
+    dbInbounds: allInbounds,
     clientCount,
     onlineClients,
     lastOnlineMap,
     inboundSpeed,
-    totals,
+    totals: allTotals,
     expireDiff,
     trafficDiff,
     pageSize,
@@ -188,6 +201,14 @@ export default function InboundsPage() {
     applyTrafficEvent,
     applyClientStatsEvent,
   } = useInbounds();
+  const dbInbounds = useMemo(() => scoped
+    ? allInbounds.filter((inbound) => (inbound.nodeId ?? 0) === serverScope)
+    : allInbounds, [allInbounds, scoped, serverScope]);
+  const totals = useMemo(() => scoped
+    ? dbInbounds.reduce(({ up, down }, inbound) => ({
+      up: up + (inbound.up || 0), down: down + (inbound.down || 0),
+    }), { up: 0, down: 0 })
+    : allTotals, [allTotals, dbInbounds, scoped]);
   const rowActionsRecord = rowActionsId ? dbInbounds.find(({ id }) => id === rowActionsId) : undefined;
   const pendingEnableIds = useRef(new Set<number>());
   const [enablePending, setEnablePending] = useState(() => new Map<number, boolean>());
@@ -239,6 +260,8 @@ export default function InboundsPage() {
     for (const n of nodesList || []) map.set(n.id, n);
     return map;
   }, [nodesList]);
+  const scopedNode = serverScope === undefined ? undefined : nodesById.get(serverScope);
+  const canAddHere = !scoped || serverScope === 0 || Boolean(scopedNode?.enable && !scopedNode.transitive);
 
   const hasActiveNode = useMemo(
     () => (nodesList || []).some((n) => n.enable && n.status === 'online'),
@@ -305,14 +328,15 @@ export default function InboundsPage() {
     if (editHistory?.fromList) {
       void navigate(editHistory.fromSettings ? -2 : -1);
     } else {
-      void navigate('/inbounds', { replace: true });
+      void navigate({ pathname: '/inbounds', search: inboundFormSearch(serverScope) }, { replace: true });
     }
   }
 
   function goToEditSection(section: string, detail?: string) {
     if (!section) {
       if (editHistory?.fromSettings) void navigate(-1);
-      else void navigate(editBase, { replace: true, state: { fromList: editHistory?.fromList } });
+      else void navigate({ pathname: editBase, search: inboundFormSearch(serverScope) },
+        { replace: true, state: { fromList: editHistory?.fromList, serverScope } });
       return;
     }
     if (section === editSection && detail) {
@@ -321,11 +345,12 @@ export default function InboundsPage() {
     }
     void navigate({
       pathname: `${editBase}/${section}`,
-      search: detail ? new URLSearchParams({ field: detail }).toString() : '',
+      search: inboundFormSearch(serverScope, detail),
     }, {
       replace: Boolean(editSection),
       state: {
         fromList: editHistory?.fromList,
+        serverScope,
         fromSettings: !editSection || editHistory?.fromSettings,
       } satisfies EditNavigation,
     });
@@ -338,7 +363,7 @@ export default function InboundsPage() {
     }
     void navigate({
       pathname: `${editBase}/${editSection}`,
-      search: detail ? new URLSearchParams({ field: detail }).toString() : '',
+      search: inboundFormSearch(serverScope, detail),
     }, {
       replace: Boolean(editDetail),
       state: {
@@ -351,23 +376,29 @@ export default function InboundsPage() {
   const openTaskPage = useCallback((task: InboundTask, inboundId?: number) => {
     if (!isMobile) return;
     if (!taskPage) listOffset.current = listViewport.current?.scrollTop ?? null;
+    const search = new URLSearchParams(inboundFormSearch(serverScope));
+    if (inboundId !== undefined) search.set('id', String(inboundId));
     void navigate({
       pathname: `/inbounds/actions/${task}`,
-      search: inboundId === undefined ? '' : new URLSearchParams({ id: String(inboundId) }).toString(),
+      search: search.toString(),
     }, {
       state: {
         fromList: true,
+        serverScope,
         fromRecord: showingRowActions ? (editHistory?.fromList ? 'list' : 'direct') : undefined,
       } satisfies EditNavigation,
     });
-  }, [editHistory?.fromList, isMobile, navigate, showingRowActions, taskPage]);
+  }, [editHistory?.fromList, isMobile, navigate, serverScope, showingRowActions, taskPage]);
 
   const closeTaskPage = useCallback(() => {
     if (!taskPage || subpageEntry.current !== entryKey) return;
     subpageEntry.current = null;
     if (editHistory?.fromList) void navigate(-1);
-    else void navigate(batchPage ? '/inbounds/actions/operations' : '/inbounds', { replace: true });
-  }, [batchPage, editHistory?.fromList, entryKey, navigate, taskPage]);
+    else void navigate({
+      pathname: batchPage ? '/inbounds/actions/operations' : '/inbounds',
+      search: inboundFormSearch(serverScope),
+    }, { replace: true });
+  }, [batchPage, editHistory?.fromList, entryKey, navigate, serverScope, taskPage]);
 
   useEffect(() => {
     if (batchPage && fetched && !fetchError && !hasInbounds) closeTaskPage();
@@ -656,15 +687,17 @@ export default function InboundsPage() {
 
   const exportAllLinks = useCallback(async () => {
     const action = ++actionGeneration.current;
-    const msg = await HttpUtil.get('/panel/api/inbounds/allLinks');
+    const msg = await HttpUtil.get('/panel/api/inbounds/allLinks',
+      serverScope === undefined ? undefined : { server: serverScope });
     if (isMobile && action !== actionGeneration.current) return;
-    const links = msg?.success && Array.isArray(msg.obj) ? (msg.obj as string[]) : [];
+    if (!msg?.success) return;
+    const links = Array.isArray(msg.obj) ? (msg.obj as string[]) : [];
     openText({
       title: t('pages.inbounds.exportAllLinksTitle'),
       content: links.join('\r\n'),
       fileName: t('pages.inbounds.exportAllLinksFileName'),
     });
-  }, [isMobile, openText, t]);
+  }, [isMobile, openText, serverScope, t]);
 
   const exportAllSubs = useCallback(async () => {
     const action = ++actionGeneration.current;
@@ -709,16 +742,18 @@ export default function InboundsPage() {
   }, [isMobile, openPrompt, refresh, t]);
 
   const onAddInbound = useCallback(() => {
+    if (!canAddHere) return;
     setFormDbInbound(null);
     if (isMobile) {
       setEditNotice('');
       listOffset.current = listViewport.current?.scrollTop ?? null;
-      void navigate('/inbounds/new', { state: { fromList: true } });
+      void navigate({ pathname: '/inbounds/new', search: inboundFormSearch(serverScope) },
+        { state: { fromList: true, serverScope } satisfies EditNavigation });
     } else {
       setFormMode('add');
       setFormOpen(true);
     }
-  }, [isMobile, navigate]);
+  }, [canAddHere, isMobile, navigate, serverScope]);
 
   const openEdit = useCallback((dbInbound: DBInbound) => {
     setFormDbInbound(dbInbound);
@@ -726,13 +761,13 @@ export default function InboundsPage() {
       setEditNotice('');
       if (!showingRowActions) listOffset.current = listViewport.current?.scrollTop ?? null;
       void navigate(`/inbounds/${dbInbound.id}/edit`, {
-        state: { fromList: true } satisfies EditNavigation,
+        state: { fromList: true, serverScope } satisfies EditNavigation,
       });
     } else {
       setFormMode('edit');
       setFormOpen(true);
     }
-  }, [isMobile, navigate, showingRowActions]);
+  }, [isMobile, navigate, serverScope, showingRowActions]);
 
   const confirmDelete = useCallback(
     (dbInbound: DBInbound) => {
@@ -869,6 +904,7 @@ export default function InboundsPage() {
 
   const onGeneralAction = useCallback(
     (key: GeneralAction) => {
+      if (scoped && (key === 'import' || key === 'resetInbounds')) return;
       switch (key) {
         case 'import':
           importInbound();
@@ -895,7 +931,7 @@ export default function InboundsPage() {
           messageApi.info(`General action "${key}" — coming in a later 5f subphase`);
       }
     },
-    [confirmInbound, importInbound, exportAllLinks, exportAllSubs, refresh, messageApi, t],
+    [scoped, confirmInbound, importInbound, exportAllLinks, exportAllSubs, refresh, messageApi, t],
   );
 
   const onRowAction = useCallback(
@@ -1010,7 +1046,7 @@ export default function InboundsPage() {
     (taskName === 'import' && promptOpen);
   const taskIsOpen = (name: InboundTask, open: boolean) => open && (!isMobile || name === taskName);
   const mobileText = (key: string, defaultValue: string) => t(`pages.inbounds.mobile.${key}`, { defaultValue });
-  const recordName = rowActionsRecord?.remark || `#${rowActionsId}`;
+  const recordName = rowActionsRecord?.remark || String(rowActionsId ?? '');
   const isMultiUser = Boolean(rowActionsRecord && isInboundMultiUser(rowActionsRecord));
   const hasClients = Boolean(rowActionsRecord && clientCount[rowActionsRecord.id]?.clients);
   const runRecordAction = (key: RowAction) => {
@@ -1022,6 +1058,9 @@ export default function InboundsPage() {
     'record-users': mobileText('users', 'Inbound users'),
     'record-maintenance': recordName,
   }[taskName as 'record-actions' | 'record-share' | 'record-users' | 'record-maintenance'];
+  const recordHeading = showingRowActions && rowActionsRecord
+    ? <InboundMobileIdentity name={recordName} protocol={rowActionsRecord.protocol} port={rowActionsRecord.port} />
+    : recordTitle;
 
   const taskContent = (
     <>
@@ -1035,12 +1074,14 @@ export default function InboundsPage() {
                   <MobileInboundOperationRow label={mobileText('batchManage', 'Manage multiple inbounds')}
                     icon={<CheckSquareOutlined />} onClick={() => openTaskPage('batch')} />
                 )}
-                <MobileInboundOperationRow label={t('pages.inbounds.importInbound')}
-                  icon={<UploadOutlined />} onClick={() => onGeneralAction('import')} />
+                {!scoped && <MobileInboundOperationRow label={t('pages.inbounds.importInbound')}
+                  icon={<UploadOutlined />} onClick={() => onGeneralAction('import')} />}
               </MobileInboundOperationGroup>
             )}
             {(hasInbounds || taskName === 'export-options') && (
-              <MobileInboundOperationGroup title={mobileText('exportAll', 'Export from all inbounds')}>
+              <MobileInboundOperationGroup title={scoped
+                ? mobileText('exportServer', 'Export this server’s inbounds')
+                : mobileText('exportAll', 'Export from all inbounds')}>
                 <MobileInboundOperationRow label={mobileText('connectionLinks', 'Connection links')}
                   icon={<LinkOutlined />} onClick={() => onGeneralAction('export')} />
                 {subSettings.enable && (
@@ -1049,7 +1090,7 @@ export default function InboundsPage() {
                 )}
               </MobileInboundOperationGroup>
             )}
-            {hasInbounds && taskName !== 'export-options' && (
+            {!scoped && hasInbounds && taskName !== 'export-options' && (
               <MobileInboundOperationGroup title={mobileText('trafficManagement', 'Traffic management')}>
                 <MobileInboundOperationRow label={t('pages.inbounds.resetAllTraffic')}
                   icon={<ReloadOutlined />} onClick={() => onGeneralAction('resetInbounds')} opensPage={false} />
@@ -1060,14 +1101,16 @@ export default function InboundsPage() {
       )}
       {recordTask && (
         <MobilePanelSurface mode="screen" className={`vela-inbound-operations${showingRowActions ? ' vela-inbound-row-actions' : ''}`}
-          title={fetched && rowActionsRecord ? recordTitle : t('pages.inbounds.inboundInfo')}
+          title={fetched && rowActionsRecord ? recordHeading : t('pages.inbounds.inboundInfo')}
           onClose={closeTaskPage} telegramBack={false} scrollKey={entryKey}>
           {!fetched ? <PanelLoading /> : rowActionsRecord ? (
             <div className="vela-inbound-operation-directory">
-              <p className="vela-inbound-record-scope">
-                {!showingRowActions && <strong>{recordName}</strong>}
-                <span>#{rowActionsRecord.id} · {rowActionsRecord.protocol.toUpperCase()} · {rowActionsRecord.port}</span>
-              </p>
+              {!showingRowActions && (
+                <p className="vela-inbound-record-scope">
+                  <strong>{recordName}</strong>
+                  <span>{rowActionsRecord.protocol.toUpperCase()} · {rowActionsRecord.port}</span>
+                </p>
+              )}
               {showingRowActions && (
                 <>
                   <MobileInboundOperationGroup>
@@ -1168,7 +1211,7 @@ export default function InboundsPage() {
       {taskName === 'stats' && statsRecord && (
         <InboundStatsModal
           open
-          record={statsRecord}
+          record={dbInbounds.find((row) => row.id === statsRecord.id) ?? statsRecord}
           hasActiveNode={hasActiveNode}
           nodesById={nodesById}
           clientCount={clientCount}
@@ -1289,7 +1332,8 @@ export default function InboundsPage() {
             ref={listViewport}
             className={isMobile ? 'content-area vela-directory' : 'content-area'}
           >
-            {isMobile && !directoryPending && !directoryError && (
+            {scoped && <ServerScopeHeading id={serverScope} name={nodesById.get(serverScope)?.name} />}
+            {isMobile && canAddHere && !directoryPending && !directoryError && (
               <MobileSlideAdd
                 label={t('pages.inbounds.addInbound')}
                 variant="inbound"
@@ -1345,13 +1389,8 @@ export default function InboundsPage() {
                               value={0}
                               formatter={() => (
                                 <span>
-                                  <TrafficAmount direction="download">
-                                    {SizeFormatter.sizeFormat(totals.down)}
-                                  </TrafficAmount>
-                                  {' / '}
-                                  <TrafficAmount direction="upload">
-                                    {SizeFormatter.sizeFormat(totals.up)}
-                                  </TrafficAmount>
+                                  <TrafficInlinePair download={SizeFormatter.sizeFormat(totals.down)}
+                                    upload={SizeFormatter.sizeFormat(totals.up)} />
                                 </span>
                               )}
                             />
@@ -1388,8 +1427,10 @@ export default function InboundsPage() {
                       isMobile={isMobile}
                       subEnable={subSettings.enable}
                       nodesById={nodesById}
-                      nodeFilter={nodeFilter}
-                      nodeFilterOptions={nodeFilterOptions}
+                      nodeFilter={scoped ? serverScope : nodeFilter}
+                      nodeFilterOptions={scoped ? [] : nodeFilterOptions}
+                      scoped={scoped}
+                      canAdd={canAddHere}
                       hasActiveNode={showNodeInfo}
                       hosts={hosts}
                       onAddInbound={onAddInbound}
@@ -1425,6 +1466,7 @@ export default function InboundsPage() {
             dbInbounds={dbInbounds}
             availableNodes={nodesList}
             availableNodesFetched={nodesFetched}
+            targetNodeId={formMode === 'add' ? serverScope : undefined}
           />
         </LazyMount>
         {!isMobile && taskContent}
@@ -1443,6 +1485,7 @@ export default function InboundsPage() {
                 dbInbounds={dbInbounds}
                 availableNodes={nodesList}
                 availableNodesFetched={nodesFetched}
+                targetNodeId={creating ? serverScope : undefined}
                 editSection={editSection}
                 onEditSectionChange={goToEditSection}
                 editDetail={editDetail}

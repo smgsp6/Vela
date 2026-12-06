@@ -358,11 +358,9 @@ export default function RuleFormModal({
             },
           ]}
           footer={
-            <div className="vela-dialog-actions">
-              <Button type="primary" onClick={submit}>
-                {okText}
-              </Button>
-            </div>
+            <button type="button" onClick={submit}>
+              {okText}
+            </button>
           }
         />
       </FormProvider>

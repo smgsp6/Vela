@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Checkbox, Modal } from 'antd';
+import { Button, Checkbox, Modal, Switch } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
+import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 import { HttpUtil, PromiseUtil } from '@/utils';
+import OverviewDialogFooter from './OverviewDialogFooter';
 import './BackupModal.css';
 
 interface BusyEvent {
@@ -25,6 +28,7 @@ export default function BackupModal({
   onBusy,
 }: BackupModalProps) {
   const { t } = useTranslation();
+  const { isMobile } = useMediaQuery();
   const isPostgres = window.X_UI_DB_TYPE === 'postgres';
   const [keepHostSettings, setKeepHostSettings] = useState(true);
 
@@ -65,6 +69,49 @@ export default function BackupModal({
       window.location.reload();
     });
     fileInput.click();
+  }
+
+  if (isMobile) {
+    return (
+      <Modal
+        open={open}
+        title={t('pages.index.backupTitle')}
+        rootClassName="vela-management-task"
+        closable={false}
+        footer={<OverviewDialogFooter onBack={onClose} />}
+        onCancel={onClose}
+      >
+        <div className="vela-client-mobile-stack">
+          {isPostgres && <p className="backup-mobile-note">{t('pages.index.backupPostgresNote')}</p>}
+          <ClientMobileGroup>
+            <ClientMobileEntry icon={<DownloadOutlined />} next={false} onClick={exportDb}
+              detail={t(isPostgres ? 'pages.index.exportDatabasePgDesc' : 'pages.index.exportDatabaseDesc')}>
+              {t('pages.index.exportDatabase')}
+            </ClientMobileEntry>
+            {isPostgres && (
+              <ClientMobileEntry icon={<DownloadOutlined />} next={false} onClick={exportMigration}
+                detail={t('pages.index.migrationDownloadPgDesc')}>
+                {t('pages.index.migrationDownload')}
+              </ClientMobileEntry>
+            )}
+            <ClientMobileEntry icon={<UploadOutlined />} next={false} onClick={importDb}
+              detail={t(isPostgres ? 'pages.index.importDatabasePgDesc' : 'pages.index.importDatabaseDesc')}>
+              {t('pages.index.importDatabase')}
+            </ClientMobileEntry>
+          </ClientMobileGroup>
+          <ClientMobileGroup>
+            <div className="backup-mobile-option">
+              <label className="backup-mobile-option-label">
+                <span>{t('pages.index.importKeepHostSettings')}</span>
+                <Switch checked={keepHostSettings} onChange={setKeepHostSettings}
+                  aria-label={t('pages.index.importKeepHostSettings')} />
+              </label>
+              <p>{t('pages.index.importKeepHostSettingsDesc')}</p>
+            </div>
+          </ClientMobileGroup>
+        </div>
+      </Modal>
+    );
   }
 
   return (

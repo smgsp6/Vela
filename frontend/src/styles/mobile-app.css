@@ -7,6 +7,7 @@
   --vela-list-row: 52px;
   --vela-list-detail-row: 68px;
   --vela-list-spacing: 12px;
+  --vela-inline-divider-gap: 2px;
   --vela-list-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', system-ui, sans-serif;
   --vela-nav-inactive-ink: var(--vi-muted);
   --vela-switch-on: #fff1e0;
@@ -16,12 +17,19 @@
   --vela-bar-edge-color: color-mix(in srgb, var(--vi-page) 65%, black);
   --vela-bar-edge-opacity: 72%;
   --vela-bar-top-filter: blur(10px);
-  --vela-bar-bottom-filter: blur(14px) saturate(115%);
-  --vela-bar-bottom-opacity: 51%;
+  --vela-bar-bottom-filter: blur(9px) saturate(115%);
+  --vela-bar-bottom-opacity: 38%;
   /* Samples from Telegram iOS EdgeEffectView.generateEdgeGradient. */
   --vela-bar-edge-mask: black, rgb(0 0 0 / 94%) 20%, rgb(0 0 0 / 69%) 40%,
     rgb(0 0 0 / 48%) 50%, rgb(0 0 0 / 29%) 60%, rgb(0 0 0 / 5%) 80%, transparent;
 }
+
+.vela-inline-divider {
+  flex: none;
+  color: var(--vi-muted);
+  font-size: 13px;
+}
+
 [data-vi-theme='light'] {
   --vela-switch-on: #633e27;
   --vela-switch-on-knob: #fff4e6;
@@ -29,10 +37,26 @@
   --vela-switch-off-knob: #73665f;
   --vela-bar-edge-color: var(--vi-page);
   --vela-bar-edge-opacity: 80%;
-  --vela-bar-bottom-opacity: 61%;
+  --vela-bar-bottom-opacity: 54%;
 }
 
 @media (max-width: 768px) {
+  body:has(.vela-panel-surface) .ant-message.ant-message-top {
+    top: auto;
+    bottom: calc(76px + var(--vela-overlay-safe-bottom, 0px));
+    block-size: auto;
+    max-inline-size: calc(100% - 24px);
+  }
+
+  html[data-vela-keyboard] body:has(.vela-panel-surface) .ant-message.ant-message-top {
+    bottom: max(12px, calc(100% - var(--vela-visible-top) - var(--vela-visible-height) + 76px));
+  }
+
+  body:has(.vela-panel-surface) .ant-message .ant-message-notice {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .vela-mobile-action-card {
     box-sizing: border-box;
     min-height: 80px;
@@ -181,7 +205,7 @@
     .vela-slide-add-thumb { transition: none; }
   }
 
-  [data-vi-theme='dark'] :is(.content-area, .vela-mobile-editor) {
+  [data-vi-theme='dark'] :is(.content-area:not(:has(.vela-managed-page)), .vela-mobile-editor:not([data-panel-chrome])) {
     --vi-page: #242323;
     --vi-surface: #302e2d;
     --vi-raised: #393634;
@@ -377,13 +401,6 @@
     color: var(--vi-muted);
     background: var(--vi-raised);
   }
-  .vela-directory .online-dot {
-    background: var(--vi-online-indicator);
-  }
-  .vela-directory .dot-blue {
-    background: var(--vi-online-indicator);
-  }
-
   html
     body
     :is(.vela-panel-surface, .vela-management-task, .vela-inbound-settings)
@@ -631,9 +648,9 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
   html body:has(.vela-panel-surface):not(:has(.api-docs-page)) .ant-alert {
     align-items: flex-start;
     padding: 12px;
-    border: 1px solid var(--vi-border);
-    border-radius: 14px;
-    background: var(--vi-raised);
+    border: 1px solid var(--vela-alert-border, var(--vi-border));
+    border-radius: var(--vela-alert-radius, 14px);
+    background: var(--vela-alert-background, var(--vi-raised));
     color: var(--vi-text);
     font-size: 15px;
     line-height: 1.4;
@@ -657,18 +674,31 @@ body:has(.vela-panel-surface):not(:has(.api-docs-page)) {
     color: var(--vi-muted);
   }
 
-  .vela-panel-surface .setting-list-item:has(> .ant-row > .ant-col > .ant-switch) > .ant-row {
+  :is(.vela-panel-surface, .vela-managed-section) .setting-list-item:has(> .ant-row > .ant-col > .ant-switch) > .ant-row {
     flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
   }
 
-  .vela-panel-surface
+  :is(.vela-panel-surface, .vela-managed-section)
     .setting-list-item:has(> .ant-row > .ant-col > .ant-switch)
     > .ant-row
-    > .ant-col {
-    flex: 0 1 auto;
-    max-width: none;
+    > .ant-col:first-child {
+    flex: 1 1 0;
+    min-inline-size: 0;
+    max-inline-size: none;
+  }
+
+  :is(.vela-panel-surface, .vela-managed-section) .setting-list-item > .ant-row > .ant-col:has(> .ant-switch) {
+    flex: 0 0 auto;
+    max-inline-size: none;
+  }
+
+  :is(.vela-panel-surface, .vela-managed-section) .setting-list-item > .ant-row > .ant-col > .ant-switch:only-child::after {
+    position: absolute;
+    inset-block: -10px;
+    inset-inline: -2px;
+    content: '';
   }
 
   body:has(.vela-panel-surface):not(:has(.api-docs-page))

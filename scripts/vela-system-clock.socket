@@ -1,0 +1,14 @@
+[Unit]
+Description=Vela local system clock controls
+
+[Socket]
+ListenStream=/run/vela-system-clock.sock
+Accept=yes
+SocketUser=root
+SocketGroup=vela
+SocketMode=0660
+MaxConnections=1
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

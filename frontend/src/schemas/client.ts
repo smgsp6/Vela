@@ -140,9 +140,12 @@ export const InboundOptionSchema = z
     wgDns: z.string().optional(),
     awgServer: AwgServerOptionSchema.nullable().optional(),
     tuicServer: TuicServerOptionSchema.nullable().optional(),
+    certificateShareHost: z.string().optional(),
     mtprotoDomain: z.string().optional(),
     // Hosting node id; absent/null for this panel's own inbounds (#4997).
     nodeId: z.number().nullable().optional(),
+    originNodeGuid: z.string().optional(),
+    enable: z.boolean().optional(),
     // Share-host resolution inputs, mirroring the backend resolveInboundAddress so
     // the clients page picks the same WireGuard endpoint host as the subscription:
     // the hosting node address, the inbound listen, and its share-address strategy.

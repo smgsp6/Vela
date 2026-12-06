@@ -18,7 +18,6 @@ import { HttpUtil, LanguageManager } from '@/utils';
 import { onNumber } from '@/utils/onNumber';
 import { DefaultSettingTag, SettingListItem } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from './catTabLabel';
 import { sanitizePath } from './uriPath';
 import SecretInput from './SecretInput';
 import NetworkTrafficSettings from './NetworkTrafficSettings';
@@ -225,11 +224,8 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
       items={[
         {
           key: '1',
-          label: catTabLabel(
-            <SettingOutlined aria-hidden />,
-            t(isMobile ? 'velaPanelSettings.parameters' : 'pages.settings.panelSettings'),
-            isMobile,
-          ),
+          icon: <SettingOutlined aria-hidden />,
+          label: t(isMobile ? 'velaPanelSettings.parameters' : 'pages.settings.panelSettings'),
           children: (
             <>
               {isMobile ? (
@@ -427,11 +423,8 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
         },
         {
           key: '2',
-          label: catTabLabel(
-            <BellOutlined aria-hidden />,
-            t('pages.settings.notifications'),
-            isMobile,
-          ),
+          icon: <BellOutlined aria-hidden />,
+          label: t('pages.settings.notifications'),
           children: (
             <>
               <SettingListItem
@@ -468,11 +461,8 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
         },
         {
           key: '3',
-          label: catTabLabel(
-            <SafetyCertificateOutlined aria-hidden />,
-            t(isMobile ? 'velaPanelSettings.certificate' : 'pages.settings.certs'),
-            isMobile,
-          ),
+          icon: <SafetyCertificateOutlined aria-hidden />,
+          label: t(isMobile ? 'velaPanelSettings.certificate' : 'pages.settings.certs'),
           children: (
             <>
               <SettingListItem
@@ -500,11 +490,8 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
         },
         {
           key: '4',
-          label: catTabLabel(
-            <GlobalOutlined aria-hidden />,
-            t('pages.settings.externalTraffic'),
-            isMobile,
-          ),
+          icon: <GlobalOutlined aria-hidden />,
+          label: t('pages.settings.externalTraffic'),
           children: (
             <>
               <SettingListItem
@@ -533,11 +520,8 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
         },
         {
           key: '5',
-          label: catTabLabel(
-            <ClockCircleOutlined aria-hidden />,
-            t('pages.settings.dateAndTime'),
-            isMobile,
-          ),
+          icon: <ClockCircleOutlined aria-hidden />,
+          label: t('pages.settings.dateAndTime'),
           children: (
             <>
               <SettingListItem
@@ -570,7 +554,8 @@ export default function GeneralTab({ allSetting, updateSetting }: GeneralTabProp
         },
         {
           key: '6',
-          label: catTabLabel(<ApartmentOutlined aria-hidden />, 'LDAP', isMobile),
+          icon: <ApartmentOutlined aria-hidden />,
+          label: 'LDAP',
           children: (
             <>
               <SettingListItem paddings="small" title={t('pages.settings.ldap.enable')}>

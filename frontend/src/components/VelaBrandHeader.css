@@ -40,44 +40,55 @@
   margin-inline-end: 5px;
 }
 
+.vela-panel-title-chrome {
+  position: relative;
+  z-index: 1;
+  background: var(--vi-page);
+}
+
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .vela-brand-header[data-panel] {
+  :is(.vela-brand-header[data-panel], .vela-panel-title-chrome) {
     background: transparent;
   }
 
-  .vela-brand-header[data-panel]::before,
-  .vela-brand-header[data-panel]::after {
+  :is(.vela-brand-header[data-panel], .vela-panel-title-chrome)::before,
+  :is(.vela-brand-header[data-panel], .vela-panel-title-chrome)::after {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
   }
 
-  .vela-brand-header[data-panel]::before {
+  .vela-panel-title-chrome::after {
+    -webkit-mask-image: linear-gradient(transparent, black 24%, black 72%, transparent);
+    mask-image: linear-gradient(transparent, black 24%, black 72%, transparent);
+  }
+
+  :is(.vela-brand-header[data-panel], .vela-panel-title-chrome)::before {
     -webkit-backdrop-filter: var(--vela-bar-top-filter);
     backdrop-filter: var(--vela-bar-top-filter);
     -webkit-mask-image: linear-gradient(black 80%, transparent);
     mask-image: linear-gradient(black 80%, transparent);
   }
 
-  .vela-brand-header[data-panel]::after {
+  :is(.vela-brand-header[data-panel], .vela-panel-title-chrome)::after {
     background: color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-bar-edge-opacity), transparent);
     -webkit-mask-image: linear-gradient(var(--vela-bar-edge-mask));
     mask-image: linear-gradient(var(--vela-bar-edge-mask));
   }
 
-  .vela-brand-header[data-panel] > * {
+  :is(.vela-brand-header[data-panel], .vela-panel-title-chrome) > * {
     position: relative;
     z-index: 1;
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    .vela-brand-header[data-panel] {
+    :is(.vela-brand-header[data-panel], .vela-panel-title-chrome) {
       background: var(--vi-page);
     }
 
-    .vela-brand-header[data-panel]::before,
-    .vela-brand-header[data-panel]::after {
+    :is(.vela-brand-header[data-panel], .vela-panel-title-chrome)::before,
+    :is(.vela-brand-header[data-panel], .vela-panel-title-chrome)::after {
       display: none;
     }
   }

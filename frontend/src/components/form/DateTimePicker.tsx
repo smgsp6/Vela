@@ -158,6 +158,9 @@ export default function DateTimePicker({
     const nativeFormat = showTime ? 'YYYY-MM-DD[T]HH:mm:ss' : 'YYYY-MM-DD';
     return (
       <div className="vela-native-date">
+        <span className="vela-native-date-value" aria-hidden="true" data-empty={!value || undefined}>
+          {value ? value.format(showTime ? format : nativeFormat) : placeholder || t('pages.settings.datepickerPlaceholder')}
+        </span>
         <input
           id={id}
           type={showTime ? 'datetime-local' : 'date'}

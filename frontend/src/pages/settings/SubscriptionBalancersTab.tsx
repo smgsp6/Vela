@@ -22,6 +22,7 @@ import {
   EditOutlined,
   PlusOutlined,
   RadarChartOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons';
 
 import { useSubBalancersQuery } from '@/api/queries/useSubBalancersQuery';
@@ -36,7 +37,6 @@ import type { SubBalancer, SubBalancerFormValues } from '@/schemas/subBalancer';
 import { PingConfigSchema, type PingConfigObject } from '@/schemas/observatory';
 import { DEFAULT_BURST_OBSERVATORY } from '@/pages/xray/balancers/balancer-helpers';
 import SubBalancerFormModal from './SubBalancerFormModal';
-import { catTabLabel } from './catTabLabel';
 import './SubscriptionFormatsTab.css';
 
 const STRATEGY_COLORS: Record<string, string> = {
@@ -212,12 +212,12 @@ export default function SubscriptionBalancersTab({
         <ClientMobileEntry icon={<PlusOutlined />} onClick={() => { setEditing(null); setModalOpen(true); }}>
           {t('pages.settings.subBalancers.add')}
         </ClientMobileEntry>
-        {fetchError && <ClientMobileEntry next={false} onClick={() => void refetch()}>{t('refresh')}</ClientMobileEntry>}
+        {fetchError && <ClientMobileEntry icon={<ReloadOutlined />} next={false} onClick={() => void refetch()}>{t('refresh')}</ClientMobileEntry>}
       </ClientMobileGroup>
       {balancers.length ? (
         <ClientMobileGroup>
           {balancers.map((record) => (
-            <ClientMobileEntry key={record.id} detail={record.strategy} onClick={() => setMobileId(record.id)}>
+            <ClientMobileEntry key={record.id} icon={<DeploymentUnitOutlined />} detail={record.strategy} onClick={() => setMobileId(record.id)}>
               {record.remark || '#' + record.sortOrder}
             </ClientMobileEntry>
           ))}
@@ -369,20 +369,14 @@ export default function SubscriptionBalancersTab({
         items={[
           {
             key: 'balancers',
-            label: catTabLabel(
-              <DeploymentUnitOutlined aria-hidden />,
-              t('pages.settings.subBalancers.tabBalancers'),
-              isMobile,
-            ),
+            icon: <DeploymentUnitOutlined aria-hidden />,
+            label: t('pages.settings.subBalancers.tabBalancers'),
             children: isMobile ? mobileBalancers : balancersTab,
           },
           {
             key: 'observatory',
-            label: catTabLabel(
-              <RadarChartOutlined aria-hidden />,
-              t('pages.settings.subBalancers.tabObservatory'),
-              isMobile,
-            ),
+            icon: <RadarChartOutlined aria-hidden />,
+            label: t('pages.settings.subBalancers.tabObservatory'),
             children: observatoryTab,
           },
         ]}

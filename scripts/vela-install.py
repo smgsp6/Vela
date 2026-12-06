@@ -211,6 +211,16 @@ def checked_hostname(value):
     return hostname
 
 
+def checked_public_ip(value):
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError:
+        raise SetupError("请输入 VPS 的公网 IPv4 或 IPv6 地址。") from None
+    if not address.is_global or address.is_multicast or address.is_reserved or getattr(address, "scope_id", None):
+        raise SetupError("请输入 VPS 的公网 IPv4 或 IPv6 地址。")
+    return f"[{address}]" if address.version == 6 else str(address)
+
+
 def http_body(url):
     with direct.open(url, timeout=5) as response:
         return response.read(65536)
@@ -569,7 +579,18 @@ def fresh_panel(options):
     arch = platform.machine()
     if arch not in XRAY_ASSETS:
         raise SetupError("此安装包只支持 Linux x86_64 和 arm64")
-    unit_names = ("x-ui.service", "vela-bbr.socket", "vela-bbr@.service")
+    units = [("x-ui.service", PANEL_UNIT), ("vela-bbr.socket", BBR_SOCKET), ("vela-bbr@.service", BBR_UNIT)]
+    enabled_units = ["vela-bbr.socket", "x-ui.service"]
+    try:
+        grp.getgrnam("systemd-journal")
+        ssh_journal = Path("/usr/bin/journalctl").is_file()
+    except KeyError:
+        ssh_journal = False
+    ssh_units = (("vela-ssh-notices.socket", "vela-ssh-notice-socket-unit"),
+                 ("vela-ssh-notices@.service", "vela-ssh-notice-service-unit")) if ssh_journal else ()
+    timedatectl = "/usr/bin/timedatectl"
+    clock_units = (("vela-system-clock.socket", "vela-clock-socket-unit"),
+                   ("vela-system-clock@.service", "vela-clock-service-unit")) if Path(timedatectl).is_file() else ()
     marker = PANEL_CONFIG / "installed.json"
     selection = {"sha256": options.vela_sha256, "port": options.port,
                  "path": options.path, "access": options.access}
@@ -579,7 +600,7 @@ def fresh_panel(options):
             install_maintenance_command()
             return
     paths_to_check = (PANEL_DIR, PANEL_DATA, PANEL_CONFIG, Path("/etc/x-ui/x-ui.db"),
-                      *(UNIT_DIR / unit for unit in unit_names))
+                      *(UNIT_DIR / name for name, _ in (*units, *ssh_units, *clock_units)))
     already_loaded = command(SYSTEMCTL, "show", "x-ui.service", "-p", "LoadState", "--value") != "not-found"
     if already_loaded or any(path.exists() or path.is_symlink() for path in paths_to_check):
         raise SetupError("检测到现有 Vela 或 3x-ui 数据，保留原安装。请使用现有服务接入方式")
@@ -597,6 +618,8 @@ def fresh_panel(options):
     created_dirs, created_units = [], []
     starting = False
     created_shortcut = False
+    original_timezone = ""
+    enabled_ntp = False
     try:
         user, group = pwd.getpwnam("vela"), grp.getgrnam("vela")
         for directory, mode in [(PANEL_CONFIG, 0o700), (PANEL_DIR, 0o755), (PANEL_DATA, 0o700)]:
@@ -618,7 +641,7 @@ def fresh_panel(options):
         paths = {"XUI_DB_FOLDER": str(PANEL_DATA), "XUI_BIN_FOLDER": str(xray_dir),
                  "XUI_LOG_FOLDER": str(PANEL_DATA)}
         settings = {**paths, "VELA_TELEGRAM_BOT_TOKEN": token, "VELA_TELEGRAM_ADMIN_IDS": admins}
-        if options.access == "reverse-proxy":
+        if options.access in ("reverse-proxy", "ip-proxy"):
             settings["VELA_ACME_HTTP01_LOCAL_PROXY"] = "1"
         else:
             settings["VELA_TRUST_CLOUDFLARE_TUNNEL"] = "1"
@@ -628,13 +651,26 @@ def fresh_panel(options):
                 *(f"{key}={value}" for key, value in paths.items()), str(binary),
                 "setting", "-listenIP", "127.0.0.1", "-port", str(options.port), "-webBasePath", options.path,
                 cwd=PANEL_DATA)
-        for name, unit in zip(unit_names, (PANEL_UNIT, BBR_SOCKET, BBR_UNIT)):
+        for name, action in (*ssh_units, *clock_units):
+            units.append((name, (command(str(binary), action) + "\n").encode()))
+        if ssh_units:
+            enabled_units.insert(0, "vela-ssh-notices.socket")
+        if clock_units:
+            enabled_units.insert(0, "vela-system-clock.socket")
+            original_timezone = command(timedatectl, "show", "-p", "Timezone", "--value")
+            if original_timezone != "Asia/Shanghai":
+                command(timedatectl, "set-timezone", "Asia/Shanghai")
+            if command(timedatectl, "show", "-p", "CanNTP", "--value") == "yes":
+                if command(timedatectl, "show", "-p", "NTP", "--value") == "no":
+                    command(timedatectl, "set-ntp", "true")
+                    enabled_ntp = True
+        for name, unit in units:
             install_unit(name, unit)
             created_units.append(UNIT_DIR / name)
         command(SYSTEMCTL, "daemon-reload")
         starting = True
         print("正在启动 Vela 和 BBR 系统服务。")
-        command(SYSTEMCTL, "enable", "--now", "vela-bbr.socket", "x-ui.service")
+        command(SYSTEMCTL, "enable", "--now", *enabled_units)
         wait_for_local_panel(options)
         created_shortcut = install_maintenance_command()
         write_file(marker, json.dumps(selection).encode())
@@ -643,7 +679,7 @@ def fresh_panel(options):
             MAINTENANCE_COMMAND.unlink()
         if starting:
             try:
-                command(SYSTEMCTL, "disable", "--now", "x-ui.service", "vela-bbr.socket")
+                command(SYSTEMCTL, "disable", "--now", *reversed(enabled_units))
             except (SetupError, OSError, subprocess.SubprocessError):
                 detail = str(initial_error) if isinstance(initial_error, SetupError) else "Vela 启动或登记失败。"
                 raise SetupError(f"{detail} 停止服务未成功，已保留安装文件供排查。") from None
@@ -654,10 +690,37 @@ def fresh_panel(options):
         for directory in reversed(created_dirs):
             shutil.rmtree(directory)
         command("/usr/sbin/userdel", "vela")
+        if enabled_ntp:
+            command(timedatectl, "set-ntp", "false")
+        if original_timezone and original_timezone != "Asia/Shanghai":
+            command(timedatectl, "set-timezone", original_timezone)
         raise
 
 
-def install_caddy(hostname, origin):
+def caddy_config(hostname, origin, public_ip=False):
+    certificate = """    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+            profile shortlived
+        }
+    }
+""" if public_ip else ""
+    return f"""{{
+    admin off
+}}
+
+{hostname} {{
+{certificate}    reverse_proxy {origin}
+}}
+
+http:// {{
+    reverse_proxy /.well-known/acme-challenge/* 127.0.0.1:8053
+    respond 404
+}}
+""".encode()
+
+
+def install_caddy(hostname, origin, public_ip=False):
     arch = ASSETS.get(platform.machine())
     if not arch:
         raise SetupError("此安装包只支持 Linux x86_64 和 arm64")
@@ -668,19 +731,7 @@ def install_caddy(hostname, origin):
     if config_dir.is_symlink() or not config_dir.is_dir() or info.st_uid != os.geteuid() or info.st_mode & 0o022:
         raise SetupError("Caddy 配置目录的权限不正确")
     file = config_dir / "Caddyfile"
-    conf = f"""{{
-    admin off
-}}
-
-{hostname} {{
-    reverse_proxy {origin}
-}}
-
-http:// {{
-    reverse_proxy /.well-known/acme-challenge/* 127.0.0.1:8053
-    respond 404
-}}
-""".encode()
+    conf = caddy_config(hostname, origin, public_ip)
     if file.is_symlink() or (file.exists() and file.read_bytes() != conf):
         raise SetupError("本机已有不同的 Vela Caddy 配置")
     with tempfile.TemporaryDirectory(prefix="vela-caddy-", dir="/var/tmp") as scratch:
@@ -743,13 +794,16 @@ def select_access():
     print("选择 Telegram 小程序的接入方式")
     print("  1. Cloudflare 隧道（默认）")
     print("  2. 本机 HTTPS 反向代理（Caddy）")
+    print("  3. 公网 IP + HTTPS 反向代理")
     while True:
         selected = input("请输入序号 [1]：").strip()
         if selected in ("", "1"):
             return "tunnel"
         if selected == "2":
             return "reverse-proxy"
-        print("请输入 1 或 2。")
+        if selected == "3":
+            return "ip-proxy"
+        print("请输入 1、2 或 3。")
 
 
 @contextmanager
@@ -771,14 +825,16 @@ def setup(argv=None):
     )
     options = parser.add_argument_group("安装选项")
     options.add_argument("-h", "--help", action="help", help="显示中文帮助并退出")
-    options.add_argument("--access", choices=("tunnel", "reverse-proxy"), metavar="方式",
-                         help="用 tunnel 选择 Cloudflare 隧道，用 reverse-proxy 选择本机反向代理。省略时显示选择菜单")
+    options.add_argument("--access", choices=("tunnel", "reverse-proxy", "ip-proxy"), metavar="方式",
+                         help="tunnel 为 Cloudflare 隧道，reverse-proxy 为域名反代，ip-proxy 为公网 IP 反代")
     options.add_argument("--vela-binary", type=Path, metavar="文件路径", help="新机安装用的已验证 Vela 发布版程序")
     options.add_argument("--vela-sha256", metavar="校验值", help="Vela 发布版程序的固定 SHA-256")
-    options.add_argument("--hostname", metavar="域名", help="小程序对外使用的域名")
+    options.add_argument("--hostname", metavar="域名或 IP", help="小程序对外使用的域名或公网 IP")
     options.add_argument("--port", type=int, default=2053, metavar="端口", help="Vela 监听的本机端口，默认 2053")
     options.add_argument("--path", default="/", metavar="访问路径", help="Vela 面板访问路径，默认 /。首尾都须为斜线")
-    options.add_argument("--finish-tunnel", action="store_true", help="读取本机已有的 Cloudflare 配置，仅续办小程序入口")
+    tunnel_actions = options.add_mutually_exclusive_group()
+    tunnel_actions.add_argument("--finish-tunnel", action="store_true", help="读取本机已有的 Cloudflare 配置，仅续办小程序入口")
+    tunnel_actions.add_argument("--clean-test-tunnel", action="store_true", help="确认后清理本机测试入口的 Cloudflare CNAME 和 Tunnel")
     args = parser.parse_args(argv)
     if os.geteuid() != 0 or platform.system() != "Linux":
         raise SetupError("请在 Linux VPS 的 root 终端运行")
@@ -787,19 +843,25 @@ def setup(argv=None):
             return finish_tunnel()
     if not sys.stdin.isatty():
         raise SetupError("请在交互式终端运行，Cloudflare 令牌需隐藏输入")
+    if args.clean_test_tunnel:
+        with install_lock():
+            return clean_test_tunnel()
     if (not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*", args.path) or
             len(args.path) > 256):
         raise SetupError("面板路径应以斜线开头和结尾")
     print("Vela 小程序安装" if args.vela_binary else "Vela 小程序接入设置")
     if args.access is None:
         args.access = select_access()
-    if not 1 <= args.port <= 65535 or (args.access == "reverse-proxy" and args.port in (80, 443, 8053)):
+    if not 1 <= args.port <= 65535 or (args.access != "tunnel" and args.port in (80, 443, 8053)):
         raise SetupError("本机面板端口不符合接入要求")
     if args.access == "tunnel":
         print("请准备 Cloudflare 托管的域名，以及能管理隧道、读取目标区域并编辑该区域 DNS 的 API 令牌。")
+    elif args.access == "ip-proxy":
+        print("请准备 VPS 的固定公网 IP。公网需能访问 TCP 80（证书验证）和 443（小程序）。")
     else:
         print("请准备已配置 DNS 的小程序域名，并确保本机可对公网提供 HTTP 和 HTTPS。")
-    hostname = checked_hostname(args.hostname or input("小程序入口域名："))
+    hostname = (checked_public_ip(args.hostname or input("小程序入口公网 IP：")) if args.access == "ip-proxy"
+                else checked_hostname(args.hostname or input("小程序入口域名：")))
     print(f"本机监听端口：{args.port}。面板访问路径：{args.path}。")
     with install_lock():
         return connect(args, hostname)
@@ -863,6 +925,73 @@ def finish_tunnel():
     return 0
 
 
+def clean_test_tunnel():
+    state_path = STATE / "setup.json"
+    if (not state_path.is_file() or state_path.is_symlink() or UNIT.is_symlink()
+            or not UNIT.is_file() or UNIT.read_bytes() != unit_contents()):
+        raise SetupError("未找到这台 VPS 由 Vela 安装器创建的 Tunnel，未执行清理。")
+    secure_dir(STATE)
+    saved = json.loads(state_path.read_bytes())
+    hostname = checked_hostname(saved["hostname"])
+    origin = saved["origin"]
+    tunnel_id = saved["tunnel"]
+    if not UUID.fullmatch(tunnel_id) or not re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", origin):
+        raise SetupError("本机 Tunnel 安装记录无效，未执行清理。")
+
+    print(f"本机 Vela 测试入口：{hostname}")
+    token = read_hidden("Cloudflare API 令牌（隐藏输入）：")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", token):
+        raise SetupError("Cloudflare API 令牌格式不正确。")
+    api = Cloudflare(token)
+    zone = api.zone(hostname)
+    selection = tunnel_selection(hostname, origin, zone)
+    tunnel = f"/accounts/{selection['account']}/cfd_tunnel/{tunnel_id}"
+    name = "vela-" + hashlib.sha256(hostname.encode()).hexdigest()[:16]
+
+    def verify_remote():
+        current = api.request("GET", tunnel)
+        if current.get("id") != tunnel_id or current.get("name") != name or current.get("deleted_at"):
+            raise SetupError("Cloudflare Tunnel 与本机安装记录不符，未删除云端资源。")
+        config = api.request("GET", tunnel + "/configurations")["config"]
+        rules = config["ingress"]
+        if (len(rules) != 2 or rules[0].get("hostname") != hostname or rules[0].get("service") != origin
+                or rules[0].get("path") or rules[1].get("hostname") or rules[1].get("path")
+                or rules[1].get("service") != "http_status:404"
+                or (config.get("warp-routing") or {}).get("enabled")):
+            raise SetupError("Tunnel 已有其他接入配置，未删除云端资源。")
+        records = tunnel_dns(api, selection)
+        record_id = records[0].get("id") if records else None
+        if records and (not isinstance(record_id, str) or not ID.fullmatch(record_id)):
+            raise SetupError("无法确认目标 CNAME 的记录 ID，未删除云端资源。")
+        return current.get("status"), record_id
+
+    _, record_id = verify_remote()
+    print(f"待删除 CNAME：{hostname}" if record_id else f"此测试子域名已无 DNS 记录：{hostname}")
+    print(f"待删除 Tunnel：{name}")
+    if input("确认清理请输入上面显示的小程序域名：").strip() != hostname:
+        print("已取消清理。")
+        return 0
+
+    command(SYSTEMCTL, "disable", "--now", "vela-tunnel.service")
+    for attempt in range(16):
+        status, current_record_id = verify_remote()
+        if current_record_id != record_id:
+            raise SetupError("确认后发现 DNS 已变更，未删除云端资源。")
+        if status in ("down", "inactive"):
+            break
+        if attempt < 15:
+            time.sleep(2)
+    else:
+        raise SetupError("本机 Tunnel 服务已停止，Cloudflare 仍显示连接。未删除云端资源。")
+
+    if record_id:
+        api.request("DELETE", f"/zones/{selection['zone']}/dns_records/{record_id}")
+        print("旧测试 CNAME 已删除。")
+    api.request("DELETE", tunnel)
+    print("旧 Vela Tunnel 已删除。这个测试子域名可以在新 VPS 重新安装。")
+    return 0
+
+
 def wait_for_public_panel(url, tunnel=False):
     end = time.monotonic() + PUBLIC_WAIT_SECONDS
     while True:
@@ -904,7 +1033,8 @@ def connect(args, hostname):
         url = provision(api, hostname, origin, zone) + args.path
     else:
         print("正在配置本机 HTTPS 反向代理。")
-        url = install_caddy(hostname, origin) + args.path
+        url = (install_caddy(hostname, origin, public_ip=True) if args.access == "ip-proxy"
+               else install_caddy(hostname, origin)) + args.path
     print("正在等待公网 HTTPS，最多等待 3 分钟，验证后自动设置 Telegram 小程序入口。")
     if wait_for_public_panel(url, tunnel=api is not None):
         set_telegram_menu(url)
@@ -914,6 +1044,8 @@ def connect(args, hostname):
     print(f"接入已配置，公网 HTTPS 暂未验证通过：{url}", file=sys.stderr)
     if args.vela_binary and api is not None:
         print("公网就绪后，可用本安装器的 --finish-tunnel 续办小程序入口。", file=sys.stderr)
+    elif args.access == "ip-proxy":
+        print("请核对公网 IP 和 TCP 80、443 的防火墙设置，随后用相同参数重跑。", file=sys.stderr)
     else:
         print("请核对 DNS 和证书，配置完成后使用相同参数重跑。", file=sys.stderr)
     return 2

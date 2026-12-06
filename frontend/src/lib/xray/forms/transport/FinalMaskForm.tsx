@@ -15,6 +15,7 @@ import { RandomUtil } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
 import { OutboundProtocols, UTLS_FINGERPRINT } from '@/schemas/primitives';
 import { TCP_MASK_PRESETS } from '@/lib/xray/finalmask-presets';
+import { quicBandwidthFromInput, quicBandwidthInputProps } from '@/lib/xray/quic-bandwidth';
 import { upgradeLegacyUdpHop } from '@/lib/xray/udphop-mask';
 import { upgradeLegacyXdnsMasks, XDNS_LEGACY_EDNS0 } from '@/lib/xray/xdns-mask';
 
@@ -2157,11 +2158,13 @@ function QuicParamsForm({
 
       {(congestion === 'brutal' || congestion === 'force-brutal') && (
         <>
-          <Form.Item label="Brutal Up" name={[...base, 'brutalUp']}>
-            <Input placeholder="e.g. 60 mbps" />
+          <Form.Item label="Brutal Up" name={[...base, 'brutalUp']}
+            normalize={quicBandwidthFromInput} getValueProps={quicBandwidthInputProps}>
+            <Input placeholder="60" />
           </Form.Item>
-          <Form.Item label="Brutal Down" name={[...base, 'brutalDown']}>
-            <Input placeholder="e.g. 100 mbps" />
+          <Form.Item label="Brutal Down" name={[...base, 'brutalDown']}
+            normalize={quicBandwidthFromInput} getValueProps={quicBandwidthInputProps}>
+            <Input placeholder="100" />
           </Form.Item>
           <Form.Item
             label="Brutal Disable Loss Comp"

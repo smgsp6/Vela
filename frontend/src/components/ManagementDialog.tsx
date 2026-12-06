@@ -6,11 +6,12 @@ import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { ManagementPageActions } from '@/components/ManagementMobilePage';
 
 type Props = Omit<ModalProps, 'onOk' | 'onCancel'> & {
+  mobileClassName?: string;
   onOk?: () => void | Promise<unknown>;
   onCancel?: () => void;
 };
 
-export default function ManagementDialog(props: Props) {
+export default function ManagementDialog({ mobileClassName, ...props }: Props) {
   const { isMobile } = useMediaQuery();
   const { t } = useTranslation();
   const wasOpen = useRef(false);
@@ -36,7 +37,7 @@ export default function ManagementDialog(props: Props) {
     );
 
   return (
-    <MobilePanelSurface mode="screen" className="vela-management-task" bottomBack title={props.title}
+    <MobilePanelSurface mode="screen" className={['vela-management-task', mobileClassName].filter(Boolean).join(' ')} bottomBack title={props.title}
       onClose={props.onCancel} closeDisabled={busy} footer={footer} zIndex={props.zIndex}>
       <ManagementPageActions value={footer}>
         <div className="vela-management-dialog-content">{props.children}</div>

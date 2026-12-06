@@ -293,25 +293,18 @@ body.dark .ant-dropdown-menu-item-divider {
     content: '';
   }
 
-  .vela-panel-surface:has(.vela-panel-top-feedback > :is(.vela-pull-indicator, .vela-notice-banner)) .content-area {
-    margin-block-start: calc(var(--vela-panel-content-top, 0px) + var(--vela-panel-feedback-height, 0px));
-    scroll-padding-block-start: 0;
-  }
-
-  .vela-panel-surface:has(.vela-panel-top-feedback > :is(.vela-pull-indicator, .vela-notice-banner)) .content-area::before {
-    display: none;
-  }
-
   .vela-panel-top-feedback {
     position: fixed;
     z-index: 901;
     inset: calc(var(--vela-panel-safe-top) + var(--vela-panel-brand-height)) 12px auto;
     display: grid;
     justify-items: center;
-    gap: 8px;
-    padding-block: 8px;
     overflow: clip;
     pointer-events: none;
+  }
+
+  .vela-panel-pull-feedback:not(:empty) {
+    padding-block: 8px;
   }
 
   .vela-pull-indicator,
@@ -331,6 +324,10 @@ body.dark .ant-dropdown-menu-item-divider {
     font-size: 13px;
   }
 
+  .vela-pull-indicator:is([data-status='pull'], [data-status='release']) {
+    translate: 0 clamp(-10px, calc((var(--vela-pull-progress, 0) - 1) * 14px), 0px);
+  }
+
   .vela-pull-indicator[data-status='release'] .anticon {
     rotate: 180deg;
   }
@@ -344,6 +341,7 @@ body.dark .ant-dropdown-menu-item-divider {
     align-items: center;
     width: min(100%, 440px);
     min-width: 0;
+    margin-block: 8px;
     border-radius: 18px;
     pointer-events: auto;
   }
@@ -410,11 +408,26 @@ body.dark .ant-dropdown-menu-item-divider {
     outline-offset: -3px;
   }
 
+  .vela-notice-screen-edge {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 5px var(--vi-danger),
+      inset 0 0 14px color-mix(in srgb, var(--vi-danger) 50%, transparent);
+    opacity: 0;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .vela-pull-indicator,
     .vela-pull-indicator[data-status='loading'] .anticon,
     .vela-notice-banner {
       animation: none;
+    }
+
+    .vela-notice-screen-edge {
+      display: none;
     }
   }
 }

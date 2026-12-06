@@ -8,6 +8,7 @@ interface SettingsSection {
   key: string;
   label: string;
   to: string;
+  icon: ReactNode;
 }
 
 interface MobileSettingsProps {
@@ -43,10 +44,11 @@ export default function MobileSettings({
       {index ? (
         <nav className="vela-management-section-links" aria-label={label}>
           <ClientMobileGroup>
-            {sections.map(({ key, label: sectionLabel, to }) => (
+            {sections.map(({ key, label: sectionLabel, to, icon }) => (
               <ManagementSectionLink key={key} to={to}>
-                <span>{sectionLabel}</span>
-                <RightOutlined aria-hidden />
+                <span className="vela-client-mobile-entry-icon" aria-hidden>{icon}</span>
+                <span className="vela-client-mobile-entry-label">{sectionLabel}</span>
+                <RightOutlined className="vela-client-mobile-chevron" aria-hidden />
               </ManagementSectionLink>
             ))}
           </ClientMobileGroup>

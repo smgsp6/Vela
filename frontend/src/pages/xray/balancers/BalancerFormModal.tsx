@@ -435,11 +435,9 @@ export default function BalancerFormModal({
             },
           ]}
           footer={
-            <div className="vela-dialog-actions">
-              <Button type="primary" disabled={wouldCreateCycle} onClick={submit}>
-                {okText}
-              </Button>
-            </div>
+            <button type="button" disabled={wouldCreateCycle} onClick={submit}>
+              {okText}
+            </button>
           }
         />
       </FormProvider>

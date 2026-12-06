@@ -5,6 +5,7 @@ import { DownloadOutlined, SyncOutlined } from '@ant-design/icons';
 
 import { HttpUtil, FileManager, PromiseUtil } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
+import OverviewDialogFooter from './OverviewDialogFooter';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { parseLogLine } from './logParse';
 import './LogModal.css';
@@ -94,7 +95,12 @@ export default function LogModal({ open, onClose }: LogModalProps) {
   return (
     <Modal
       open={open}
-      footer={null}
+      closable={!isMobile}
+      footer={isMobile ? (
+        <OverviewDialogFooter onBack={onClose}>
+          <button type="button" onClick={download}>{t('download')}</button>
+        </OverviewDialogFooter>
+      ) : null}
       width={isMobile ? '100vw' : 800}
       className={isMobile ? 'logmodal-mobile' : undefined}
       onCancel={onClose}
@@ -141,14 +147,14 @@ export default function LogModal({ open, onClose }: LogModalProps) {
             {t('pages.index.autoUpdate')}
           </Checkbox>
         </Form.Item>
-        <Form.Item className="download-item">
+        {!isMobile && <Form.Item className="download-item">
           <Button
             type="primary"
             onClick={download}
             icon={<DownloadOutlined aria-hidden />}
             aria-label={t('download')}
           />
-        </Form.Item>
+        </Form.Item>}
       </Form>
 
       <div className={`log-container ${isMobile ? 'log-container-mobile' : ''}`}>

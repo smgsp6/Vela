@@ -6,6 +6,7 @@ import { DownloadOutlined, SyncOutlined } from '@ant-design/icons';
 
 import { HttpUtil, FileManager, IntlUtil, PromiseUtil } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
+import OverviewDialogFooter from './OverviewDialogFooter';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import './XrayLogModal.css';
@@ -151,7 +152,12 @@ export default function XrayLogModal({ open, onClose }: XrayLogModalProps) {
   return (
     <Modal
       open={open}
-      footer={null}
+      closable={!isMobile}
+      footer={isMobile ? (
+        <OverviewDialogFooter onBack={onClose}>
+          <button type="button" onClick={download}>{t('download')}</button>
+        </OverviewDialogFooter>
+      ) : null}
       width={isMobile ? '100vw' : '80vw'}
       className={isMobile ? 'xraylog-modal-mobile' : undefined}
       onCancel={onClose}
@@ -212,14 +218,14 @@ export default function XrayLogModal({ open, onClose }: XrayLogModalProps) {
             {t('pages.index.autoUpdate')}
           </Checkbox>
         </Form.Item>
-        <Form.Item className="download-item">
+        {!isMobile && <Form.Item className="download-item">
           <Button
             type="primary"
             onClick={download}
             icon={<DownloadOutlined aria-hidden />}
             aria-label={t('download')}
           />
-        </Form.Item>
+        </Form.Item>}
       </Form>
 
       <div className={`log-container ${isMobile ? 'log-container-mobile' : ''}`}>

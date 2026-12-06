@@ -32,6 +32,7 @@ export function useStatusQuery() {
 
   return {
     status,
+    sampledAt: query.dataUpdatedAt,
     fetched: query.data !== undefined || query.isError,
     fetchError: query.isLoadingError ? query.error.message : '',
     refresh,

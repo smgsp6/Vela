@@ -11,12 +11,10 @@ import {
 } from '@ant-design/icons';
 import type { AllSetting } from '@/models/setting';
 import { SettingListItem } from '@/components/ui';
-import { catTabLabel } from './catTabLabel';
 
 interface IncySettingsContentProps {
   allSetting: AllSetting;
   updateSetting: (patch: Partial<AllSetting>) => void;
-  isMobile: boolean;
   remoteSourceBadge: (val: string) => React.ReactNode;
 }
 
@@ -31,7 +29,6 @@ const onOff = (t: (key: string) => string) => [
 export default function IncySettingsContent({
   allSetting,
   updateSetting,
-  isMobile,
   remoteSourceBadge,
 }: IncySettingsContentProps) {
   const { t } = useTranslation();
@@ -55,11 +52,8 @@ export default function IncySettingsContent({
         items={[
           {
             key: 'app',
-            label: catTabLabel(
-              <AppstoreOutlined aria-hidden />,
-              t('pages.settings.subIncyGroupApp'),
-              isMobile,
-            ),
+            icon: <AppstoreOutlined aria-hidden />,
+            label: t('pages.settings.subIncyGroupApp'),
             children: (
               <>
                 <SettingListItem
@@ -132,11 +126,8 @@ export default function IncySettingsContent({
           },
           {
             key: 'banners',
-            label: catTabLabel(
-              <NotificationOutlined aria-hidden />,
-              t('pages.settings.subIncyGroupBanners'),
-              isMobile,
-            ),
+            icon: <NotificationOutlined aria-hidden />,
+            label: t('pages.settings.subIncyGroupBanners'),
             children: (
               <>
                 <SettingListItem
@@ -201,11 +192,8 @@ export default function IncySettingsContent({
           },
           {
             key: 'privacy',
-            label: catTabLabel(
-              <SafetyOutlined aria-hidden />,
-              t('pages.settings.subIncyGroupPrivacy'),
-              isMobile,
-            ),
+            icon: <SafetyOutlined aria-hidden />,
+            label: t('pages.settings.subIncyGroupPrivacy'),
             children: (
               <>
                 <SettingListItem
@@ -296,11 +284,8 @@ export default function IncySettingsContent({
           },
           {
             key: 'network',
-            label: catTabLabel(
-              <ThunderboltOutlined aria-hidden />,
-              t('pages.settings.subIncyGroupNetwork'),
-              isMobile,
-            ),
+            icon: <ThunderboltOutlined aria-hidden />,
+            label: t('pages.settings.subIncyGroupNetwork'),
             children: (
               <>
                 <SettingListItem
@@ -455,11 +440,8 @@ export default function IncySettingsContent({
           },
           {
             key: 'routing',
-            label: catTabLabel(
-              <BranchesOutlined aria-hidden />,
-              t('pages.settings.subIncyGroupRouting'),
-              isMobile,
-            ),
+            icon: <BranchesOutlined aria-hidden />,
+            label: t('pages.settings.subIncyGroupRouting'),
             children: (
               <>
                 <SettingListItem

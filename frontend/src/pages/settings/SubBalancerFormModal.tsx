@@ -3,7 +3,7 @@ import MobileEditor from '@/components/form/MobileEditor';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useEffect, useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Form, Input, InputNumber, Modal, Switch, message } from 'antd';
+import { Form, Input, InputNumber, Modal, Switch, message } from 'antd';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import { selectTagRender } from '@/components/form';
@@ -259,11 +259,9 @@ export default function SubBalancerFormModal({
             },
           ]}
           footer={
-            <div className="vela-dialog-actions">
-              <Button type="primary" onClick={methods.handleSubmit(onFinish)}>
-                {okText}
-              </Button>
-            </div>
+            <button type="button" onClick={methods.handleSubmit(onFinish)}>
+              {okText}
+            </button>
           }
         />
       </FormProvider>

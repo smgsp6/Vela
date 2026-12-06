@@ -1,3 +1,5 @@
+export const COUNTRY_FLAG_RE = /[\u{1F1E6}-\u{1F1FF}]{2}/u;
+
 /**
  * Display label for an inbound: the remark when one is set, otherwise the
  * inbound tag. Falls back to an empty string when neither is present.

@@ -278,15 +278,15 @@ export default function HostsPage() {
           </Layout.Content>
         </Layout>
 
-        <HostFormModal
-          open={formOpen}
+        {formOpen && <HostFormModal
+          open
           mode={formMode}
           host={formHost}
           inboundOptions={inboundOptions}
           existingHosts={hosts}
           save={onSave}
           onOpenChange={setFormOpen}
-        />
+        />}
       </Layout>
     </ConfigProvider>
   );

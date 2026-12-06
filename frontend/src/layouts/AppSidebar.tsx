@@ -30,7 +30,7 @@ import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTh
 import { useAllSettings } from '@/api/queries/useAllSettings';
 import { MENU_VISIBILITY_PATH, useMenuVisibility } from '@/hooks/useMenuVisibility';
 import { useCommandPalette } from '@/components/command-palette/useCommandPalette';
-import { MOBILE_NAV_PATHS, PANEL_ROUTES, preloadMobileTab } from '@/routes/panelRoutes';
+import { MOBILE_NAV_PATHS, MOBILE_PANEL_TABS, PANEL_ROUTES, preloadMobileTab } from '@/routes/panelRoutes';
 import MobileNavIcon from '@/components/MobileNavIcon';
 import type { PanelBackState } from '@/routes/PanelBackState';
 import './AppSidebar.css';
@@ -49,9 +49,13 @@ export function MobilePanelNav() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { pathname, state } = useLocation();
+  const currentTab = MOBILE_PANEL_TABS.indexOf(pathname);
+  const activeTab = currentTab < 0 ? MOBILE_PANEL_TABS.length - 1 : currentTab;
 
   return (
-    <nav className="vela-mobile-nav vela-mobile-bottom-bar" aria-label={t('menu.openMenu')}>
+    <nav className="vela-mobile-nav vela-mobile-bottom-bar" aria-label={t('menu.openMenu')}
+      style={{ '--vela-active-nav-index': activeTab } as CSSProperties}>
+      <span className="vela-mobile-nav-indicator" aria-hidden="true" />
       {PANEL_ROUTES.filter(({ path }) => MOBILE_NAV_PATHS.includes(path)).map(
         ({ path, titleKey }) => (
           <button

@@ -229,7 +229,7 @@ export function useSecurityActions({
     }
     setSaving(true);
     try {
-      const msg = await HttpUtil.post('/panel/api/server/getCertHash', { certFile, certContent });
+      const msg = await HttpUtil.post('/panel/api/server/getCertHash', { certFile, certContent }, { silent: true });
       if (!msg?.success) {
         messageApi.warning(msg?.msg || t('pages.inbounds.setDefaultCertEmpty'));
         return;

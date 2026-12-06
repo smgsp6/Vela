@@ -2,6 +2,55 @@
   margin-bottom: 10px;
 }
 
+@media (max-width: 768px) {
+  .settings-page .conf-alert {
+    --settings-alert-ink: var(--vi-info);
+    --vela-alert-border: var(--vi-info-border);
+    --vela-alert-radius: 18px;
+    --vela-alert-background: var(--vi-info-surface);
+    min-block-size: 68px;
+  }
+
+  .settings-page .conf-alert.ant-alert-error {
+    --settings-alert-ink: var(--vi-danger);
+    --vela-alert-border: color-mix(in srgb, var(--vi-danger) 62%, var(--vi-border));
+    --vela-alert-background: color-mix(in srgb, var(--vi-danger) 10%, var(--vi-surface));
+  }
+
+  html[data-vi-theme='light'] .settings-page .conf-alert.ant-alert-error .ant-alert-title {
+    color: color-mix(in srgb, var(--vi-danger) 55%, var(--vi-text));
+  }
+
+  .settings-page .conf-alert :is(.ant-alert-icon, .ant-alert-title) {
+    color: var(--settings-alert-ink);
+  }
+
+  .settings-page .conf-alert .ant-alert-icon {
+    font-size: 20px;
+  }
+
+  .settings-page .conf-alert .ant-alert-title {
+    font: 650 17px/1.25 var(--vela-list-font-family);
+  }
+
+  .settings-page .conf-alert .ant-alert-description {
+    color: var(--vi-text);
+    font: 400 15px/1.4 var(--vela-list-font-family);
+  }
+
+  .settings-page .conf-alert .ant-alert-description ul {
+    margin: 0;
+    padding-inline-start: 18px;
+  }
+
+  .settings-page .conf-alert .ant-alert-close-icon {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    margin: -6px -6px 0 0;
+    color: var(--vi-muted);
+  }
+}
+
 .ldap-no-inbounds {
   margin-top: 6px;
   color: var(--ant-color-text-tertiary);

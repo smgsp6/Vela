@@ -1,12 +1,14 @@
-import { useContext, useState } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 import { Tabs, type TabsProps } from 'antd';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import { ManagementPageActions } from '@/components/ManagementMobilePage';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { catTabLabel } from '@/pages/settings/catTabLabel';
 import './MobileSettings.css';
 
-type Props = TabsProps & { mobileInitialKey?: string };
+type ManagementTabItem = NonNullable<TabsProps['items']>[number] & { icon?: ReactNode };
+type Props = Omit<TabsProps, 'items'> & { items?: ManagementTabItem[]; mobileInitialKey?: string };
 
 function MobileManagementSections({ items = [], onChange, destroyOnHidden, mobileInitialKey }: Props) {
   const actions = useContext(ManagementPageActions);
@@ -27,8 +29,8 @@ function MobileManagementSections({ items = [], onChange, destroyOnHidden, mobil
     <>
       <div className="vela-managed-section-directory">
         <ClientMobileGroup>
-          {items.map(({ key, label, disabled }) => (
-            <ClientMobileEntry key={key} disabled={disabled} onClick={() => open(key)}>
+          {items.map(({ key, label, icon, disabled }) => (
+            <ClientMobileEntry key={key} icon={icon} disabled={disabled} onClick={() => open(key)}>
               {label}
             </ClientMobileEntry>
           ))}
@@ -50,7 +52,10 @@ function MobileManagementSections({ items = [], onChange, destroyOnHidden, mobil
   );
 }
 
-export default function ManagementTabs({ mobileInitialKey, ...props }: Props) {
+export default function ManagementTabs({ mobileInitialKey, items, ...props }: Props) {
   const { isMobile } = useMediaQuery();
-  return isMobile ? <MobileManagementSections {...props} mobileInitialKey={mobileInitialKey} /> : <Tabs {...props} />;
+  if (isMobile) return <MobileManagementSections {...props} items={items} mobileInitialKey={mobileInitialKey} />;
+  return <Tabs {...props} items={items?.map(({ icon, label, ...item }) => ({
+    ...item, label: icon ? catTabLabel(icon, label, false) : label,
+  }))} />;
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Input, InputNumber, Switch } from 'antd';
+import { Input, InputNumber, Popconfirm, Switch } from 'antd';
 import {
-  AlertOutlined, BarChartOutlined, BellOutlined,
-  KeyOutlined, RightOutlined, SafetyCertificateOutlined, SaveOutlined, SyncOutlined, UserOutlined,
+  AlertOutlined, ArrowDownOutlined, ArrowUpOutlined, BarChartOutlined, BellOutlined,
+  CalendarOutlined, ClockCircleOutlined, DashboardOutlined, DeleteOutlined, HddOutlined,
+  KeyOutlined, LinkOutlined, RightOutlined, SafetyCertificateOutlined, SaveOutlined, SyncOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -20,10 +21,10 @@ import {
 import './NotificationPage.css';
 
 const groups = [
-  ['security', ['login.success', 'login.failed', 'ssh.login']],
-  ['system', ['host.restart', 'vela.restart', 'xray.crash', 'cpu.high', 'memory.high']],
-  ['connectivity', ['outbound.down', 'outbound.up', 'node.down', 'node.up']],
-  ['expiry', ['tls.expiry', 'user.expiry', 'user.traffic']],
+  ['security', ['login.success', 'login.failed', 'ssh.login', 'ssh.failed']],
+  ['system', ['host.restart', 'host.shutdown', 'vela.restart', 'vela.stop', 'xray.crash', 'cpu.high', 'memory.high']],
+  ['connectivity', ['inbound.down', 'inbound.up', 'outbound.down', 'outbound.up', 'node.down', 'node.up']],
+  ['expiry', ['tls.expiry', 'user.expiry', 'user.traffic', 'quota.traffic']],
   ['report', ['report.daily', 'backup.local']],
 ] as const;
 
@@ -37,8 +38,46 @@ function NoticeIcon({ kind }: { kind: string }) {
     kind.startsWith('report.') ? BarChartOutlined :
     kind.startsWith('backup.') ? SaveOutlined :
     kind.endsWith('.high') || kind.endsWith('.crash') ? AlertOutlined : BellOutlined;
-  return <span className="vela-notice-icon" data-tone={offline ? 'offline' : online ? 'online' : undefined}
+  const tone = offline || kind.endsWith('.failed') || kind.endsWith('.crash') ? 'offline' : online || kind === 'vela.restart' ? 'online' :
+    kind.startsWith('tls.') || kind.includes('login') ? 'security' :
+    kind.includes('expiry') || kind.endsWith('.high') || kind.startsWith('outbound.') ? 'warning' :
+    kind.startsWith('report.') || kind.startsWith('backup.') ? 'report' : 'usage';
+  return <span className="vela-notice-icon" data-tone={tone}
     aria-hidden="true">{online || offline ? <i /> : <Icon />}</span>;
+}
+
+const reportIcons = {
+  state: DashboardOutlined, cpu: DashboardOutlined, memory: HddOutlined, disk: HddOutlined,
+  clock: ClockCircleOutlined, users: UserOutlined, online: UserOutlined, calendar: CalendarOutlined,
+  protocol: LinkOutlined, port: LinkOutlined, download: ArrowDownOutlined, upload: ArrowUpOutlined,
+  traffic: BarChartOutlined, limit: AlertOutlined,
+};
+type ReportRow = { icon: keyof typeof reportIcons; label: string; value: string };
+type ReportSection = { title: string; rows: ReportRow[] };
+
+function DailyReport({ detail }: { detail: string }) {
+  let report: { sections?: ReportSection[]; omitted?: number };
+  try {
+    report = JSON.parse(detail);
+  } catch {
+    return <p>{detail}</p>;
+  }
+  if (!Array.isArray(report?.sections)) return <p>{detail}</p>;
+  return <div className="vela-notice-report">
+    {report.sections.map((section, index) => <section className="vela-notice-report-section" key={index}>
+      <h3>{section.title}</h3>
+      <dl>
+        {section.rows.map(({ icon, label, value }) => {
+          const Icon = reportIcons[icon] ?? BarChartOutlined;
+          return <div key={label} className="vela-notice-report-row" data-report-icon={icon}>
+            <dt><Icon aria-hidden /> {label}</dt>
+            <dd>{value}</dd>
+          </div>;
+        })}
+      </dl>
+    </section>)}
+    {Boolean(report.omitted) && <p>另有 {report.omitted} 个入站</p>}
+  </div>;
 }
 
 function useNoticeTime() {
@@ -47,6 +86,35 @@ function useNoticeTime() {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
     hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   });
+}
+
+function noticeDetailLines(item: Notice): string[] {
+  if (item.kind === 'report.daily') return [];
+  const detail = item.detail?.trim();
+  if (!detail) return [];
+  // These event types store separate fields in a single legacy detail string.
+  const fields = item.kind === 'ssh.login' || item.kind.startsWith('inbound.') ||
+    item.kind === 'quota.traffic' || detail.includes(' · 最近来源 ')
+    ? detail.split(' · ') : [detail];
+  return fields.filter(Boolean);
+}
+
+function NoticePreview({ item, format }: { item: Notice; format: Intl.DateTimeFormat }) {
+  const { t } = useTranslation();
+  const [summary] = noticeDetailLines(item);
+  return <Link to={`/notifications/${item.id}`} state={{ panelBackTo: '/notifications' } satisfies PanelBackState}
+    className="vela-notice-preview-link">
+    <NoticeIcon kind={item.kind} />
+    <span className="vela-notice-copy">
+      <strong>{t(`velaNotifications.events.${item.kind.replace('.', '_')}`)}</strong>
+      {item.subject && <span>{item.subject}</span>}
+      <time dateTime={item.createdAt}>{format.format(new Date(item.createdAt))}</time>
+      {summary && <span className="vela-notice-summary">{summary}</span>}
+    </span>
+    <span className="vela-notice-next" aria-label={item.read ? undefined : t('velaNotifications.new')}>
+      {!item.read && <i aria-hidden="true" />}<RightOutlined aria-hidden />
+    </span>
+  </Link>;
 }
 
 function LoadError({ retry }: { retry: () => void }) {
@@ -76,6 +144,12 @@ function Inbox() {
     mutationFn: (through: number) => saveNoticeData(`/inbox/read-all?through=${through}`),
     onSuccess: () => client.invalidateQueries({ queryKey: noticeKey }),
   });
+  const remove = useMutation({
+    mutationFn: ({ id, through }: { id?: number; through?: number }) =>
+      saveNoticeData(id ? `/inbox/${id}/delete` : `/inbox/delete-all?through=${through}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: noticeKey }),
+  });
+  const [deleteThrough, setDeleteThrough] = useState<number>();
   const items = inbox.data?.pages.flatMap((page) => page.items) ?? [];
   const unread = inbox.data?.pages[0]?.unread ?? 0;
   const error = inbox.isError && items.length === 0;
@@ -85,26 +159,36 @@ function Inbox() {
     {!inbox.isPending && !error && <>
       {items.length > 0 && <div className="vela-notice-inbox-actions">
         <span>{t('velaNotifications.unread', { count: unread })}</span>
-        <button type="button" className="vela-notice-action" disabled={!unread || readAll.isPending}
-          aria-busy={readAll.isPending} onClick={() => readAll.mutate(items[0].id)}>
-          {t('velaNotifications.readAll')}
-        </button>
+        <div className="vela-notice-inbox-buttons">
+          <button type="button" className="vela-notice-action" disabled={!unread || readAll.isPending}
+            aria-busy={readAll.isPending} onClick={() => readAll.mutate(items[0].id)}>
+            {t('velaNotifications.readAll')}
+          </button>
+          <Popconfirm
+            title={t('velaNotifications.confirmDeleteAll')}
+            okText={t('delete')} cancelText={t('cancel')}
+            okButtonProps={{ danger: true }}
+            onOpenChange={(open) => { if (open) setDeleteThrough(items[0].id); }}
+            onConfirm={() => { if (deleteThrough) return remove.mutateAsync({ through: deleteThrough }).catch(() => undefined); }}
+          >
+            <button type="button" className="vela-notice-action vela-notice-delete-button" disabled={remove.isPending}>
+              {t('velaNotifications.deleteAll')}
+            </button>
+          </Popconfirm>
+        </div>
       </div>}
       {readAll.isError && <p role="alert">{t('somethingWentWrong')}</p>}
+      {remove.isError && <p role="alert">{t('somethingWentWrong')}</p>}
       {items.length === 0 && <ClientMobileGroup><p className="vela-notice-empty">{t('velaNotifications.empty')}</p></ClientMobileGroup>}
       {items.map((item) => (
-        <Link key={item.id} className="vela-notice-card vela-notice-preview"
-          to={`/notifications/${item.id}`} state={{ panelBackTo: '/notifications' } satisfies PanelBackState}>
-          <NoticeIcon kind={item.kind} />
-          <span className="vela-notice-copy">
-            <strong>{t(`velaNotifications.events.${item.kind.replace('.', '_')}`)}</strong>
-            <span>{item.subject} · {format.format(new Date(item.createdAt))}</span>
-            {item.detail && <span>{item.detail}</span>}
-          </span>
-          <span className="vela-notice-next" aria-label={item.read ? undefined : t('velaNotifications.new')}>
-            {!item.read && <i aria-hidden="true" />}<RightOutlined aria-hidden />
-          </span>
-        </Link>
+        <article key={item.id} className="vela-notice-card vela-notice-preview">
+          <NoticePreview item={item} format={format} />
+          <button type="button" className="vela-notice-delete-button vela-notice-delete-item"
+            aria-label={t('velaNotifications.deleteItem', { name: t(`velaNotifications.events.${item.kind.replace('.', '_')}`) })}
+            disabled={remove.isPending} onClick={() => remove.mutate({ id: item.id })}>
+            <DeleteOutlined aria-hidden />
+          </button>
+        </article>
       ))}
       {inbox.hasNextPage && <button type="button" className="vela-notice-action" disabled={inbox.isFetchingNextPage}
         aria-busy={inbox.isFetchingNextPage} onClick={() => void inbox.fetchNextPage()}>
@@ -137,16 +221,20 @@ function Detail({ id }: { id: string }) {
     {query.isPending && <PanelLoading />}
     {query.isError && <LoadError retry={() => void query.refetch()} />}
     {item && <article className="vela-notice-card vela-notice-detail">
-      <NoticeIcon kind={item.kind} />
-      <div className="vela-notice-copy">
-        <h2>{t(`velaNotifications.events.${item.kind.replace('.', '_')}`)}</h2>
-        <span>{item.subject}</span>
-        {item.kind === 'login.success' || item.kind === 'login.failed' ? (
+      <header className="vela-notice-detail-heading">
+        <NoticeIcon kind={item.kind} />
+        <div className="vela-notice-copy">
+          <h2>{t(`velaNotifications.events.${item.kind.replace('.', '_')}`)}</h2>
+          {item.subject && <span>{item.subject}</span>}
+          <time dateTime={item.createdAt}>{format.format(new Date(item.createdAt))} · {t('velaNotifications.beijing')}</time>
+        </div>
+      </header>
+      <div className="vela-notice-detail-body">
+        {item.kind === 'report.daily' ? <DailyReport detail={item.detail} /> : item.kind === 'login.success' || item.kind === 'login.failed' ? (
           <p>{item.detail
             ? t('velaNotifications.loginAddress', { address: item.detail })
             : t('velaNotifications.loginAddressUnavailable')}</p>
-        ) : item.detail && <p>{item.detail}</p>}
-        <time dateTime={item.createdAt}>{format.format(new Date(item.createdAt))} · {t('velaNotifications.beijing')}</time>
+        ) : noticeDetailLines(item).map((line, index) => <p key={index}>{line}</p>)}
       </div>
     </article>}
   </ManagementMobilePage>;

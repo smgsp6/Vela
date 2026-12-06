@@ -1,5 +1,5 @@
 import { Tag } from 'antd';
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 
 import { SizeFormatter } from '@/utils';
 import type { ClientSpeedEntry } from '@/hooks/useClients';
@@ -22,9 +22,8 @@ export function ClientSpeedTag({ speed, tableCell = false }: ClientSpeedTagProps
       className={tableCell ? SPEED_TAG_CLASS_NAME : undefined}
       style={tableCell ? SPEED_TAG_STYLE : undefined}
     >
-      <TrafficAmount direction="download">{SizeFormatter.speedFormat(speed.down)}</TrafficAmount>
-      {' / '}
-      <TrafficAmount direction="upload">{SizeFormatter.speedFormat(speed.up)}</TrafficAmount>
+      <TrafficInlinePair download={SizeFormatter.speedFormat(speed.down)}
+        upload={SizeFormatter.speedFormat(speed.up)} />
     </Tag>
   );
 }

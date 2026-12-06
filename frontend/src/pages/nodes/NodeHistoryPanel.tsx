@@ -1,177 +1,97 @@
-import { useEffect, useRef, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { HttpUtil } from '@/utils';
+import { keys } from '@/api/queryKeys';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import PanelLoading from '@/components/feedback/PanelLoading';
 import { Sparkline } from '@/components/viz';
+import { HttpUtil } from '@/utils';
 import './NodeHistoryPanel.css';
 
-interface NodeRef {
-  id: number;
-}
-
-interface NodeHistoryPanelProps {
-  node: NodeRef;
-  bucket?: number;
-}
+const metrics = [
+  { key: 'cpu', color: 'var(--vi-info)', rate: false },
+  { key: 'mem', color: 'var(--vi-icon-security)', rate: false },
+  { key: 'netDown', color: 'var(--vi-download)', rate: true },
+  { key: 'netUp', color: 'var(--vi-upload)', rate: true },
+] as const;
 
 interface SeriesPoint {
   t: number;
   v: number;
 }
 
-interface ApiMsg<T = unknown> {
-  success?: boolean;
-  obj?: T;
+async function fetchHistory(nodeId: number, metric: typeof metrics[number], bucket: number, signal: AbortSignal) {
+  const result = await HttpUtil.get<SeriesPoint[]>(
+    `/panel/api/nodes/history/${nodeId}/${metric.key}/${bucket}`, undefined, { signal, silent: true },
+  );
+  if (!result?.success || !Array.isArray(result.obj)) throw new Error('Failed to load node history');
+  const clock = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: bucket < 60 ? '2-digit' : undefined,
+  });
+  const data: number[] = [];
+  const labels: string[] = [];
+  for (const point of result.obj) {
+    if (!Number.isFinite(point?.v) || !Number.isFinite(point.t) || point.t <= 0 || point.t > 8.64e12) continue;
+    data.push(metric.rate ? Math.max(0, point.v / 1024) : Math.min(100, Math.max(0, point.v)));
+    labels.push(clock.format(point.t * 1000));
+  }
+  return { data, labels };
 }
 
-const REFRESH_MS = 15000;
+const formatKbps = (value: number) => value.toLocaleString(undefined, {
+  maximumFractionDigits: value > 0 && value < 0.1 ? 3 : 1,
+});
 
-const formatKbps = (v: number) => v.toLocaleString(undefined, { maximumFractionDigits: 1 });
-
-export default function NodeHistoryPanel({ node, bucket = 30 }: NodeHistoryPanelProps) {
+export default function NodeHistoryPanel({ node, bucket = 30 }: { node: { id: number }; bucket?: number }) {
   const { t } = useTranslation();
-  const [cpuPoints, setCpuPoints] = useState<number[]>([]);
-  const [cpuLabels, setCpuLabels] = useState<string[]>([]);
-  const [memPoints, setMemPoints] = useState<number[]>([]);
-  const [memLabels, setMemLabels] = useState<string[]>([]);
-  const [netUpPoints, setNetUpPoints] = useState<number[]>([]);
-  const [netUpLabels, setNetUpLabels] = useState<string[]>([]);
-  const [netDownPoints, setNetDownPoints] = useState<number[]>([]);
-  const [netDownLabels, setNetDownLabels] = useState<string[]>([]);
+  const results = useQueries({
+    queries: metrics.map((metric) => ({
+      queryKey: keys.nodes.history(node.id, metric.key, bucket),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchHistory(node.id, metric, bucket, signal),
+      refetchInterval: 15_000,
+      retry: false,
+    })),
+  });
 
-  const lastNodeId = useRef<number>(node.id);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const bucketLabel = (unixSec: number) => {
-      const d = new Date(unixSec * 1000);
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      if (bucket >= 60) return `${hh}:${mm}`;
-      const ss = String(d.getSeconds()).padStart(2, '0');
-      return `${hh}:${mm}:${ss}`;
-    };
-
-    // cpu/mem are percentages (clamp 0-100); net throughput is bytes/sec shown
-    // as KB/s, which must opt out of Sparkline's 0-100 "%" defaults.
-    const fetchSeries = async (metric: string, kind: 'pct' | 'rate') => {
-      try {
-        const url = `/panel/api/nodes/history/${node.id}/${metric}/${bucket}`;
-        const msg = (await HttpUtil.get(url)) as ApiMsg<SeriesPoint[]>;
-        if (msg?.success && Array.isArray(msg.obj)) {
-          const vals: number[] = [];
-          const labs: string[] = [];
-          for (const p of msg.obj) {
-            labs.push(bucketLabel(p.t));
-            const n = Number(p.v) || 0;
-            vals.push(kind === 'pct' ? Math.max(0, Math.min(100, n)) : Math.max(0, n / 1024));
-          }
-          return { vals, labs };
-        }
-      } catch (e) {
-        console.error('node history fetch failed', metric, e);
-      }
-      return { vals: [] as number[], labs: [] as string[] };
-    };
-
-    const refresh = async () => {
-      const [cpu, mem, netUp, netDown] = await Promise.all([
-        fetchSeries('cpu', 'pct'),
-        fetchSeries('mem', 'pct'),
-        fetchSeries('netUp', 'rate'),
-        fetchSeries('netDown', 'rate'),
-      ]);
-      if (cancelled) return;
-      setCpuPoints(cpu.vals);
-      setCpuLabels(cpu.labs);
-      setMemPoints(mem.vals);
-      setMemLabels(mem.labs);
-      setNetUpPoints(netUp.vals);
-      setNetUpLabels(netUp.labs);
-      setNetDownPoints(netDown.vals);
-      setNetDownLabels(netDown.labs);
-    };
-
-    refresh();
-    const timer = window.setInterval(refresh, REFRESH_MS);
-    lastNodeId.current = node.id;
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [node.id, bucket]);
+  if (results.every((result) => result.isPending)) return <PanelLoading />;
 
   return (
     <div className="node-history-panel">
-      <div className="series">
-        <div className="series-title">{t('pages.nodes.cpu')}</div>
-        <Sparkline
-          data={cpuPoints}
-          labels={cpuLabels}
-          height={120}
-          stroke="#008771"
-          showGrid
-          showAxes
-          tickCountX={4}
-          maxPoints={cpuPoints.length || 1}
-          fillOpacity={0.18}
-          markerRadius={2.6}
-          showTooltip
-        />
-      </div>
-      <div className="series">
-        <div className="series-title">{t('pages.nodes.mem')}</div>
-        <Sparkline
-          data={memPoints}
-          labels={memLabels}
-          height={120}
-          stroke="#7c4dff"
-          showGrid
-          showAxes
-          tickCountX={4}
-          maxPoints={memPoints.length || 1}
-          fillOpacity={0.18}
-          markerRadius={2.6}
-          showTooltip
-        />
-      </div>
-      <div className="series">
-        <div className="series-title">{t('pages.nodes.netDown')}</div>
-        <Sparkline
-          data={netDownPoints}
-          labels={netDownLabels}
-          height={120}
-          stroke="var(--vi-download)"
-          showGrid
-          showAxes
-          tickCountX={4}
-          maxPoints={netDownPoints.length || 1}
-          fillOpacity={0.18}
-          markerRadius={2.6}
-          showTooltip
-          valueMax={null}
-          yFormatter={formatKbps}
-        />
-      </div>
-      <div className="series">
-        <div className="series-title">{t('pages.nodes.netUp')}</div>
-        <Sparkline
-          data={netUpPoints}
-          labels={netUpLabels}
-          height={120}
-          stroke="var(--vi-upload)"
-          showGrid
-          showAxes
-          tickCountX={4}
-          maxPoints={netUpPoints.length || 1}
-          fillOpacity={0.18}
-          markerRadius={2.6}
-          showTooltip
-          valueMax={null}
-          yFormatter={formatKbps}
-        />
-      </div>
+      {metrics.map((metric, index) => {
+        const { data: series, isError, isPending, refetch } = results[index];
+        const title = t(`pages.nodes.${metric.key}`);
+        return (
+          <ClientMobileGroup key={metric.key}>
+            {series?.data.length ? (
+              <div className="vela-node-history-series">
+                <h2>{title}</h2>
+                <Sparkline
+                  data={series.data}
+                  labels={series.labels}
+                  height={120}
+                  stroke={metric.color}
+                  showGrid
+                  showAxes
+                  tickCountX={Math.min(series.data.length, 4)}
+                  xAxisEndPadding={24}
+                  maxPoints={series.data.length}
+                  fillOpacity={0.18}
+                  markerRadius={2.6}
+                  showTooltip
+                  valueMax={metric.rate ? null : undefined}
+                  yFormatter={metric.rate ? formatKbps : undefined}
+                />
+              </div>
+            ) : (
+              <ClientMobileValue label={title}>
+                {t(isError ? 'somethingWentWrong' : isPending ? 'loading' : 'noData')}
+              </ClientMobileValue>
+            )}
+            {isError && <ClientMobileEntry next={false} onClick={() => void refetch()}>{t('refresh')}</ClientMobileEntry>}
+          </ClientMobileGroup>
+        );
+      })}
     </div>
   );
 }

@@ -1,48 +1,122 @@
-name: Vela App 59 test release
+name: Vela Telegram mobile
 
 on:
-  workflow_dispatch:
   push:
-    branches: [test/vela-fresh-install-download-v1]
-    paths: [app59-upgrade/**, .github/workflows/vela-mobile.yml]
+    branches: [test/vela-app25-mobile, test/vela-public-ip-certificates]
+  workflow_dispatch:
+    inputs:
+      upload_screenshots:
+        description: Publish the synthetic screenshots as a GitHub artifact
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  verify:
+  certificate-backend:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
-          sparse-checkout: app59-upgrade
+      - uses: actions/setup-go@4a3601121dd01d1626a1e23e37211e3254c1c06c # v6.4.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test ./internal/web/nodecert ./internal/util/common ./internal/web/controller ./internal/web/runtime ./internal/sub
+
+  bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: '26.10.0'
           package-manager-cache: false
-      - name: Verify release files and unpack corresponding source
-        working-directory: app59-upgrade
+      - name: Verify installer resources and retry behavior
+        run: |
+          python3 -B tests/installer/vela_install_test.py
+          python3 -B tests/installer/vela_japan_install_test.py
+          python3 -B tests/installer/vela_wireguard_pair_test.py
+      - name: Verify Telegram event handling with synthetic data
+        run: node --test tests/telegram/viewport.test.mjs
+
+  inbound:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      NPM_CONFIG_REGISTRY: https://registry.npmjs.org
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '26.10.0'
+          package-manager-cache: false
+      - name: Audit the locked dependencies
+        working-directory: frontend
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=high
+      - name: Install the audited lockfile without lifecycle scripts
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check frontend types
+        working-directory: frontend
+        run: npm run typecheck
+      - name: Test frontend URL and certificate behavior
+        working-directory: frontend
+        run: npm test
+      - name: Build the Vela frontend
+        working-directory: frontend
+        run: ./node_modules/.bin/vite build --outDir ../internal/web/dist --emptyOutDir
+      - name: Prepare the reviewed Chinese preview font
         run: |
           set -euo pipefail
-          sha256sum --strict -c vela-app59-linux-amd64.sh.sha256 vela-app59-corresponding-source.tar.gz.sha256
-          tar -xzf vela-app59-corresponding-source.tar.gz -C "$RUNNER_TEMP"
-      - name: Build and test archived Vela frontend
+          fonts_dir="$RUNNER_TEMP/vela-fonts"
+          mkdir -p "$fonts_dir" "$RUNNER_TEMP/vela-font-cache"
+          font_url="https://raw.githubusercontent.com/notofonts/noto-cjk/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf"
+          curl --proto '=https' --fail --location --silent --show-error --retry 2 \
+            "$font_url" -o "$fonts_dir/NotoSansCJKsc-Regular.otf"
+          printf '%s  %s\n' 2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b \
+            "$fonts_dir/NotoSansCJKsc-Regular.otf" | sha256sum --strict -c -
+          cat > "$RUNNER_TEMP/vela-fonts.conf" <<EOF
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <include>/etc/fonts/fonts.conf</include>
+            <dir>$fonts_dir</dir>
+            <cachedir>$RUNNER_TEMP/vela-font-cache</cachedir>
+          </fontconfig>
+          EOF
+          printf 'FONTCONFIG_FILE=%s\n' "$RUNNER_TEMP/vela-fonts.conf" >> "$GITHUB_ENV"
+      - name: Exercise mobile screens with synthetic data
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/vela-fresh-install-source"
-          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
-          npm --prefix frontend run typecheck
-          npm --prefix frontend run build
-          node --test tests/telegram/viewport.test.mjs
+          google-chrome --version
           ./frontend/node_modules/.bin/vite preview frontend --host 127.0.0.1 --port 5173 --strictPort &
-          preview_pid=$!
-          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for attempt in {1..20}; do
-            if curl -fsS http://127.0.0.1:5173/panel/servers -o /dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:5173/panel/inbounds -o /dev/null; then break; fi
             sleep 1
           done
-          node tests/telegram/servers.browser.mjs
+          node tests/telegram/inbound.browser.mjs
           node tests/telegram/clients.browser.mjs
           node tests/telegram/notifications.browser.mjs
+          node tests/telegram/servers.browser.mjs
+      - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        if: always() && inputs.upload_screenshots == true
+        with:
+          name: vela-mobile-iphone-14
+          path: |
+            test-artifacts/inbound/
+            test-artifacts/clients/
+            test-artifacts/notifications/
+            test-artifacts/servers/
+          if-no-files-found: error
+          retention-days: 3

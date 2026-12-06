@@ -102,6 +102,8 @@ try {
     let nodeCloneSucceeds = false;
     let exposeFilterTargets = false;
     let mutableInboundRecords = null;
+    let managedCertificates = [];
+    let cpuReading = fixtures['server/status'].cpu;
     await context.route('**/*', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -109,6 +111,10 @@ try {
       const key = url.pathname.split('/panel/api/')[1];
       if (key) {
         if (key === 'openapi.json') return route.fulfill({ json: fixtures[key] });
+        if (key === 'server/nodeCertificates') return route.fulfill({ json: { success: true, obj: managedCertificates } });
+        if (key === 'server/getCertHash') return route.fulfill({
+          json: { success: false, msg: '合成证书读取失败。' },
+        });
         const isSwitch = key === 'inbounds/setEnable/1';
         const isImport = key === 'inbounds/import';
         const isUpdate = key === 'inbounds/update/1';
@@ -165,7 +171,7 @@ try {
               { id: 7, name: '演示节点', status: 'online', enable: true },
               { id: 8, name: '离线样例', status: 'offline', enable: true },
             ]
-          : key === 'server/overviewResources' ? fixtures['server/status']
+          : key === 'server/overviewResources' ? { ...fixtures['server/status'], cpu: cpuReading }
           : fixtures[key] ?? {};
         return route.fulfill({ json: { success, msg, obj } });
       }
@@ -219,6 +225,12 @@ try {
     assert.deepEqual(panelColors, [panelSelection, panelSelection]);
     const cpuArc = homeScroll.locator('[data-resource="cpu"] .ov-gauge-progress');
     assert.equal(await cpuArc.evaluate((arc) => getComputedStyle(arc).stroke), 'rgb(22, 119, 255)');
+    const initialCpuArc = await cpuArc.getAttribute('stroke-dasharray');
+    const cpuReadingLabel = homeScroll.locator('[data-resource="cpu"] .ov-resource-gauge strong');
+    cpuReading = 24.4;
+    await cpuReadingLabel.filter({ hasText: /^24%$/ }).waitFor();
+    assert.equal(await cpuReadingLabel.textContent(), '24%');
+    assert.notEqual(await cpuArc.getAttribute('stroke-dasharray'), initialCpuArc);
     const memoryArc = homeScroll.locator('[data-resource="memory"][data-above-half] .ov-gauge-progress');
     assert.equal(await memoryArc.evaluate((arc) => getComputedStyle(arc).stroke), alertPink);
     const tcpSwatch = homeScroll.locator('.ov-conn-legend .ov-legend-label', { hasText: 'TCP' }).locator('.ov-swatch');
@@ -228,12 +240,16 @@ try {
     assert.notEqual(udpColor, 'rgba(0, 0, 0, 0)');
     const throughputLabels = homeScroll.locator('.ov-legend-label[data-direction]');
     assert.deepEqual(await throughputLabels.evaluateAll((labels) => labels.map((label) => label.dataset.direction)), ['download', 'upload']);
+    assert.deepEqual(await throughputLabels.locator('.traffic-amount').evaluateAll((amounts) =>
+      amounts.map((amount) => amount.dataset.direction)), ['download', 'upload']);
     const powerActions = homeScroll.locator('.ov-mobile-power-actions');
     await powerActions.click();
-    const offlineDot = page.locator('.ov-state[data-state="stop"] .ov-state-dot');
+    const actionsDialog = page.getByRole('dialog', { name: /Xray/ });
+    const offlineDot = actionsDialog.locator('.ov-state[data-state="stop"] .ov-state-dot');
     assert.equal(await offlineDot.evaluate((dot) => getComputedStyle(dot).color), offlineRed);
     await page.screenshot({ path: output + '/' + theme + '-home-alert-colors.png', animations: 'disabled' });
-    await page.getByRole('menuitem', { name: '系统历史', exact: true }).click();
+    await actionsDialog.getByRole('button', { name: '系统历史', exact: true }).click();
+    await actionsDialog.waitFor({ state: 'hidden' });
     const history = page.getByRole('dialog', { name: /系统历史/ });
     await history.getByRole('tab', { name: '连接数', exact: true }).click();
     await history.getByText('活动连接 (TCP / UDP)', { exact: true }).waitFor();
@@ -242,14 +258,15 @@ try {
     assert.equal(await seriesColor('TCP'), alertPink);
     assert.equal(await seriesColor('UDP'), udpColor);
     await page.screenshot({ path: output + '/' + theme + '-connection-history-colors.png', animations: 'disabled' });
-    await history.locator('.ant-modal-close').click();
+    await history.getByRole('button', { name: '返回' }).click();
     await history.waitFor({ state: 'hidden' });
     await powerActions.click();
-    await page.getByRole('menuitem', { name: '日志', exact: true }).click();
+    await actionsDialog.getByRole('button', { name: '日志', exact: true }).click();
+    await actionsDialog.waitFor({ state: 'hidden' });
     const logs = page.getByRole('dialog', { name: /日志/ });
     assert.equal(await logs.locator('.log-time').evaluate((stamp) => getComputedStyle(stamp).color), informationBlue);
     await page.screenshot({ path: output + '/' + theme + '-information-blue.png', animations: 'disabled' });
-    await logs.locator('.ant-modal-close').click();
+    await logs.getByRole('button', { name: '返回' }).click();
     await logs.waitFor({ state: 'hidden' });
 
     const docsPage = await context.newPage();
@@ -303,6 +320,14 @@ try {
     const rows = page.locator('[data-inbound-id]');
     await rows.last().waitFor();
     await page.evaluate(() => document.fonts.ready);
+    const inboundSeparator = rows.first().locator('.vela-inline-divider');
+    assert.equal(await inboundSeparator.textContent(), '·');
+    assert.ok(await inboundSeparator.evaluate((separator) => {
+      const dot = separator.getBoundingClientRect();
+      const protocol = separator.previousElementSibling.getBoundingClientRect();
+      const port = separator.nextElementSibling.getBoundingClientRect();
+      return Math.abs(dot.left - protocol.right - 2) <= 1 && Math.abs(port.left - dot.right - 2) <= 1;
+    }));
     const boxes = await page.locator('.vela-inbound-summary').evaluate((card) => {
       const rect = (element) => {
         const { x, y, width, height, bottom } = element.getBoundingClientRect();
@@ -953,6 +978,9 @@ try {
     const rowCard = (row = 0) => rows.nth(row).locator('.vela-inbound-phone-name');
     const openRowActions = async (row = 0) => {
       if (await taskSurface.isVisible()) await closeTask();
+      const recordId = String(row + 1);
+      assert.equal(await rows.nth(row).getAttribute('data-inbound-id'), recordId);
+      assert.equal(await rowCard(row).getByText(new RegExp('^#?' + recordId + ' ·$')).count(), 0);
       await rowCard(row).click();
       await page.waitForURL(`**/panel/inbounds/actions/record-actions?id=${row + 1}`);
       await rowActions.waitFor();
@@ -975,7 +1003,15 @@ try {
       await taskSurface.getByRole('button', { name, exact: true }).click();
     };
     await openRowActions();
-    assert.equal(await rowActions.getByRole('heading', { level: 1 }).textContent(), '日常使用');
+    const inboundHeading = rowActions.getByRole('heading', { level: 1 });
+    assert.equal(await inboundHeading.locator('strong').textContent(), '日常使用');
+    assert.equal(await inboundHeading.locator('small').textContent(), `${records[0].protocol.toUpperCase()}·${records[0].port}`);
+    const headingAlignment = await inboundHeading.evaluate((heading) => {
+      const title = heading.querySelector('strong').getBoundingClientRect();
+      const protocol = heading.querySelector('small').getBoundingClientRect();
+      return Math.abs(title.left - protocol.left);
+    });
+    assert.ok(headingAlignment < 1);
     assert.deepEqual(await rowAppearance(rowActions.getByRole('button', { name: '修改入站', exact: true })), operationAppearance);
     const rowActionSizes = await rowActions.evaluate((surface) => {
       const groups = Array.from(surface.querySelectorAll('.vela-inbound-operation-links'));
@@ -1089,6 +1125,7 @@ try {
     await selectAction('流量');
     await openTask('stats');
     await taskSurface.getByText('4100', { exact: true }).waitFor();
+    assert.equal(await taskSurface.locator('.vela-traffic-live').getByText('实时', { exact: true }).count(), 2);
     const stats = await taskSurface.locator('.vela-inbound-stats').evaluate((card) => {
       const down = card.querySelector('[data-direction="download"]').getBoundingClientRect();
       const up = card.querySelector('[data-direction="upload"]').getBoundingClientRect();
@@ -1099,7 +1136,15 @@ try {
       const header = heading.getBoundingClientRect();
       const title = heading.querySelector('h1').getBoundingClientRect();
       const back = card.closest('.vela-mobile-panel-pane').querySelector('footer .vela-mobile-panel-back').getBoundingClientRect();
+      const [left, right] = card.querySelectorAll('.vela-traffic-breakdown > div');
+      const [leftRate, rightRate] = Array.from(card.querySelectorAll('.vela-traffic-live'), (rate) => rate.getBoundingClientRect());
+      const alignedRates = Math.abs(leftRate.width - rightRate.width) <= 1 && Math.abs(leftRate.top - rightRate.top) <= 1 &&
+        [left, right].every((column) => {
+          const [totalArrow, liveArrow] = column.querySelectorAll('.traffic-amount > span');
+          return totalArrow.getBoundingClientRect().left === liveArrow.getBoundingClientRect().left;
+        });
       return {
+        alignedRates,
         downBeforeUp: down.top === up.top && down.right <= up.left,
         rowHeight: row.height,
         labelSize: label.fontSize,
@@ -1110,6 +1155,7 @@ try {
       };
     });
     assert.deepEqual(stats, {
+      alignedRates: true,
       downBeforeUp: true,
       rowHeight: 52,
       labelSize: '17px',
@@ -1891,6 +1937,19 @@ try {
     const quicSwitch = quic.getByRole('switch', { name: 'QUIC Params', exact: true });
     await quicSwitch.click();
     await checkMobileFields(quic);
+    await quic.getByRole('combobox', { name: 'Congestion', exact: true }).selectOption({ label: 'Force Brutal' });
+    const upRate = quic.getByRole('textbox', { name: 'Brutal Up', exact: true });
+    const downRate = quic.getByRole('textbox', { name: 'Brutal Down', exact: true });
+    await upRate.waitFor();
+    const writesBeforeInvalidRate = posts.length;
+    await editSave.click();
+    await editor.getByText('Force Brutal 必须填写 Brutal Up，且速率大于 0。', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('field'), 'mask-quic');
+    assert.equal(posts.length, writesBeforeInvalidRate);
+    await upRate.fill('200');
+    await downRate.fill('50');
+    await editor.getByText('Force Brutal 必须填写 Brutal Up，且速率大于 0。', { exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await quic.getByText('Mbps', { exact: true }).count(), 2);
     await page.screenshot({ path: output + '/' + theme + '-transport-quic-params.png', animations: 'disabled' });
     await closeStreamGroup(editSave);
     await openStreamGroup('mask-tcp');
@@ -1898,6 +1957,10 @@ try {
     await closeStreamGroup();
     await openStreamGroup('mask-quic');
     assert.equal(await quicSwitch.getAttribute('aria-checked'), 'true');
+    assert.equal(await upRate.inputValue(), '200');
+    assert.equal(await downRate.inputValue(), '50');
+    await quicSwitch.click();
+    await quicSwitch.click();
     await closeStreamGroup();
     const download = await openStreamGroup('download');
     await download.getByRole('switch').first().click();
@@ -1978,6 +2041,23 @@ try {
     const certificates = await openSecurityDetail('certificates');
     const certificateMode = (label) => certificates.getByRole('button', { name: label, exact: true }).first();
     const certificate = certificates.getByLabel('公钥', { exact: true }).first();
+    const viewPaths = certificateMode('查看证书路径');
+    const paths = certificates.getByRole('status');
+    await viewPaths.click();
+    await paths.getByText('本机或所选节点还没有托管证书。', { exact: true }).waitFor();
+    assert.equal(await page.locator('.ant-message-notice').count(), 0);
+    await viewPaths.click();
+    const managedDomain = 'managed-node.example.invalid';
+    const managedPath = '/var/lib/vela/node-certificates/' + managedDomain + '/tls.pem';
+    managedCertificates = [{ domain: managedDomain, state: 'ready', path: managedPath }];
+    await viewPaths.click();
+    await paths.getByText(managedPath, { exact: true }).waitFor();
+    assert.equal(await certificate.inputValue(), '');
+    await page.screenshot({ path: output + '/' + theme + '-security-certificate-path.png', animations: 'disabled' });
+    await certificates.getByLabel('选择托管证书', { exact: true }).selectOption(managedDomain);
+    assert.equal(await certificate.inputValue(), managedPath);
+    assert.equal(await certificates.getByLabel('私钥', { exact: true }).first().inputValue(), managedPath);
+    await viewPaths.click();
     await certificate.fill('/etc/vela-fixture/cert.pem');
     await certificate.blur();
     await certificateMode('文件内容').click();
@@ -2005,7 +2085,9 @@ try {
     assert.equal(await keyFile.inputValue(), '/etc/vela-fixture/key.pem');
     await page.screenshot({ path: output + '/' + theme + '-security-certificates.png', animations: 'disabled' });
     await closeSecurityDetail(editSave);
-    assert.equal(await sni.inputValue(), 'vela.example.invalid');
+    assert.equal(await sni.inputValue(), managedDomain);
+    await sni.fill('vela.example.invalid');
+    await sni.blur();
     const handshake = await openSecurityDetail('handshake');
     await checkMobileFields(handshake);
     await page.screenshot({ path: output + '/' + theme + '-security-tls-handshake.png', animations: 'disabled' });
@@ -2013,6 +2095,12 @@ try {
     const peer = await openSecurityDetail('peer');
     const fingerprintInput = peer.getByRole('textbox', { name: '固定对端证书 SHA-256' });
     const pinButtons = peer.getByRole('button', { name: /证书填充|获取哈希/ });
+    await pinButtons.first().click();
+    const message = page.locator('.ant-message-notice').getByText('合成证书读取失败。', { exact: true });
+    await message.waitFor();
+    const messageBounds = await message.boundingBox();
+    assert.ok(messageBounds.y > 422 && messageBounds.y + messageBounds.height < 844 - 34);
+    await message.waitFor({ state: 'hidden' });
     const syntheticFingerprint = 'ab'.repeat(32);
     await fingerprintInput.fill(syntheticFingerprint);
     await fingerprintInput.press('Enter');
@@ -2416,9 +2504,18 @@ try {
     const exclude = basic.getByRole('switch', { name: '从订阅中排除', exact: true });
     const disableFlow = basic.getByRole('switch', { name: '禁用 XTLS flow', exact: true });
     const total = basic.getByRole('spinbutton', { name: '总流量 (GB)', exact: true });
-    const reset = basic.getByLabel('流量重置', { exact: true });
+    const reset = basic.getByRole('combobox', { name: '流量重置', exact: true });
     const resetDay = basic.getByRole('spinbutton', { name: '每月重置日', exact: true });
     const preserve = basic.getByRole('switch', { name: '保留用户用量', exact: true });
+    const resetSheet = page.locator('.vela-form-choice-sheet:visible');
+    const resetChoices = resetSheet.locator('.vela-form-picker-options button');
+    const selectReset = async (label) => {
+      await reset.tap();
+      await resetSheet.getByRole('heading', { name: '流量重置', exact: true }).waitFor();
+      await resetChoices.filter({ hasText: label }).tap();
+      await resetSheet.waitFor({ state: 'hidden' });
+      assert.equal(await reset.innerText(), label);
+    };
     await basicInline('remark');
     assert.equal(await enable.getAttribute('aria-checked'), 'true');
     await enable.click();
@@ -2488,18 +2585,35 @@ try {
     await disableFlow.click();
     await finishBasic();
     await basicInline('traffic');
+    assert.equal(await total.inputValue(), '0');
+    await total.press('End');
+    await total.pressSequentially('500');
+    assert.equal(await total.inputValue(), '500');
+    await total.fill('00.25');
+    assert.equal(await total.inputValue(), '0.25');
+    await total.fill('0');
+    assert.equal(await total.inputValue(), '0');
     await total.fill('2');
     await total.blur();
     assert.equal(await resetDay.count(), 0);
     assert.equal(await preserve.count(), 0);
-    const resetChoices = await reset.locator('option').allTextContents();
-    assert.deepEqual(resetChoices, ['从不', '每小时', '每日', '每周', '每月']);
+    assert.equal(await basicDetail('traffic').locator('select').count(), 0);
+    await reset.tap();
+    await resetSheet.waitFor();
+    assert.deepEqual(await resetChoices.allTextContents(), ['从不', '每小时', '每日', '每周', '每月']);
+    assert.equal(await resetChoices.first().getAttribute('aria-pressed'), 'true');
+    await page.screenshot({ path: output + '/' + theme + '-basic-traffic-reset-sheet.png', animations: 'disabled' });
+    await resetSheet.getByRole('button', { name: '返回', exact: true }).tap();
+    await resetSheet.waitFor({ state: 'hidden' });
+    assert.equal(await reset.innerText(), '从不');
     for (const label of ['每小时', '每日', '每周']) {
-      await reset.selectOption({ label });
+      await selectReset(label);
       assert.equal(await resetDay.count(), 0);
       await preserve.waitFor();
     }
-    await reset.selectOption({ label: '每月' });
+    await selectReset('从不');
+    assert.equal(await preserve.count(), 0);
+    await selectReset('每月');
     await resetDay.fill('23');
     await resetDay.blur();
     await preserve.click();
@@ -2527,7 +2641,7 @@ try {
     assert.equal(await validation.count(), 0);
     assert.equal(await shareAddress.inputValue(), 'edge.example.invalid');
     assert.equal(await total.inputValue(), '2');
-    assert.equal(await reset.inputValue(), 'monthly');
+    assert.equal(await reset.innerText(), '每月');
     assert.equal(await expiry.inputValue(), expiryInput);
     assert.equal(posts.filter((post) => post.key === 'inbounds/add').length, beforeBasic);
     const switchMetrics = [];
@@ -2601,6 +2715,12 @@ try {
     await openBasicDetail('node');
     assert.equal(await chooseNode('本地面板').isDisabled(), true);
     await backToBasic();
+    await basicInline('traffic');
+    await selectReset('每周');
+    assert.equal(await resetDay.count(), 0);
+    await Promise.all([page.waitForResponse(editRequest), editSave.tap()]);
+    await page.waitForURL('**/panel/inbounds');
+    assert.equal(new URLSearchParams(posts.findLast((post) => post.key === 'inbounds/update/1').body).get('trafficReset'), 'weekly');
     await page.goto(origin + '/panel/inbounds/new/basic', { waitUntil: 'domcontentloaded' });
     await basicDirectory.waitFor();
     await openBasicDetail('protocol');

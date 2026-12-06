@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { HttpUtil } from '@/utils';
 
 interface NodeCertificate {
@@ -9,6 +9,8 @@ interface NodeCertificate {
   method?: 'http-01' | 'dns-01';
   issuer?: string;
   updatedAt?: string;
+  ip?: boolean;
+  inbounds?: Array<{ id: number; name: string; enabled: boolean }>;
 }
 
 export function nodeCertificatesEndpoint(nodeId?: number | null) {
@@ -16,8 +18,8 @@ export function nodeCertificatesEndpoint(nodeId?: number | null) {
   return nodeId ? `${path}?nodeId=${nodeId}` : path;
 }
 
-export function useNodeCertificates(nodeId?: number | null, enabled = true) {
-  return useQuery({
+function options(nodeId?: number | null, enabled = true) {
+  return queryOptions({
     queryKey: ['server', 'nodeCertificates', nodeId || 0],
     enabled,
     refetchInterval: (query) =>
@@ -37,4 +39,12 @@ export function useNodeCertificates(nodeId?: number | null, enabled = true) {
     },
     retry: false,
   });
+}
+
+export function useNodeCertificates(nodeId?: number | null, enabled = true) {
+  return useQuery(options(nodeId, enabled));
+}
+
+export function useCertificateInventories(nodeIds: number[]) {
+  return useQueries({ queries: nodeIds.map((id) => options(id)) });
 }

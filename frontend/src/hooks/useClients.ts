@@ -4,6 +4,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { HttpUtil, Msg } from '@/utils';
 import { parseMsg } from '@/utils/zodValidate';
 import { keys } from '@/api/queryKeys';
+import { fetchActiveInboundsByNode, fetchLiveNodes, fetchOnlineClientsByGuid } from '@/api/queries/clientPresence';
+import { getSharedWebSocketClient } from '@/api/websocket';
 import { clientManagementPath } from '@/api/client-management';
 import { markLocalInvalidate } from '@/api/invalidationTracker';
 import {
@@ -230,6 +232,20 @@ export function useClients(options: UseClientsOptions = {}) {
     staleTime: Infinity,
   });
 
+  const [onlineStatusLive, setOnlineStatusLive] = useState(false);
+  useEffect(() => {
+    if (!withList) return;
+    const socket = getSharedWebSocketClient();
+    const update = () => setOnlineStatusLive(socket.isConnected);
+    socket.on('connected', update);
+    socket.on('disconnected', update);
+    update();
+    return () => {
+      socket.off('connected', update);
+      socket.off('disconnected', update);
+    };
+  }, [withList]);
+
   const onlinesQuery = useQuery({
     queryKey: keys.clients.onlines(),
     queryFn: async () => {
@@ -240,7 +256,26 @@ export function useClients(options: UseClientsOptions = {}) {
     },
     enabled: withList,
     staleTime: Infinity,
+    refetchInterval: onlineStatusLive ? false : TRAFFIC_POLL_INTERVAL_S * 1000,
   });
+  const presenceOptions = {
+    enabled: withList,
+    staleTime: TRAFFIC_POLL_INTERVAL_S * 1000,
+    refetchInterval: onlineStatusLive ? false : TRAFFIC_POLL_INTERVAL_S * 1000,
+  } as const;
+  const inboundPresence = useQuery({ ...presenceOptions,
+    queryKey: keys.clients.onlinesByGuid(), queryFn: fetchOnlineClientsByGuid });
+  const inboundActivity = useQuery({ ...presenceOptions,
+    queryKey: keys.clients.activeInbounds(), queryFn: fetchActiveInboundsByNode });
+  const liveNodes = useQuery({
+    queryKey: keys.clients.liveNodes(),
+    queryFn: ({ signal }) => fetchLiveNodes(signal),
+    enabled: withList && (inboundOptionsQuery.data?.some((inbound) => (inbound.nodeId ?? 0) > 0) ?? false),
+    refetchInterval: 1000,
+    refetchIntervalInBackground: false,
+    retry: false,
+  });
+  const liveNodeView = liveNodes.isError ? null : liveNodes.data;
 
   const clients = listQuery.data?.items ?? [];
   const total = listQuery.data?.total ?? 0;
@@ -307,15 +342,23 @@ export function useClients(options: UseClientsOptions = {}) {
   });
   const clientSpeed = useMemo(() => {
     const combined: Record<string, ClientSpeedEntry> = {};
-    for (const source of Object.values(clientSpeedBySource)) {
+    const hasLiveNodes = liveNodeView && Object.keys(liveNodeView.nodes).length > 0;
+    for (const [kind, source] of Object.entries(clientSpeedBySource)) {
+      if (kind === 'node' && hasLiveNodes) continue;
       if (!source) continue;
       for (const [email, speed] of Object.entries(source)) {
         const current = combined[email] ?? { up: 0, down: 0 };
         combined[email] = { up: current.up + speed.up, down: current.down + speed.down };
       }
     }
+    if (hasLiveNodes) {
+      for (const rate of liveNodeView.speeds) {
+        const current = combined[rate.email] ?? { up: 0, down: 0 };
+        combined[rate.email] = { up: current.up + rate.up, down: current.down + rate.down };
+      }
+    }
     return combined;
-  }, [clientSpeedBySource]);
+  }, [clientSpeedBySource, liveNodeView]);
 
   useEffect(
     () => () => {
@@ -759,14 +802,23 @@ export function useClients(options: UseClientsOptions = {}) {
       if (!payload || typeof payload !== 'object') return;
       const p = payload as {
         onlineClients?: string[];
+        onlineByGuid?: Record<string, string[]>;
+        activeInbounds?: Record<string, string[]>;
         clientTraffics?: { email: string; up: number; down: number }[];
         clientTrafficSource?: ClientSpeedSource;
         clientTrafficIntervalMs?: number;
+        speedSeparate?: boolean;
       };
       if (Array.isArray(p.onlineClients)) {
         queryClient.setQueryData(keys.clients.onlines(), p.onlineClients);
       }
-      if (Array.isArray(p.clientTraffics)) {
+      if (p.onlineByGuid && typeof p.onlineByGuid === 'object') {
+        queryClient.setQueryData(keys.clients.onlinesByGuid(), p.onlineByGuid);
+      }
+      if (p.activeInbounds && typeof p.activeInbounds === 'object') {
+        queryClient.setQueryData(keys.clients.activeInbounds(), p.activeInbounds);
+      }
+      if (Array.isArray(p.clientTraffics) && !p.speedSeparate) {
         // Xray reports a row per client whether or not it moved a byte, so most of
         // this map used to be zeros. A missing entry and a zero entry render
         // identically (isActiveSpeed treats both as inactive), so the zeros are
@@ -871,6 +923,10 @@ export function useClients(options: UseClientsOptions = {}) {
     setQuery,
     inbounds,
     onlines,
+    onlineStatusLive,
+    onlineByGuid: inboundPresence.isError ? undefined : inboundPresence.data,
+    activeInboundsByGuid: inboundActivity.isError ? undefined : inboundActivity.data,
+    liveNodePresence: liveNodeView?.nodes,
     transitioning,
     fetched,
     fetchError,

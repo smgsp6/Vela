@@ -28,6 +28,7 @@ import { FormField } from '@/components/form/rhf';
 import { useClients, type InboundOption } from '@/hooks/useClients';
 import { useFail2banStatusQuery, getLimitIpNotice } from '@/api/queries/useFail2banStatusQuery';
 import ClientRenewalFields from './ClientRenewalFields';
+import ClientInboundChoices from './ClientInboundChoices';
 import { ClientBulkAddFormSchema, type ClientBulkAddFormValues } from '@/schemas/client';
 
 const FLOW_OPTIONS = Object.values(TLS_FLOW_CONTROL);
@@ -248,8 +249,14 @@ export default function ClientBulkAddModal({
     }
   }
 
-  const inboundField = (
-    <>
+  const associatedInboundNames = inboundOptions.filter(({ value }) => inboundIds.includes(value))
+    .map(({ label }) => label).join('、');
+  const inboundField = mobile ? (
+    <ClientInboundChoices options={inboundOptions} value={inboundIds} onChange={(next) => {
+      methods.setValue('inboundIds', next);
+      section.closeDetail();
+    }} />
+  ) : (
       <Form.Item label={t('pages.clients.attachedInbounds')} required htmlFor={`${uid}-inbounds`}>
         <SelectAllClearButtons
           options={inboundOptions}
@@ -270,7 +277,6 @@ export default function ClientBulkAddModal({
           }}
         />
       </Form.Item>
-    </>
   );
   const namingFields = (
     <>
@@ -385,30 +391,43 @@ export default function ClientBulkAddModal({
       )}
     </>
   );
+  const ipLimitHintId = `${uid}-limit-ip-hint`;
+  const ipLimitControl = (
+    <InputNumber
+      id={`${uid}-limit-ip`}
+      aria-describedby={mobile ? ipLimitHintId : undefined}
+      value={limitIp}
+      min={0}
+      disabled={limitIpDisabled}
+      style={!mobile && limitIpDisabled ? { pointerEvents: 'none' } : undefined}
+      onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
+    />
+  );
   const limitsFields = (
     <>
-      <Form.Item label={t('pages.clients.limitIp')} htmlFor={`${uid}-limit-ip`}>
-        <Tooltip title={limitIpNotice || undefined}>
-          <span style={{ display: 'inline-flex' }}>
-            <InputNumber
-              id={`${uid}-limit-ip`}
-              value={limitIp}
-              min={0}
-              disabled={limitIpDisabled}
-              style={limitIpDisabled ? { pointerEvents: 'none' } : undefined}
-              onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
-            />
+      <Form.Item
+        label={t('pages.clients.limitIp')}
+        htmlFor={`${uid}-limit-ip`}
+        extra={mobile ? (
+          <span id={ipLimitHintId} className="vela-client-ip-limit-note" role={limitIpNotice ? 'status' : undefined}>
+            {limitIpNotice || t('pages.clients.limitIpDesc')}
           </span>
-        </Tooltip>
+        ) : undefined}
+      >
+        {mobile ? ipLimitControl : (
+          <Tooltip title={limitIpNotice || undefined}>
+            <span style={{ display: 'inline-flex' }}>{ipLimitControl}</span>
+          </Tooltip>
+        )}
       </Form.Item>
 
       <FormField
         name="totalGB"
         label={t('pages.clients.totalGB')}
         tooltip={t('pages.clients.totalGBDesc')}
-        transform={{ output: (v) => Number(v) || 0 }}
+        transform={{ input: (v) => v === 0 ? null : v, output: (v) => Number(v) || 0 }}
       >
-        <InputNumber min={0} step={1} />
+        <InputNumber min={0} step={1} placeholder="0" />
       </FormField>
 
       <Form.Item label={t('pages.clients.delayedStart')} htmlFor={`${uid}-delayed-start`}>
@@ -452,6 +471,7 @@ export default function ClientBulkAddModal({
 
       <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
         <Select
+          presentation="sheet"
           options={TRAFFIC_RESETS.map((r) => ({
             value: r,
             label: t(`pages.inbounds.periodicTrafficReset.${r}`),
@@ -513,7 +533,7 @@ export default function ClientBulkAddModal({
         confirmLoading={saving}
         mask={{ closable: false }}
         width={640}
-        onOk={mobile && currentSection ? section.closeDetail : submit}
+        onOk={mobile && currentSection?.key === 'inbounds' ? undefined : mobile && currentSection ? section.closeDetail : submit}
         onCancel={
           mobile && section.detail !== null ? section.closeDetail : () => onOpenChange(false)
         }
@@ -536,6 +556,7 @@ export default function ClientBulkAddModal({
                       <ClientMobileEntry
                         key={key}
                         icon={icon}
+                        detail={key === 'inbounds' ? associatedInboundNames : undefined}
                         onClick={() => section.openDetail(key)}
                       >
                         {label}

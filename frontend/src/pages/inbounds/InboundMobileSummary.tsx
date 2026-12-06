@@ -1,22 +1,6 @@
 import { useTranslation } from 'react-i18next';
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 import { SizeFormatter } from '@/utils';
-
-export function InboundTrafficPair({ down, up }: { down: number; up: number }) {
-  const { t } = useTranslation();
-  return (
-    <dl className="vela-inbound-summary-pair">
-      <div className="vela-inbound-summary-metric">
-        <dt>{t('appearance.download')}</dt>
-        <dd><TrafficAmount direction="download">{SizeFormatter.sizeFormat(down)}</TrafficAmount></dd>
-      </div>
-      <div className="vela-inbound-summary-metric">
-        <dt>{t('appearance.upload')}</dt>
-        <dd><TrafficAmount direction="upload">{SizeFormatter.sizeFormat(up)}</TrafficAmount></dd>
-      </div>
-    </dl>
-  );
-}
 
 export default function InboundMobileSummary({
   count,
@@ -30,7 +14,7 @@ export default function InboundMobileSummary({
   const { t } = useTranslation();
   return (
     <div className="vela-inbound-summary">
-      <InboundTrafficPair down={down} up={up} />
+      <TrafficBreakdown download={down} upload={up} />
       <dl className="vela-inbound-summary-meta">
         <div>
           <dt>{t('pages.inbounds.inboundCount')}</dt>

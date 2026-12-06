@@ -81,6 +81,8 @@ export interface InboundListProps {
   pageSize: number;
   isMobile: boolean;
   selecting: boolean;
+  scoped?: boolean;
+  canAdd: boolean;
   onCloseBatch: () => void;
   subEnable: boolean;
   nodesById: Map<number, NodeRecord>;

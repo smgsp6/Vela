@@ -1,4 +1,5 @@
 import { finalMaskSections } from '@/lib/xray/forms/transport/FinalMaskForm';
+import { quicBandwidthIssue } from '@/lib/xray/quic-bandwidth';
 import { mobileStreamGroups, type StreamGroup } from './transport/mobileStreamGroups';
 import MobileSockopt from './transport/MobileSockopt';
 import InboundMobileSettings from './InboundMobileSettings';
@@ -128,6 +129,7 @@ import type { DBInbound } from '@/models/dbinbound';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
 
 const PROTOCOL_OPTIONS = Object.values(Protocols).map((p) => ({ value: p, label: p }));
+const NODE_PROTOCOL_OPTIONS = PROTOCOL_OPTIONS.filter(({ value }) => NODE_ELIGIBLE_PROTOCOLS[value]);
 
 const SHARE_ADDR_STRATEGIES = ['node', 'listen', 'custom'] as const;
 const SHARE_ADDR_HOSTNAME_RE =
@@ -192,6 +194,7 @@ interface InboundFormModalProps {
   dbInbounds: DBInbound[];
   availableNodes?: NodeRecord[];
   availableNodesFetched?: boolean;
+  targetNodeId?: number;
   editSection?: string;
   onEditSectionChange?: (section: string, detail?: string) => void;
   editDetail?: string;
@@ -199,10 +202,11 @@ interface InboundFormModalProps {
   onEditNotice?: (notice: string) => void;
 }
 
-function buildAddModeValues(): InboundFormValues {
+function buildAddModeValues(targetNodeId?: number): InboundFormValues {
   const settings = createDefaultInboundSettings('vless') ?? undefined;
   return rawInboundToFormValues({
     protocol: 'vless',
+    nodeId: targetNodeId || null,
     settings,
     streamSettings: {
       network: 'tcp',
@@ -255,6 +259,7 @@ export default function InboundFormModal({
   dbInbounds,
   availableNodes,
   availableNodesFetched = true,
+  targetNodeId,
   editSection,
   onEditSectionChange,
   editDetail,
@@ -266,8 +271,10 @@ export default function InboundFormModal({
   const [messageApi, messageContextHolder] = message.useMessage();
   const [modal, modalContextHolder] = Modal.useModal();
   const useSettingsDirectory = editSection !== undefined && onEditSectionChange !== undefined;
+  const remoteTarget = targetNodeId !== undefined && targetNodeId > 0;
+  const protocolOptions = remoteTarget ? NODE_PROTOCOL_OPTIONS : PROTOCOL_OPTIONS;
   const methods = useForm<InboundFormValues>({
-    defaultValues: buildAddModeValues(),
+    defaultValues: buildAddModeValues(targetNodeId),
     shouldFocusError: !useSettingsDirectory,
   });
   const setV = methods.setValue as unknown as (name: string, value: unknown) => void;
@@ -287,6 +294,7 @@ export default function InboundFormModal({
   const activeTab = editSection ?? localTab;
   const editBasicDetail = activeTab === 'basic' ? editDetail : undefined;
   const setActiveTab = onEditSectionChange ?? setLocalTab;
+  const quicParams = useWatch({ control, name: 'streamSettings.finalmask.quicParams' });
   const activeIssues = validation?.source === 'field'
     ? validation.issues.filter(({ field }) =>
       !field || methods.getFieldState(field as FieldPath<InboundFormValues>, methods.formState).invalid)
@@ -322,6 +330,12 @@ export default function InboundFormModal({
   function clearDraftIssue(draft: string) {
     setValidation((current) => current?.source === 'draft' && current.draft === draft ? null : current);
   }
+
+  useEffect(() => {
+    if (validation?.draft === 'quic-bandwidth' && !quicBandwidthIssue(quicParams)) {
+      clearDraftIssue('quic-bandwidth');
+    }
+  }, [quicParams, validation?.draft]);
 
   const trackAdvancedDraft = (key: string) => useSettingsDirectory
     ? (invalid: boolean) => {
@@ -363,6 +377,20 @@ export default function InboundFormModal({
   function reportSaveFailure(text: string) {
     if (useSettingsDirectory) setFailure({ text, saving: true });
     else reportError(text);
+  }
+
+  function validateQuicBandwidth() {
+    const issue = quicBandwidthIssue(methods.getValues('streamSettings.finalmask.quicParams'));
+    if (!issue) {
+      clearDraftIssue('quic-bandwidth');
+      return true;
+    }
+    const field = issue.field === 'brutalUp' ? 'Brutal Up' : 'Brutal Down';
+    const text = t('pages.inbounds.form.quicRate.' + issue.reason, { field });
+    if (useSettingsDirectory) {
+      setValidation({ source: 'draft', draft: 'quic-bandwidth', issues: [{ text, section: 'stream', detail: 'mask-quic' }] });
+    } else reportError(text, 'stream');
+    return false;
   }
 
   const selectableNodes = (availableNodes || []).filter((n) => n.enable);
@@ -580,7 +608,7 @@ export default function InboundFormModal({
     const initial =
       mode === 'edit' && dbInbound
         ? withoutClients(rawInboundToFormValues(dbInbound))
-        : buildAddModeValues();
+        : buildAddModeValues(targetNodeId);
     methods.reset(initial);
     realityWatchDraft.current = null;
     savedInboundId.current = null;
@@ -609,7 +637,7 @@ export default function InboundFormModal({
     }
 
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, [open, mode, dbInbound, methods]);
+  }, [open, mode, dbInbound, methods, targetNodeId]);
 
   useEffect(() => {
     if (!open) return;
@@ -712,6 +740,15 @@ export default function InboundFormModal({
     // settings.fallbacks has no bound field; shouldUnregister=false keeps it from
     // the reset object. An edit sends no clients: the server keeps the stored ones.
     const values = methods.getValues() as InboundFormValues;
+    if (targetNodeId !== undefined) {
+      if (remoteTarget && (!NODE_ELIGIBLE_PROTOCOLS[values.protocol] || !availableNodes?.some(
+        (node) => node.id === targetNodeId && node.enable && !node.transitive,
+      ))) {
+        reportError(t('velaServers.unavailable'), 'basic');
+        return;
+      }
+      values.nodeId = targetNodeId || null;
+    }
     const parsed = InboundFormSchema.safeParse(values);
     if (!parsed.success) {
       const issues = parsed.error.issues;
@@ -719,7 +756,7 @@ export default function InboundFormModal({
       else reportError(formatInboundValidation(issues, values, t), tabForValidationPath(issues[0].path));
       return;
     }
-    if (saving) return;
+    if (saving || !validateQuicBandwidth()) return;
     if (!fallbacksLoaded) {
       reportSaveFailure(t('pages.inbounds.fallbacks.saveFailed'));
       return;
@@ -881,7 +918,7 @@ export default function InboundFormModal({
         <FormField name="nodeId" label={t('pages.inbounds.deployTo')}>
           <Select
             showSearch
-            disabled={mode === 'edit'}
+            disabled={mode === 'edit' || targetNodeId !== undefined}
             placeholder={t('pages.inbounds.localPanel')}
             allowClear
             options={deployOptions}
@@ -901,12 +938,12 @@ export default function InboundFormModal({
             className="vela-protocol-select"
             classNames={{ popup: { root: 'vela-protocol-options' } }}
             disabled={mode === 'edit'}
-            options={PROTOCOL_OPTIONS}
+            options={protocolOptions}
             virtual={false}
             listHeight={264}
           />
         ) : (
-          <NativeSelect id="protocol" disabled={mode === 'edit'} options={PROTOCOL_OPTIONS} />
+          <NativeSelect id="protocol" disabled={mode === 'edit'} options={protocolOptions} />
         )}
       </FormField>
     </>
@@ -1009,9 +1046,7 @@ export default function InboundFormModal({
       </Form.Item>
 
       <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
-        <NativeSelect
-          options={trafficResetOptions}
-        />
+        <Select options={trafficResetOptions} presentation="sheet" />
       </FormField>
 
       {trafficReset === 'monthly' && (
@@ -1098,7 +1133,7 @@ export default function InboundFormModal({
               options={[{ value: 0, label: t('pages.inbounds.localPanel') }, ...deployOptions]}
               value={field.value ?? 0}
               label={t('pages.inbounds.deployTo')}
-              readOnly={mode === 'edit'}
+              readOnly={mode === 'edit' || targetNodeId !== undefined}
               onChoose={(choice) => {
                 field.onChange(choice || null);
                 leaveBasicChoice();
@@ -1114,7 +1149,7 @@ export default function InboundFormModal({
           control={control}
           render={({ field }) => (
             <InboundSettingChoices
-              options={PROTOCOL_OPTIONS}
+              options={protocolOptions}
               value={field.value}
               label={t('pages.inbounds.protocol')}
               readOnly={mode === 'edit'}
@@ -1174,10 +1209,10 @@ export default function InboundFormModal({
       validation: trafficReset === 'monthly' ? 'trafficResetDay' : undefined,
       content: (
         <>
-          <InboundSettingField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB}
+          <InboundSettingField name="total" kind="number" min={0} step={0.01} scale={SizeFormatter.ONE_GB} trimLeadingZeros
             label={`${t('pages.inbounds.totalFlow')} (GB)`} note={t('pages.inbounds.form.basicZeroMeansUnlimited')} />
           <InboundSettingField name="trafficReset" kind="select" label={t('pages.inbounds.periodicTrafficResetTitle')}
-            options={trafficResetOptions} />
+            options={trafficResetOptions} presentation="sheet" />
           {trafficReset === 'monthly' && (
             <InboundSettingField name="trafficResetDay" kind="number" min={1} max={31}
               label={t('pages.inbounds.periodicTrafficResetDay')}
@@ -1521,7 +1556,10 @@ export default function InboundFormModal({
     key: activeStreamGroup.key,
     label: activeStreamGroup.title,
     back: () => onDetailChange?.(''),
-    complete: activeStreamGroup.key !== 'network' ? async () => onDetailChange?.('') : undefined,
+    complete: activeStreamGroup.key !== 'network' ? async () => {
+      if (activeMask === 'quic' && !validateQuicBandwidth()) return;
+      onDetailChange?.('');
+    } : undefined,
   };
   const mobileStream = (
     <>

@@ -16,7 +16,7 @@ import {
 } from '@ant-design/icons';
 import PanelLink from '@/components/utility/PanelLink';
 
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 
 import { ClipboardManager, FileManager, HttpUtil, IntlUtil, SizeFormatter } from '@/utils';
 import { formatInboundLabel, formatTunnelConfigMeta } from '@/lib/inbounds/label';
@@ -76,6 +76,7 @@ interface ClientInfoModalProps {
   inboundsById: Record<number, InboundOption>;
   tunnelAllowedIPs?: Record<number, string>;
   isOnline: boolean;
+  speed?: { down: number; up: number };
   subSettings?: SubSettings;
   hosts?: HostRecord[];
   onOpenChange: (open: boolean) => void;
@@ -110,6 +111,7 @@ export default function ClientInfoModal({
   inboundsById,
   tunnelAllowedIPs,
   isOnline,
+  speed,
   subSettings = DEFAULT_SUB,
   hosts = NO_HOSTS,
   onOpenChange,
@@ -328,7 +330,7 @@ export default function ClientInfoModal({
         scrollKey={qr.detail ?? profile.detail ?? undefined}
       >
         {client && (mobile ? (
-          <ClientMobileProfile client={client} online={isOnline} section={profile.detail} qrKey={qr.detail}
+          <ClientMobileProfile client={client} online={isOnline} speed={speed} section={profile.detail} qrKey={qr.detail}
             onSection={profile.openDetail} onQr={(key, name) => { setMobileQrName(name); qr.openDetail(key); }}
             expiryLabel={expiryLabel} dateLabel={dateLabel} inboundsById={inboundsById} remaining={remaining}
             subscriptions={mobileSubscriptions} downloadingFormat={downloadingFormat} onDownload={downloadSubscription}
@@ -450,13 +452,8 @@ export default function ClientInfoModal({
                   <td>{t('pages.inbounds.traffic')}</td>
                   <td>
                     <Tag>
-                      <TrafficAmount direction="download">
-                        {SizeFormatter.sizeFormat(traffic?.down || 0)}
-                      </TrafficAmount>
-                      {' / '}
-                      <TrafficAmount direction="upload">
-                        {SizeFormatter.sizeFormat(traffic?.up || 0)}
-                      </TrafficAmount>
+                      <TrafficInlinePair download={SizeFormatter.sizeFormat(traffic?.down || 0)}
+                        upload={SizeFormatter.sizeFormat(traffic?.up || 0)} />
                     </Tag>
                     <span className="hint">
                       {SizeFormatter.sizeFormat(used)} /{' '}

@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { useController, useFormContext, type ControllerRenderProps, type FieldPath, type UseControllerProps } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import FormSelect from '@/components/form/FormSelect';
 import type { InboundFormValues } from '@/schemas/forms/inbound-form';
 import { IntlUtil } from '@/utils';
 
@@ -16,8 +17,8 @@ export type SettingFieldProps = {
   disabled?: boolean;
 } & (
   | { kind: 'text'; placeholder?: string; technical?: boolean; secret?: boolean; suggestions?: string[]; multiline?: boolean; onTextChange?: (value: string) => void; transformText?: (value: string) => unknown; formatText?: (value: unknown) => string }
-  | { kind: 'number'; min?: number; max?: number; step?: number; scale?: number; placeholder?: string; initial?: number; constrainOnBlur?: boolean }
-  | { kind: 'select'; options: readonly { value: string; label: string; disabled?: boolean }[]; onSelect?: (value: string) => void; clearOnEmpty?: boolean }
+  | { kind: 'number'; min?: number; max?: number; step?: number; scale?: number; placeholder?: string; initial?: number; constrainOnBlur?: boolean; trimLeadingZeros?: boolean }
+  | { kind: 'select'; options: readonly { value: string; label: string; disabled?: boolean }[]; onSelect?: (value: string) => void; clearOnEmpty?: boolean; presentation?: 'sheet' }
   | { kind: 'toggle'; defaultOn?: boolean; onToggle?: (value: boolean) => void }
   | { kind: 'date' }
 );
@@ -130,7 +131,11 @@ export default function InboundSettingField(props: SettingFieldProps) {
           }}
           value={value === null ? '' : scale === 1 ? value : Math.round(value / scale * 100) / 100}
           onChange={(event) => {
-            const next = event.currentTarget.valueAsNumber;
+            const input = event.currentTarget;
+            if (props.trimLeadingZeros && /^0\d/.test(input.value)) {
+              input.value = input.value.replace(/^0+(?=\d)/, '');
+            }
+            const next = input.valueAsNumber;
             if (Number.isNaN(next)) field.onChange(props.scale ? 0 : null);
             else field.onChange(scale === 1 ? next : Math.round(next * scale));
           }}
@@ -140,17 +145,30 @@ export default function InboundSettingField(props: SettingFieldProps) {
     }
     case 'select': {
       const value = typeof field.value === 'string' ? field.value : '';
+      const change = (next: string) => {
+        field.onChange(props.clearOnEmpty && !next ? undefined : next);
+        props.onSelect?.(next);
+      };
+      if (props.presentation === 'sheet') {
+        input = (
+          <FormSelect
+            {...common}
+            ref={field.ref}
+            value={value}
+            options={[...props.options]}
+            onChange={change}
+            presentation="sheet"
+          />
+        );
+        break;
+      }
       input = (
         <div className="vela-basic-select">
           <select
             {...common}
             ref={field.ref}
             value={value}
-            onChange={(event) => {
-              const next = event.currentTarget.value;
-              field.onChange(props.clearOnEmpty && !next ? undefined : next);
-              props.onSelect?.(next);
-            }}
+            onChange={(event) => change(event.currentTarget.value)}
           >
             {!props.options.some((option) => option.value === value) && <option value={value}>{value}</option>}
             {props.options.map((option) => <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>)}

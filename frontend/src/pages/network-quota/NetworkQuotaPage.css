@@ -1,0 +1,46 @@
+.vela-quota-server-link { text-decoration: none; }
+.vela-quota-server-link .vela-server-title { min-inline-size: 0; }
+.vela-quota-server-status { margin-inline-start: auto; flex: none; color: var(--vi-muted); font-size: 15px; }
+.vela-quota-directions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 12px 14px; }
+.vela-quota-directions > div + div { border-inline-start: 1px solid var(--vi-border); padding-inline-start: 12px; }
+.vela-quota-directions dt { color: var(--ant-color-text-secondary); font-size: 15px; }
+.vela-quota-directions dd { margin: 4px 0 0; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vela-quota-row, .vela-quota-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 52px; padding: 8px 14px; }
+.vela-quota-row + .vela-quota-row, .vela-quota-directions + .vela-quota-row, .vela-quota-field-note + .vela-quota-row { border-top: 1px solid var(--vi-border); }
+.vela-quota-field-note {
+  margin: 0;
+  padding: 0 14px 10px;
+  color: var(--vi-danger);
+  font: 400 15px/1.35 var(--vela-list-font-family);
+}
+.vela-quota-row .ant-input-number { flex: 0 1 110px; }
+.vela-quota-row .ant-input-number .ant-input-number-input {
+  color: var(--vi-text);
+  -webkit-text-fill-color: currentColor;
+}
+.vela-quota-row .ant-input-number .ant-input-number-input::placeholder {
+  color: var(--vi-muted);
+  -webkit-text-fill-color: currentColor;
+  opacity: 1;
+}
+.vela-quota-row .ant-input-number .ant-input-number-input:disabled {
+  color: var(--vi-disabled);
+}
+.vela-quota-row .ant-switch::after { position: absolute; inset: -12px -5px; content: ''; }
+.vela-quota-time { max-inline-size: 122px; min-block-size: 38px; color: inherit; background: var(--ant-color-bg-container); border: 1px solid var(--vi-border); border-radius: 9px; }
+.vela-quota-actions { justify-content: flex-start; flex-wrap: wrap; padding-block: 4px; }
+.vela-quota-action {
+  min-block-size: 44px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--vi-text);
+  font: 600 17px/1.25 var(--vela-list-font-family);
+  cursor: pointer;
+}
+.vela-quota-action[data-danger] { color: var(--vi-danger); }
+.vela-quota-action:disabled { color: var(--vi-disabled); cursor: default; }
+.vela-quota-action:focus-visible { outline: 2px solid var(--vi-focus); outline-offset: -2px; }
+.vela-quota-note { margin: 12px; }
+.vela-quota-warning { color: var(--vi-danger); }

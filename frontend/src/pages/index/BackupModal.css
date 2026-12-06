@@ -35,3 +35,29 @@
   color: var(--ant-color-text-tertiary);
   line-height: 1.5715;
 }
+
+.backup-mobile-option {
+  padding: 10px 14px 12px;
+  font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
+}
+
+.backup-mobile-option-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-block-size: 44px;
+  font: inherit;
+}
+
+.backup-mobile-option-label .ant-switch {
+  flex: none;
+}
+
+.backup-mobile-option p,
+.backup-mobile-note {
+  margin: 0;
+  color: var(--vi-muted);
+  font-size: 15px;
+  line-height: var(--vela-list-line-height);
+}

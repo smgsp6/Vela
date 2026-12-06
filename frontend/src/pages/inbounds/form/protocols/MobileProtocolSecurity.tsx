@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from 'react';
+import { useId, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useFormContext } from 'react-hook-form';
 import type VlessFields from './vless';
@@ -84,13 +84,21 @@ export function ShadowsocksMobilePassword() {
 
 export function TuicMobileCertificate() {
   const { t } = useTranslation();
+  const managedId = useId();
   const {
     messageContextHolder, loadingPanelCert, certOptions, keyOptions,
-    autofillFromSni, setCertFromPanel, clearCertificate,
+    autofillFromSni, setCertFromPanel, clearCertificate, managedOptions, selectedManaged, useManaged,
   } = useTuicCertificate();
   return (
     <div className="vela-basic-fields">
       {messageContextHolder}
+      {managedOptions.length > 0 && <label className="vela-basic-field" data-kind="select" htmlFor={managedId}>
+        <span>{t('pages.certificates.select')}</span>
+        <select id={managedId} value={selectedManaged ?? ''} onChange={(event) => useManaged(event.currentTarget.value)}>
+          <option value="" disabled>{t('pages.certificates.select')}</option>
+          {managedOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>}
       <InboundSettingField name="settings.server.sni" kind="text" technical
         label={t('pages.xray.tuic.sni')} note={t('pages.xray.tuic.sniHint')} placeholder="example.com" />
       <InboundSettingField name="settings.server.certificate" kind="text" technical

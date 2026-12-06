@@ -98,8 +98,26 @@
 }
 
 @media (max-width: 768px) {
-  .vela-panel-surface {
+  :root {
     --vela-nav-surface: var(--vi-surface);
+    --vela-nav-selection: var(--vi-page);
+    --vela-nav-rim: rgb(209 221 237 / 11%);
+    --vela-nav-shadow: rgb(0 0 0 / 29%);
+    --vela-nav-edge-opacity: 60%;
+    --vela-nav-edge-mask: black, rgb(0 0 0 / 85%) 15%, rgb(0 0 0 / 42%) 32%,
+      rgb(0 0 0 / 18%) 47%, transparent 68%;
+    --vela-nav-sheen: transparent;
+  }
+
+  [data-vi-theme='light'] {
+    --vela-nav-selection: var(--vi-raised);
+    --vela-nav-rim: rgb(255 255 255 / 78%);
+    --vela-nav-shadow: rgb(91 69 33 / 13%);
+    --vela-nav-edge-opacity: 70%;
+    --vela-nav-sheen: rgb(255 255 255 / 18%);
+  }
+
+  :is(.vela-panel-surface, .vela-mobile-panel-layer[data-panel-chrome]) {
     --vela-nav-height: 64px;
     --vela-nav-bottom: calc(
       4px + max(env(safe-area-inset-bottom), var(--vela-telegram-bottom, 0px))
@@ -116,33 +134,63 @@
     margin-inline: auto;
     bottom: var(--vela-nav-bottom);
     z-index: 900;
-    border: 1px solid var(--vi-border);
+    border: 1px solid color-mix(in srgb, var(--vi-border) 62%, var(--vela-nav-rim));
     border-radius: 999px;
-    background: var(--vela-nav-surface);
-    background: color-mix(in srgb, var(--vela-nav-surface) var(--vela-bar-bottom-opacity), transparent);
+    background-color: var(--vela-nav-surface);
+    box-shadow:
+      inset 0 1px 1px var(--vela-nav-rim),
+      inset 0 -1px 1px color-mix(in srgb, var(--vela-nav-rim) 38%, transparent),
+      0 7px 22px var(--vela-nav-shadow);
   }
 
   .vela-mobile-nav {
+    --vela-nav-gap: 5px;
+    --vela-nav-pad-inline: 4px;
+    --vela-nav-pad-block: 3px;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 5px;
-    padding: 3px 4px;
+    gap: var(--vela-nav-gap);
+    padding: var(--vela-nav-pad-block) var(--vela-nav-pad-inline);
+  }
+
+  .vela-mobile-nav:dir(rtl) {
+    --vela-nav-direction: -1;
+  }
+
+  .vela-mobile-nav-indicator {
+    position: absolute;
+    inset-block: var(--vela-nav-pad-block);
+    inset-inline-start: var(--vela-nav-pad-inline);
+    inline-size: calc((100% - 2 * var(--vela-nav-pad-inline) - 3 * var(--vela-nav-gap)) / 4);
+    border-radius: 999px;
+    background-color: var(--vela-nav-selection);
+    pointer-events: none;
+    transform: translateX(calc((100% + var(--vela-nav-gap)) * var(--vela-active-nav-index) * var(--vela-nav-direction, 1)));
+    transition: transform 260ms cubic-bezier(.2, .72, .25, 1);
   }
 
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
     .vela-mobile-bottom-bar {
+      background-color: color-mix(in srgb, var(--vela-nav-surface) var(--vela-bar-bottom-opacity), transparent);
+      background-image: linear-gradient(to bottom, var(--vela-nav-sheen), transparent 36%);
       -webkit-backdrop-filter: var(--vela-bar-bottom-filter);
       backdrop-filter: var(--vela-bar-bottom-filter);
     }
 
-    html:not([data-vela-keyboard]) .vela-panel-surface:not(:has(.api-docs-page))::after {
+    .vela-mobile-nav-indicator {
+      background-color: color-mix(in srgb, var(--vela-nav-selection) 83%, transparent);
+      box-shadow: inset 0 1px 1px color-mix(in srgb, var(--vela-nav-rim) 44%, transparent);
+    }
+
+    html:not([data-vela-keyboard])
+      :is(.vela-panel-surface:not(:has(.api-docs-page)), .vela-mobile-panel-layer[data-panel-chrome])::after {
       position: fixed;
       z-index: 899;
       inset: auto 0 0;
       height: calc(var(--vela-nav-clearance) + 16px);
-      background: color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-bar-edge-opacity), transparent);
-      -webkit-mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
-      mask-image: linear-gradient(to top, var(--vela-bar-edge-mask));
+      background: color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-nav-edge-opacity), transparent);
+      -webkit-mask-image: linear-gradient(to top, var(--vela-nav-edge-mask));
+      mask-image: linear-gradient(to top, var(--vela-nav-edge-mask));
       pointer-events: none;
       content: '';
     }
@@ -150,24 +198,31 @@
     @media (prefers-reduced-transparency: reduce) {
       .vela-mobile-bottom-bar {
         background: var(--vela-nav-surface);
+        box-shadow: 0 7px 22px var(--vela-nav-shadow);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
       }
 
-      .vela-panel-surface::after {
+      .vela-mobile-nav-indicator {
+        background-color: var(--vela-nav-selection);
+        box-shadow: none;
+      }
+
+      :is(.vela-panel-surface, .vela-mobile-panel-layer[data-panel-chrome])::after {
         display: none;
       }
     }
   }
 
   .vela-mobile-nav button {
+    position: relative;
     touch-action: manipulation;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
-    height: 56px;
+    min-height: 44px;
     min-width: 0;
     padding: 5px 3px;
     border: 0;
@@ -182,25 +237,25 @@
       sans-serif;
   }
 
+  .vela-mobile-nav button:focus-visible {
+    outline: 2px solid var(--vi-focus);
+    outline-offset: -2px;
+  }
+
   .vela-nav-icon {
     display: block;
     flex-shrink: 0;
   }
 
   .vela-mobile-nav button:is([aria-current='page'], [aria-current='location']) {
-    background: var(--vi-page);
     color: var(--vi-text);
     font-weight: 800;
   }
 
-  [data-vi-theme='light'] .vela-mobile-bottom-bar {
-    box-shadow: 0 6px 20px #5b452108;
-  }
-
-  [data-vi-theme='light']
-    .vela-mobile-nav
-    button:is([aria-current='page'], [aria-current='location']) {
-    background: var(--vi-raised);
+  @media (prefers-reduced-motion: reduce) {
+    .vela-mobile-nav-indicator {
+      transition: none;
+    }
   }
 
   [data-vi-theme='dark']

@@ -29,9 +29,8 @@
 
   .vela-managed-section-link {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-block-size: var(--vela-list-row);
     padding: 8px 14px;
     color: var(--vi-text);

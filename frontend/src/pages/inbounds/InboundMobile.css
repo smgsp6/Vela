@@ -393,42 +393,17 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   font-family: var(--vela-list-font-family);
 }
 
-.vela-inbound-summary :is(dl, dt, dd) {
+.vela-inbound-summary-meta,
+.vela-inbound-summary-meta :is(dt, dd) {
   margin: 0;
   line-height: var(--vela-list-line-height);
 }
 
-.vela-inbound-summary-pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding-block-end: 12px;
+.vela-inbound-summary > .vela-traffic-breakdown {
+  padding: 0 0 12px;
 }
 
-.vela-inbound-summary-metric {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-inline-size: 0;
-}
-
-.vela-inbound-summary-metric + .vela-inbound-summary-metric {
-  padding-inline-start: 14px;
-  border-inline-start: 1px solid var(--vi-border);
-}
-
-.vela-inbound-summary dt {
-  color: var(--vi-muted);
-  font-size: 15px;
-}
-
-.vela-inbound-summary-metric dd {
-  font-size: 20px;
-  font-weight: 680;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.vela-inbound-stats > .vela-inbound-summary-pair {
+.vela-inbound-stats > .vela-traffic-breakdown {
   border-block-end: 1px solid var(--vi-border);
 }
 
@@ -549,6 +524,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
 .vela-inbound-summary-meta {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24px;
   border-block-start: 1px solid var(--vi-border);
 }
 
@@ -557,11 +533,12 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 8px;
-  padding-block: 10px;
+  padding: 10px 6px;
 }
 
-.vela-inbound-summary-meta > div + div {
-  padding-inline-start: 14px;
+.vela-inbound-summary-meta dt {
+  color: var(--vi-muted);
+  font-size: 15px;
 }
 
 .vela-inbound-summary-meta dd {
@@ -785,7 +762,22 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   gap: 3px;
 }
 
-.vela-inbound-phone-name strong {
+.vela-inbound-phone-name-copy[data-has-flag] {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 6px;
+}
+
+.vela-inbound-phone-flag {
+  grid-area: 1 / 1;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
+}
+
+.vela-inbound-phone-name-copy[data-has-flag] > :is(strong, small) {
+  grid-column: 2;
+}
+
+.vela-inbound-phone-name-copy > strong {
   overflow: hidden;
   color: var(--vi-text);
   font-size: var(--vela-list-font);
@@ -795,7 +787,7 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   text-overflow: ellipsis;
 }
 
-.vela-inbound-phone-list small,
+.vela-inbound-phone-name-copy > small,
 .vela-inbound-phone-state {
   min-inline-size: 0;
   color: var(--vi-muted);
@@ -803,11 +795,11 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   line-height: var(--vela-list-line-height);
 }
 
-.vela-inbound-phone-name small,
+.vela-inbound-phone-name-copy > small,
 .vela-inbound-phone-state {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--vela-inline-divider-gap);
   white-space: nowrap;
 }
 
@@ -826,10 +818,13 @@ html[data-vela-keyboard]:not([data-vela-keyboard-overlay]) .vela-inbound-subpage
   text-overflow: ellipsis;
 }
 
-.vela-inbound-phone-name .inbound-host-remarks {
-  color: var(--vi-muted);
-  font-size: 15px;
-  font-weight: 400;
+.vela-inbound-row-actions .vela-inbound-phone-name-copy {
+  padding-block: 6px;
+}
+
+.vela-inbound-row-actions .vela-inbound-phone-name-copy > strong {
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .vela-inbound-batch-bar {

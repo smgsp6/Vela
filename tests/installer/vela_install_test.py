@@ -53,6 +53,30 @@ class CloudflareFixture:
 
 
 class InstallerTests(unittest.TestCase):
+    def test_public_ip_proxy_uses_public_short_lived_https_without_cloudflare(self):
+        address = install.checked_public_ip(" 8.8.4.4 ")
+        self.assertEqual(address, "8.8.4.4")
+        ipv6 = install.checked_public_ip("2606:4700:4700::1111")
+        self.assertEqual(ipv6, "[2606:4700:4700::1111]")
+        for value in ("127.0.0.1", "192.168.1.2", "203.0.113.8", "224.0.0.1", "2001:db8::1", "a.example.com"):
+            with self.assertRaises(install.SetupError):
+                install.checked_public_ip(value)
+        site = install.caddy_config(address, "http://127.0.0.1:2053", public_ip=True).decode()
+        self.assertIn("profile shortlived", site)
+        self.assertIn("issuer acme", site)
+        self.assertIn("127.0.0.1:8053", site)
+        self.assertNotIn("shortlived", install.caddy_config("node.example.test", "http://127.0.0.1:2053").decode())
+        args = SimpleNamespace(access="ip-proxy", vela_binary=None, path="/")
+        with patch.object(install, "Cloudflare") as cloudflare, \
+                patch.object(install, "wait_for_local_panel", return_value="http://127.0.0.1:2053"), \
+                patch.object(install, "install_caddy", return_value="https://8.8.4.4") as caddy, \
+                patch.object(install, "wait_for_public_panel", return_value=True), \
+                patch.object(install, "set_telegram_menu") as telegram:
+            self.assertEqual(install.connect(args, address), 0)
+            cloudflare.assert_not_called()
+            caddy.assert_called_once_with(address, "http://127.0.0.1:2053", public_ip=True)
+            telegram.assert_called_once_with("https://8.8.4.4/")
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -84,6 +108,66 @@ class InstallerTests(unittest.TestCase):
             install.provision(cf, "vela.example.test", "http://127.0.0.1:2053", cf.zone)
         self.assertEqual(cf.calls, [])
         self.systemctl.assert_not_called()
+
+    def test_cleanup_only_the_registered_tunnel_and_record(self):
+        class CleanupFixture(CloudflareFixture):
+            def zone(self, _hostname):
+                return CloudflareFixture.zone
+
+            def request(self, method, path, data=None):
+                self.calls.append((method, path, data))
+                if method == "GET" and path.endswith("/configurations"):
+                    return {"config": {"ingress": self.rules}}
+                if method == "GET":
+                    return {"id": self.tunnel_id, "name": tunnel_name, "status": self.status}
+                return {}
+
+        host = "vela.example.test"
+        origin = "http://127.0.0.1:2053"
+        tunnel_name = "vela-" + hashlib.sha256(host.encode()).hexdigest()[:16]
+        cf = CleanupFixture()
+        cf.status = "healthy"
+        account, zone_id = CloudflareFixture.zone["account"]["id"], CloudflareFixture.zone["id"]
+        (self.state / "setup.json").write_text(json.dumps({
+            "hostname": host, "origin": origin, "account": account, "zone": zone_id, "tunnel": cf.tunnel_id,
+        }))
+        self.unit.write_bytes(install.unit_contents())
+        cf.records = [{
+            "id": "c" * 32, "name": host, "type": "CNAME",
+            "content": cf.tunnel_id + ".cfargotunnel.com", "proxied": True,
+        }]
+        cf.rules = [
+            {"hostname": host, "service": origin},
+            {"service": "http_status:404"},
+        ]
+        self.enterContext(patch.object(install, "read_hidden", return_value="fixture_cloudflare_token"))
+        self.enterContext(patch.object(install, "Cloudflare", return_value=cf))
+
+        with patch("builtins.input", return_value="another.example.test"):
+            self.assertEqual(install.clean_test_tunnel(), 0)
+        self.systemctl.assert_not_called()
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [])
+
+        cf.rules.insert(1, {"hostname": "another.example.test", "service": origin})
+        with self.assertRaisesRegex(install.SetupError, "已有其他"):
+            install.clean_test_tunnel()
+        self.systemctl.assert_not_called()
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [])
+        cf.rules.pop(1)
+
+        with patch("builtins.input", return_value=host), patch.object(install.time, "sleep"):
+            with self.assertRaisesRegex(install.SetupError, "仍显示连接"):
+                install.clean_test_tunnel()
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [])
+        self.systemctl.reset_mock()
+        cf.status = "down"
+        with patch("builtins.input", return_value=host):
+            self.assertEqual(install.clean_test_tunnel(), 0)
+        self.systemctl.assert_called_once_with(install.SYSTEMCTL, "disable", "--now", "vela-tunnel.service")
+        self.assertEqual([path for method, path, _ in cf.calls if method == "DELETE"], [
+            f"/zones/{zone_id}/dns_records/" + "c" * 32,
+            f"/accounts/{account}/cfd_tunnel/{cf.tunnel_id}",
+        ])
 
     def test_partial_run_does_not_duplicate_tunnel(self):
         cf = CloudflareFixture()
@@ -236,6 +320,8 @@ class InstallerTests(unittest.TestCase):
         def mock_command(*args, **kwargs):
             if args[:2] == (install.SYSTEMCTL, "show"):
                 return "not-found"
+            if args[:2] == ("/usr/bin/timedatectl", "show"):
+                return {"Timezone": "Etc/UTC", "CanNTP": "yes", "NTP": "no"}[args[3]]
             if args[0] == "/usr/sbin/runuser":
                 self.assertEqual(panel.stat().st_mode & 0o777, 0o755)
                 self.assertEqual((panel / "x-ui").stat().st_mode & 0o777, 0o755)
@@ -267,6 +353,9 @@ class InstallerTests(unittest.TestCase):
         self.enterContext(patch.object(install, "wait_for_local_panel",
             side_effect=install.SetupError("synthetic startup failure")))
         self.enterContext(patch.object(install.platform, "machine", return_value="x86_64"))
+        real_is_file = Path.is_file
+        self.enterContext(patch.object(Path, "is_file", autospec=True,
+            side_effect=lambda path: str(path) in ("/usr/bin/journalctl", "/usr/bin/timedatectl") or real_is_file(path)))
 
         original_mask = os.umask(0o077)
         try:
@@ -278,7 +367,11 @@ class InstallerTests(unittest.TestCase):
         self.assertFalse(config.exists())
         self.assertFalse(data.exists())
         self.assertEqual(list(units.iterdir()), [unrelated_unit])
-        self.systemctl.assert_any_call(install.SYSTEMCTL, "disable", "--now", "x-ui.service", "vela-bbr.socket")
+        self.systemctl.assert_any_call(install.SYSTEMCTL, "disable", "--now", "x-ui.service",
+                                       "vela-bbr.socket", "vela-ssh-notices.socket", "vela-system-clock.socket")
+        for action, value in (("set-timezone", "Asia/Shanghai"), ("set-ntp", "true"),
+                              ("set-ntp", "false"), ("set-timezone", "Etc/UTC")):
+            self.systemctl.assert_any_call("/usr/bin/timedatectl", action, value)
         self.systemctl.assert_any_call("/usr/sbin/userdel", "vela")
 
     def test_only_accepts_a_dns_hostname(self):

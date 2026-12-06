@@ -1,6 +1,7 @@
 import { ConfigProvider } from 'antd';
 import { ArrowDownOutlined, CheckOutlined, CloseOutlined, SyncOutlined } from '@ant-design/icons';
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation, useMatch, useNavigate } from 'react-router';
 
@@ -18,6 +19,7 @@ import {
   INBOUND_NEW_ROUTE,
   INBOUND_TASK_ROUTE,
   MOBILE_NAV_PATHS,
+  MOBILE_PANEL_TABS,
   preloadMobileTab,
 } from '@/routes/panelRoutes';
 import { noticeLaunchPath } from '@/pages/notifications/notificationApi';
@@ -40,7 +42,6 @@ export default function PanelLayout() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
-  const topFeedback = useRef<HTMLDivElement>(null);
   const inboundEdit = useMatch(INBOUND_EDIT_ROUTE);
   const inboundNew = useMatch(INBOUND_NEW_ROUTE);
   const inboundTask = useMatch(INBOUND_TASK_ROUTE);
@@ -55,27 +56,22 @@ export default function PanelLayout() {
       button.click();
       return;
     }
+    if (MOBILE_PANEL_TABS.includes(pathname)) {
+      if ((window.history.state?.idx ?? 0) > 0) void navigate(-1);
+      return;
+    }
     const parent = /^\/notifications\/\d+$/.test(pathname) ? '/notifications' :
       hash && (pathname === '/settings' || pathname === '/xray') ? pathname : '/more';
     if ((state as PanelBackState | null)?.panelBackTo === parent) void navigate(-1);
     else void navigate(parent, { replace: true });
   }, [hash, navigate, pathname, state]);
-  const pullStatus = useMobilePanelGestures(pathname, navigate, goBack);
+  const { status: pullStatus, slot: pullSlot } = useMobilePanelGestures(pathname, navigate, goBack);
   const PullIcon = pullStatus && pullIcons[pullStatus];
-
-  useLayoutEffect(() => {
-    const element = topFeedback.current;
-    const surface = element?.parentElement;
-    if (!element || !surface) return;
-    const measure = () => surface.style.setProperty('--vela-panel-feedback-height', `${element.offsetHeight}px`);
-    const observer = new ResizeObserver(measure);
-    measure();
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      surface.style.removeProperty('--vela-panel-feedback-height');
-    };
-  }, [isMobile]);
+  const pullFeedback = PullIcon && (
+    <div className="vela-pull-indicator" data-status={pullStatus} role="status">
+      <PullIcon aria-hidden="true" />{t(`velaPullRefresh.${pullStatus}`)}
+    </div>
+  );
 
   useEffect(() => {
     markTelegramReady();
@@ -110,15 +106,15 @@ export default function PanelLayout() {
           <Outlet />
           {isMobile && !phoneSubpage && <MobilePanelNav />}
           {isMobile && (
-            <div className="vela-panel-top-feedback" ref={topFeedback}>
-              {PullIcon && (
-                <div className="vela-pull-indicator" data-status={pullStatus} role="status">
-                  <PullIcon aria-hidden="true" />{t(`velaPullRefresh.${pullStatus}`)}
-                </div>
-              )}
+            <div className="vela-panel-top-feedback">
+              <div className="vela-panel-pull-feedback">
+                {!pullSlot && pullFeedback}
+              </div>
               {isTelegramWebView() && <NotificationBanner />}
             </div>
           )}
+          {isMobile && pullSlot && pullFeedback &&
+            createPortal(<div className="vela-panel-pull-feedback">{pullFeedback}</div>, pullSlot)}
           <CommandPalette />
         </div>
       </MenuVisibilityProvider>

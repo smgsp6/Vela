@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
 import { Alert, Button, Collapse, Modal, Radio, Spin, Tag, Tooltip } from 'antd';
 import { ReloadOutlined } from '@ant-design/icons';
 
-import { HttpUtil } from '@/utils';
+import { HttpUtil, SizeFormatter } from '@/utils';
 import { activateOnKey } from '@/utils/a11y';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import type { Status } from '@/models/status';
 import GeodataSection from './GeodataSection';
+import OverviewDialogFooter from './OverviewDialogFooter';
 import './VersionModal.css';
 
 interface BusyEvent {
@@ -17,6 +20,7 @@ interface BusyEvent {
 interface VersionModalProps {
   open: boolean;
   status: Status;
+  fixed?: boolean;
   onClose: () => void;
   onBusy: (e: BusyEvent) => void;
 }
@@ -30,7 +34,61 @@ const GEOFILES = [
   'geoip_RU.dat',
 ];
 
-export default function VersionModal({ open, status, onClose, onBusy }: VersionModalProps) {
+export default function VersionModal(props: VersionModalProps) {
+  if (props.fixed || /^dev\+vela/i.test(window.X_UI_CUR_VER || '')) {
+    return <FixedVersionModal open={props.open} status={props.status} onClose={props.onClose} />;
+  }
+  return <LegacyVersionModal {...props} />;
+}
+
+type GeoFile = { name: string; size: number; error?: string };
+
+function FixedVersionModal({ open, status, onClose }: Pick<VersionModalProps, 'open' | 'status' | 'onClose'>) {
+  const { t } = useTranslation();
+  const { isMobile } = useMediaQuery();
+  const files = useQuery({
+    queryKey: ['vela-installed-geofiles'],
+    enabled: open,
+    retry: false,
+    queryFn: async () => {
+      const result = await HttpUtil.get<GeoFile[]>('/panel/api/xray/geodata/files', undefined, { silent: true });
+      if (!result?.success || !Array.isArray(result.obj)) throw new Error(result?.msg);
+      return result.obj;
+    },
+  });
+  return <Modal
+    open={open}
+    title={t('velaFixedXrayTitle')}
+    closable={!isMobile}
+    footer={isMobile ? (
+      <OverviewDialogFooter onBack={onClose}>
+        {files.isError && <button type="button" onClick={() => void files.refetch()}>{t('refresh')}</button>}
+      </OverviewDialogFooter>
+    ) : null}
+    onCancel={onClose}
+  >
+    <dl className="vela-fixed-versions">
+      <div><dt>{t('velaFixedXrayCore')}</dt><dd>{status.xray.version || '—'}</dd></div>
+      <div><dt>{t('velaFixedSource')}</dt><dd>Vela</dd></div>
+      <div><dt>{t('velaFixedGeoSchedule')}</dt><dd>{t('disabled')}</dd></div>
+    </dl>
+    <h3 className="vela-fixed-versions-title">{t('velaFixedGeoFiles')}</h3>
+    {files.isError ? (
+      isMobile
+        ? <p className="vela-fixed-versions-note" role="status">{t('velaFixedGeoUnreadable')}</p>
+        : <Button onClick={() => void files.refetch()}>{t('refresh')}</Button>
+    ) :
+      files.isPending ? <Spin /> :
+      files.data.length ? <ul className="vela-fixed-versions vela-fixed-version-files">
+        {files.data.map((file) => <li key={file.name}>
+          <span>{file.name}</span><span>{file.error ? t('velaFixedGeoUnreadable') : SizeFormatter.sizeFormat(file.size)}</span>
+        </li>)}
+      </ul> : <p className="vela-fixed-versions-note">{t('velaFixedGeoEmpty')}</p>}
+    <p className="vela-fixed-versions-note">{t('velaFixedAssetsUpgrade')}</p>
+  </Modal>;
+}
+
+function LegacyVersionModal({ open, status, onClose, onBusy }: VersionModalProps) {
   const { t } = useTranslation();
   const [modal, modalContextHolder] = Modal.useModal();
   const [activeKey, setActiveKey] = useState<string | string[]>('1');

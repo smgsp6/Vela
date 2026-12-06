@@ -131,7 +131,7 @@ async function fetchOutboundsTraffic(): Promise<OutboundTrafficRow[]> {
   return Array.isArray(validated.obj) ? validated.obj : [];
 }
 
-export function useXraySetting(): UseXraySettingResult {
+export function useXraySetting(refreshOutboundTraffic: boolean): UseXraySettingResult {
   const queryClient = useQueryClient();
 
   const configQuery = useQuery({
@@ -144,6 +144,8 @@ export function useXraySetting(): UseXraySettingResult {
     queryKey: keys.xray.outboundsTraffic(),
     queryFn: fetchOutboundsTraffic,
     staleTime: Infinity,
+    refetchInterval: refreshOutboundTraffic ? 5000 : false,
+    refetchIntervalInBackground: false,
   });
 
   const [xraySetting, setXraySettingState] = useState('');

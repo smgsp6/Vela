@@ -20,7 +20,7 @@ import { useNoticeCount } from '@/pages/notifications/notificationApi';
 import ManagementMenuVisibility from './ManagementMenuVisibility';
 import './ManagementPage.css';
 
-const resourcePaths = new Set(['/groups', '/nodes', '/certificates', '/hosts']);
+const resourcePaths = new Set(['/groups', '/servers', '/nodes', '/certificates', '/hosts']);
 const resourceRoutes = PANEL_ROUTES.filter(({ path }) => resourcePaths.has(path));
 const configurationRoutes = PANEL_ROUTES.filter(
   ({ path }) => !MOBILE_NAV_PATHS.includes(path) && !resourcePaths.has(path),
@@ -41,7 +41,9 @@ export default function ManagementPage() {
   const version = window.X_UI_CUR_VER;
   const label = t('appearance.management', { defaultValue: 'Manage' });
   const unread = useNoticeCount(true).data?.unread ?? 0;
-  const visibleResources = resourceRoutes.filter(({ path }) => isEntryVisible(path));
+  const visibleResources = resourceRoutes.filter(({ path, desktopOnly }) =>
+    isEntryVisible(path) && !(isMobile && desktopOnly),
+  );
 
   useLayoutEffect(() => {
     const area = scrollArea.current;
@@ -85,16 +87,7 @@ export default function ManagementPage() {
             onAdd={() => navigate('/settings', { state: returnState })}
           />
           <nav className="vela-management-directory" aria-label={label}>
-            {visibleResources.length > 0 && (
-              <div className="vela-management-card">{visibleResources.map(renderRoute)}</div>
-            )}
             <div className="vela-management-card">
-              {configurationRoutes.filter(({ path }) => isEntryVisible(path)).map(renderRoute)}
-              <Link className="vela-management-row" to="/notifications/settings" state={returnState}>
-                <BellOutlined className="vela-management-icon" aria-hidden />
-                <span>{t('velaNotifications.settings')}</span>
-                <RightOutlined className="vela-management-chevron" aria-hidden />
-              </Link>
               <Link className="vela-management-row" to="/notifications" state={returnState}>
                 <BellOutlined className="vela-management-icon" aria-hidden />
                 <span>{t('velaNotifications.inbox')}{unread > 0 && (
@@ -102,6 +95,17 @@ export default function ManagementPage() {
                 )}</span>
                 <RightOutlined className="vela-management-chevron" aria-hidden />
               </Link>
+              <Link className="vela-management-row" to="/notifications/settings" state={returnState}>
+                <BellOutlined className="vela-management-icon" aria-hidden />
+                <span>{t('velaNotifications.settings')}</span>
+                <RightOutlined className="vela-management-chevron" aria-hidden />
+              </Link>
+            </div>
+            {visibleResources.length > 0 && (
+              <div className="vela-management-card">{visibleResources.map(renderRoute)}</div>
+            )}
+            <div className="vela-management-card">
+              {configurationRoutes.filter(({ path }) => isEntryVisible(path)).map(renderRoute)}
               <button
                 className="vela-management-row"
                 type="button"

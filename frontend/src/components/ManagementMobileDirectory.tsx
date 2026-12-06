@@ -7,11 +7,13 @@ import PanelLoading from '@/components/feedback/PanelLoading';
 import './ManagementMobile.css';
 
 export default function ManagementMobileDirectory({
-  title, add, onAdd, open, loading, error, retry, metrics, children,
+  title, add, onAdd, addDisabled, backTo, open, loading, error, retry, metrics, children,
 }: {
   title: string;
-  add: string;
-  onAdd: () => void;
+  add?: string;
+  addDisabled?: boolean;
+  backTo?: string;
+  onAdd?: () => void;
   open?: boolean;
   loading?: boolean;
   error?: string;
@@ -21,10 +23,10 @@ export default function ManagementMobileDirectory({
 }) {
   const { t } = useTranslation();
   return (
-    <ManagementMobilePage title={title}>
+    <ManagementMobilePage title={title} backTo={backTo}>
       <div className="vela-management-resource">
-        <MobileSlideAdd variant="management" label={add} caption={t('appearance.slideToAdd', { action: add })}
-          onAdd={onAdd} editorOpen={open} />
+        {add && onAdd && !addDisabled && <MobileSlideAdd variant="management" label={add} caption={t('appearance.slideToAdd', { action: add })}
+          onAdd={onAdd} editorOpen={open} />}
         {loading ? <PanelLoading /> : error ? (
           <ClientMobileGroup>
             <p className="vela-management-note" role="alert">{error}</p>

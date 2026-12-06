@@ -150,37 +150,6 @@
   outline-offset: -2px;
 }
 
-.vela-client-mobile-traffic {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  margin: 0;
-  padding: 12px 14px;
-  line-height: var(--vela-list-line-height);
-  font-variant-numeric: tabular-nums;
-}
-
-.vela-client-mobile-traffic > div {
-  min-inline-size: 0;
-}
-
-.vela-client-mobile-traffic > div + div {
-  padding-inline-start: 12px;
-  border-inline-start: 1px solid var(--vi-border);
-}
-
-.vela-client-mobile-traffic dt {
-  color: var(--vi-muted);
-  font-size: 15px;
-}
-
-.vela-client-mobile-traffic dd {
-  margin: 4px 0 0;
-  color: var(--vi-text);
-  font-size: 17px;
-  font-weight: 620;
-}
-
 .vela-client-mobile-hint {
   margin: 0;
   padding: 12px 14px;

@@ -1,5 +1,6 @@
 import { DownOutlined, EyeInvisibleOutlined, EyeOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { OPTIONAL_MENU_PATHS, useMenuVisibility } from '@/hooks/useMenuVisibility';
 import { PANEL_ROUTES } from '@/routes/panelRoutes';
 
@@ -7,7 +8,9 @@ const optionalRoutes = PANEL_ROUTES.filter(({ path }) => OPTIONAL_MENU_PATHS.has
 
 export default function ManagementMenuVisibility() {
   const { t } = useTranslation();
+  const { isMobile } = useMediaQuery();
   const { preference, updatePreference } = useMenuVisibility();
+  const visibleRoutes = optionalRoutes.filter(({ desktopOnly }) => !(isMobile && desktopOnly));
 
   function toggleEntry(path: string) {
     const selected = preference.selected.includes(path)
@@ -34,7 +37,7 @@ export default function ManagementMenuVisibility() {
           <DownOutlined className="vela-management-chevron" aria-hidden />
         </summary>
         <p>{t('appearance.menuVisibilityDeviceHint')}</p>
-        {optionalRoutes.map(({ path, titleKey }) => (
+        {visibleRoutes.map(({ path, titleKey }) => (
           <label className="vela-menu-visibility-choice" key={path}>
             <span>{t(titleKey)}</span>
             <input type="checkbox" checked={preference.selected.includes(path)}

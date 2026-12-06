@@ -1,0 +1,26 @@
+.vela-host-address-options details > summary {
+  min-block-size: var(--vela-list-row, 52px);
+  align-content: center;
+  padding: 8px 14px;
+  border-block-start: 1px solid var(--vi-border);
+  color: var(--vi-text);
+  font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
+  cursor: pointer;
+}
+
+.vela-host-address-options details > summary::marker {
+  color: var(--vi-muted);
+}
+
+.vela-host-address-options details > summary:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+.vela-host-address-message {
+  margin: 0;
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--vi-border);
+  color: var(--vi-text);
+  font-size: 15px;
+}

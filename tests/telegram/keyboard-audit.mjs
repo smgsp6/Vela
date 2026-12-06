@@ -23,6 +23,7 @@ export async function auditKeyboardFields(scope, label) {
       const scroll = element.closest('.vela-mobile-panel-scroll, .vela-inbound-settings-scroll, .vela-mobile-editor-scroll, .content-area, .ant-modal-body, .ant-drawer-body');
       return {
         top: scroll?.scrollTop ?? 0,
+        keepScroll: Boolean(element.closest('.vela-keyboard-stable-editor')),
         brand: document.querySelector('.vela-brand-header[data-panel]')?.getBoundingClientRect().top ?? null,
       };
     });
@@ -41,6 +42,7 @@ export async function auditKeyboardFields(scope, label) {
           active: document.activeElement?.id || document.activeElement?.tagName,
           size: parseFloat(getComputedStyle(element).fontSize),
           top: scroll?.scrollTop ?? 0,
+          maxScroll: scroll ? scroll.scrollHeight - scroll.clientHeight : 0,
           brand: document.querySelector('.vela-brand-header[data-panel]')?.getBoundingClientRect().top ?? null,
           fieldTop: field.top,
           visible: field.top >= top - 1 && Math.min(field.bottom, field.top + 40) <= bottom + 1,
@@ -70,7 +72,8 @@ export async function auditKeyboardFields(scope, label) {
     assert.ok(Math.abs(frames.changed.top - frames.opened.top) <= 1, name);
     assert.ok(Math.abs(frames.changed.fieldTop - frames.opened.fieldTop) <= 1, name);
     assert.equal(frames.closed.keyboard, false, name);
-    assert.ok(Math.abs(frames.closed.top - snapshot.top) <= 1, name);
+    const expectedTop = snapshot.keepScroll ? Math.min(frames.changed.top, frames.closed.maxScroll) : snapshot.top;
+    assert.ok(Math.abs(frames.closed.top - expectedTop) <= 1, name);
     if (snapshot.brand !== null) {
       for (const state of Object.values(frames)) {
         assert.ok(Math.abs(state.brand - snapshot.brand) <= 1, name);

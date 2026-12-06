@@ -333,14 +333,9 @@ export default function DnsServerModal({
             },
           ]}
           footer={
-            <div className="vela-dialog-actions">
-              <Button
-                type="primary"
-                onClick={methods.handleSubmit((values) => onConfirm(valuesToWire(values)))}
-              >
-                {t('confirm')}
-              </Button>
-            </div>
+            <button type="button" onClick={methods.handleSubmit((values) => onConfirm(valuesToWire(values)))}>
+              {t('confirm')}
+            </button>
           }
         />
       </FormProvider>

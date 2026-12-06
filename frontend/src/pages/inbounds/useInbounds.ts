@@ -9,7 +9,8 @@ import { Protocols } from '@/schemas/primitives';
 import { setDatepicker } from '@/hooks/useDatepicker';
 import { keys } from '@/api/queryKeys';
 import { SlimInboundListSchema, LastOnlineMapSchema, InboundDetailSchema } from '@/schemas/inbound';
-import { OnlinesSchema, OnlineByNodeSchema, ActiveInboundsByNodeSchema } from '@/schemas/client';
+import { OnlinesSchema } from '@/schemas/client';
+import { fetchActiveInboundsByNode, fetchOnlineClientsByGuid } from '@/api/queries/clientPresence';
 import { DefaultsPayloadSchema, type DefaultsPayload } from '@/schemas/defaults';
 
 import type { InboundSpeedEntry } from './list/types';
@@ -82,32 +83,6 @@ async function fetchOnlineClients(): Promise<string[]> {
   if (!msg?.success) throw new Error(msg?.msg || 'Failed to fetch onlines');
   const validated = parseMsg(msg, OnlinesSchema, 'clients/onlines');
   return Array.isArray(validated.obj) ? validated.obj : [];
-}
-
-// Online emails grouped by the panelGuid of the node that physically hosts each
-// client, used to scope the per-inbound online rollup so a client online on one
-// node is not shown online on every node's inbounds — and a client on a
-// sub-node is attributed to that sub-node, not the node it syncs through (#4983).
-async function fetchOnlineClientsByGuid(): Promise<Record<string, string[]>> {
-  const msg = await HttpUtil.post('/panel/api/clients/onlinesByGuid', undefined, { silent: true });
-  if (!msg?.success) throw new Error(msg?.msg || 'Failed to fetch onlinesByGuid');
-  const validated = parseMsg(msg, OnlineByNodeSchema, 'clients/onlinesByGuid');
-  return validated.obj && typeof validated.obj === 'object'
-    ? (validated.obj as Record<string, string[]>)
-    : {};
-}
-
-// Inbound tags that carried traffic recently, grouped by node (local = key 0).
-// Pairs with the per-node online map so a client attached to several inbounds
-// is only marked online on the ones that actually moved bytes — Xray's
-// user-level stat can't attribute traffic to a single inbound on its own.
-async function fetchActiveInboundsByNode(): Promise<Record<string, string[]>> {
-  const msg = await HttpUtil.post('/panel/api/clients/activeInbounds', undefined, { silent: true });
-  if (!msg?.success) throw new Error(msg?.msg || 'Failed to fetch activeInbounds');
-  const validated = parseMsg(msg, ActiveInboundsByNodeSchema, 'clients/activeInbounds');
-  return validated.obj && typeof validated.obj === 'object'
-    ? (validated.obj as Record<string, string[]>)
-    : {};
 }
 
 function toGuidOnlineMap(data: Record<string, string[]>): Map<string, Set<string>> {
@@ -445,6 +420,8 @@ export function useInbounds() {
       onlineByGuid?: Record<string, string[]>;
       activeInbounds?: Record<string, string[]>;
       lastOnlineMap?: Record<string, number>;
+      inboundTrafficIntervalMs?: number;
+      speedSeparate?: boolean;
     };
     if (Array.isArray(p.onlineClients)) {
       setOnlineClients(p.onlineClients);
@@ -460,14 +437,15 @@ export function useInbounds() {
     if (p.lastOnlineMap && typeof p.lastOnlineMap === 'object') {
       setLastOnlineMap((prev) => ({ ...prev, ...p.lastOnlineMap! }));
     }
-    // Speed arrives from two independent 5s polls: the local Xray poll sends
-    // `traffics` (local inbounds) and the node sync sends `nodeTraffics` (node
+    // The Xray speed poll sends `traffics` (local inbounds) and node sync
+    // sends `nodeTraffics` (node
     // inbounds). Each replaces speed only within its own scope so the two don't
     // clobber each other; an idle in-scope inbound — absent from its payload —
     // clears instead of showing a stale value.
     const applyTraffics = (
       traffics: TrafficDelta[],
       inScope: (ib: DBInboundInstance) => boolean,
+      interval = TRAFFIC_POLL_INTERVAL_S,
     ) => {
       const byTag = new Map<string, TrafficDelta>();
       for (const tr of traffics) {
@@ -476,23 +454,33 @@ export function useInbounds() {
         byTag.set(tr.Tag, tr);
       }
       setInboundSpeed((prev) => {
-        const next = { ...prev };
+        let next = prev;
         for (const ib of dbInboundsRef.current) {
           if (!inScope(ib)) continue;
           const delta = byTag.get(ib.tag);
-          if (delta) {
+          const up = (delta?.Up || 0) / interval;
+          const down = (delta?.Down || 0) / interval;
+          const previous = prev[ib.id];
+          if (up > 0 || down > 0) {
+            if (up === previous?.up && down === previous?.down) continue;
+            if (next === prev) next = { ...prev };
             next[ib.id] = {
-              up: (delta.Up || 0) / TRAFFIC_POLL_INTERVAL_S,
-              down: (delta.Down || 0) / TRAFFIC_POLL_INTERVAL_S,
+              up,
+              down,
             };
-          } else {
+          } else if (previous) {
+            if (next === prev) next = { ...prev };
             delete next[ib.id];
           }
         }
         return next;
       });
     };
-    if (Array.isArray(p.traffics)) applyTraffics(p.traffics, (ib) => ib.nodeId == null);
+    if (Array.isArray(p.traffics) && !p.speedSeparate) {
+      const ms = p.inboundTrafficIntervalMs;
+      const seconds = typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? ms / 1000 : undefined;
+      applyTraffics(p.traffics, (ib) => ib.nodeId == null, seconds);
+    }
     if (Array.isArray(p.nodeTraffics)) applyTraffics(p.nodeTraffics, (ib) => ib.nodeId != null);
   }, []);
 

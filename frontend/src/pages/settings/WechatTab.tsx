@@ -17,8 +17,6 @@ import type { AllSetting } from '@/models/setting';
 import type { WechatMode } from '@/schemas/setting';
 import { SettingListItem } from '@/components/ui';
 import { WechatNotifications } from '@/components/ui/notifications/WechatNotifications';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from './catTabLabel';
 import { NotifyTimeField } from './NotifyTimeField';
 import SecretInput from './SecretInput';
 
@@ -35,7 +33,6 @@ export default function WechatTab({
 }: WechatTabProps) {
   const { t } = useTranslation();
   const { token } = theme.useToken();
-  const { isMobile } = useMediaQuery();
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ success: boolean; msg: string } | null>(null);
   const languageOptions = useMemo(
@@ -77,11 +74,8 @@ export default function WechatTab({
         items={[
           {
             key: 'settings',
-            label: catTabLabel(
-              <SettingOutlined aria-hidden />,
-              t('pages.settings.panelSettings'),
-              isMobile,
-            ),
+            icon: <SettingOutlined aria-hidden />,
+            label: t('pages.settings.panelSettings'),
             children: (
               <>
                 <SettingListItem
@@ -188,11 +182,8 @@ export default function WechatTab({
           },
           {
             key: 'notifications',
-            label: catTabLabel(
-              <BellOutlined aria-hidden />,
-              t('pages.settings.notifications'),
-              isMobile,
-            ),
+            icon: <BellOutlined aria-hidden />,
+            label: t('pages.settings.notifications'),
             children: (
               <>
                 <SettingListItem

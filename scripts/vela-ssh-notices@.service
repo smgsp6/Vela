@@ -1,0 +1,20 @@
+[Unit]
+Description=Vela SSH login notification reader
+
+[Service]
+Type=exec
+ExecStart=/usr/local/x-ui/x-ui vela-ssh-notice-relay
+DynamicUser=yes
+SupplementaryGroups=systemd-journal
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/var/lib/vela -/etc/vela-install
+RestrictAddressFamilies=AF_UNIX

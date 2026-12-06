@@ -8,6 +8,7 @@ export const keys = {
   nodes: {
     root: () => ['nodes'] as const,
     list: () => ['nodes', 'list'] as const,
+    history: (id: number, metric: string, bucket: number) => ['nodes', 'history', id, metric, bucket] as const,
   },
   hosts: {
     root: () => ['hosts'] as const,
@@ -39,6 +40,7 @@ export const keys = {
     onlines: () => ['clients', 'onlines'] as const,
     onlinesByGuid: () => ['clients', 'onlinesByGuid'] as const,
     activeInbounds: () => ['clients', 'activeInbounds'] as const,
+    liveNodes: () => ['clients', 'liveNodes'] as const,
     lastOnline: () => ['clients', 'lastOnline'] as const,
     groups: () => ['clients', 'groups'] as const,
     usageHistory: (email: string) => ['clients', 'usageHistory', email] as const,

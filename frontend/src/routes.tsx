@@ -36,6 +36,9 @@ export const routes: RouteObject[] = [
             ],
           };
         }
+        if (route.path === '/servers') {
+          return { path: 'servers', element, children: [{ path: ':serverId', element: null }] };
+        }
         if (route.path === '/clients') {
           return { path: 'clients', element, children: [{ path: 'actions/:task', element: null }] };
         }

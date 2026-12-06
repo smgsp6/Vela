@@ -30,3 +30,13 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+.vela-fixed-versions { margin: 0; padding: 0; border: 1px solid var(--vi-border); border-radius: 14px; overflow: hidden; }
+.vela-fixed-versions > :is(div, li) { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; min-block-size: 52px; color: var(--vi-text); }
+.vela-fixed-versions > * + * { border-top: 1px solid var(--vi-border); }
+.vela-fixed-versions dd { margin: 0; font-variant-numeric: tabular-nums; }
+.vela-fixed-versions-title { color: var(--vi-text); font-size: 15px; margin: 16px 0 8px; }
+.vela-fixed-version-files { list-style: none; }
+.vela-fixed-version-files li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.vela-fixed-version-files li > span:last-child { flex: none; color: var(--vi-muted); }
+.vela-fixed-versions-note { margin: 12px 0 0; color: var(--vi-muted); }

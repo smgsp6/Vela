@@ -17,6 +17,7 @@ import {
 import { HttpUtil, SizeFormatter } from '@/utils';
 import { Sparkline } from '@/components/viz';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import OverviewDialogFooter from './OverviewDialogFooter';
 import type { Status } from '@/models/status';
 import { TCP_COLOR, UDP_COLOR } from './connectionColors';
 import './SystemHistoryModal.css';
@@ -328,7 +329,8 @@ export default function SystemHistoryModal({ open, status, onClose }: SystemHist
   return (
     <Modal
       open={open}
-      footer={null}
+      closable={!isMobile}
+      footer={isMobile ? <OverviewDialogFooter onBack={onClose} /> : null}
       width={isMobile ? '95vw' : 900}
       onCancel={onClose}
       title={

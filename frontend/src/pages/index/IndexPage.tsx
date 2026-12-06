@@ -26,6 +26,7 @@ import AppSidebar from '@/layouts/AppSidebar';
 import { LazyMount } from '@/components/utility';
 import { setMessageInstance } from '@/utils/messageBus';
 import OverviewActionBar from './OverviewActionBar';
+import OverviewDialogFooter from './OverviewDialogFooter';
 import VitalTile from './VitalTile';
 import ThroughputCard from './ThroughputCard';
 import ConnectionsCard from './ConnectionsCard';
@@ -539,6 +540,7 @@ export default function IndexPage() {
           <VersionModal
             open={versionOpen}
             status={status}
+            fixed={panelUpdateInfo.channel === 'manual'}
             onClose={() => setVersionOpen(false)}
             onBusy={setBusy}
           />
@@ -550,26 +552,27 @@ export default function IndexPage() {
             title={t('pages.index.config')}
             width={isMobile ? '100%' : 900}
             rootClassName={isMobile ? 'ov-config-mobile' : undefined}
+            closable={!isMobile}
             style={isMobile ? undefined : { top: 20 }}
             onCancel={() => setConfigTextOpen(false)}
-            footer={[
-              isMobile && (
-                <Button key="close" onClick={() => setConfigTextOpen(false)}>
-                  {t('close')}
-                </Button>
-              ),
+            footer={isMobile ? (
+              <OverviewDialogFooter onBack={() => setConfigTextOpen(false)}>
+                <button type="button" onClick={downloadConfig}>{t('download')}</button>
+                <button type="button" onClick={copyConfig}>{t('copy')}</button>
+              </OverviewDialogFooter>
+            ) : [
               <Button
                 key="download"
                 onClick={downloadConfig}
-                icon={isMobile ? undefined : <CloudDownloadOutlined aria-hidden />}
+                icon={<CloudDownloadOutlined aria-hidden />}
               >
-                {isMobile ? t('download') : 'config.json'}
+                config.json
               </Button>,
               <Button
                 key="copy"
                 type="primary"
                 onClick={copyConfig}
-                icon={isMobile ? undefined : <CopyOutlined aria-hidden />}
+                icon={<CopyOutlined aria-hidden />}
               >
                 {t('copy')}
               </Button>,

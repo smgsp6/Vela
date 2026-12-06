@@ -57,7 +57,7 @@ export default function MobileEditor({
     <MobilePanelSurface
       mode="screen"
       bottomBack
-      className={['vela-mobile-editor', 'vela-management-task', className].filter(Boolean).join(' ')}
+      className={['vela-mobile-editor', 'vela-management-task', 'vela-keyboard-stable-editor', className].filter(Boolean).join(' ')}
       title={title}
       onClose={onClose}
       closeDisabled={closeDisabled}

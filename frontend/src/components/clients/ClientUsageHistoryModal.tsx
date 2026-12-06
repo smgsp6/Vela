@@ -1,16 +1,16 @@
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 import { useContext } from 'react';
 import ClientTaskModal, { ClientTaskScope } from './ClientTaskModal';
 import {
   ClientMobileEntry,
   ClientMobileGroup,
-  ClientMobileTraffic,
   ClientMobileValue,
 } from './ClientMobileCards';
 import { useClientDetail } from './useClientDetail';
 import { useTranslation } from 'react-i18next';
 import { Spin, Table, Tag, Typography } from 'antd';
 
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import TrafficAmount, { TrafficInlinePair } from '@/components/utility/TrafficAmount';
 
 import { useClientUsageHistoryQuery } from '@/api/queries/useClientUsageHistoryQuery';
 import { useDatepicker } from '@/hooks/useDatepicker';
@@ -198,10 +198,10 @@ export default function ClientUsageHistoryModal({
       {!selectedSection && (
         <>
           <ClientMobileGroup title={t('pages.clients.lifetimeTraffic')}>
-            <ClientMobileTraffic download={history.lifetimeDown} upload={history.lifetimeUp} />
+            <TrafficBreakdown download={history.lifetimeDown} upload={history.lifetimeUp} />
           </ClientMobileGroup>
           <ClientMobileGroup title={t('pages.clients.currentCycle')}>
-            <ClientMobileTraffic download={history.currentDown} upload={history.currentUp} />
+            <TrafficBreakdown download={history.currentDown} upload={history.currentUp} />
           </ClientMobileGroup>
           {sections.length > 0 && (
             <ClientMobileGroup>
@@ -217,13 +217,13 @@ export default function ClientUsageHistoryModal({
       {selectedSection?.key === 'nodes' &&
         history.nodes.map((row) => (
           <ClientMobileGroup key={row.nodeId} title={row.nodeName || `#${row.nodeId}`}>
-            <ClientMobileTraffic download={row.down} upload={row.up} />
+            <TrafficBreakdown download={row.down} upload={row.up} />
           </ClientMobileGroup>
         ))}
       {selectedSection?.key === 'windows' &&
         history.windows.map((row) => (
           <ClientMobileGroup key={row.id} title={formatDate(row.at)}>
-            <ClientMobileTraffic download={row.down} upload={row.up} />
+            <TrafficBreakdown download={row.down} upload={row.up} />
             <ClientMobileValue label={t('pages.clients.reason')}>
               {REASON_KEYS[row.reason] ? t(REASON_KEYS[row.reason]) : row.reason}
             </ClientMobileValue>
@@ -284,23 +284,18 @@ export default function ClientUsageHistoryModal({
                 <tr>
                   <td style={{ padding: '2px 12px 2px 0' }}>{t('pages.clients.download')}</td>
                   <td style={{ textAlign: 'right' }}>
-                    {SizeFormatter.sizeFormat(history!.lifetimeDown)}
+                    <TrafficAmount direction="download">{SizeFormatter.sizeFormat(history!.lifetimeDown)}</TrafficAmount>
                   </td>
                   <td style={{ padding: '2px 12px' }}>{t('pages.clients.upload')}</td>
                   <td style={{ textAlign: 'right' }}>
-                    {SizeFormatter.sizeFormat(history!.lifetimeUp)}
+                    <TrafficAmount direction="upload">{SizeFormatter.sizeFormat(history!.lifetimeUp)}</TrafficAmount>
                   </td>
                 </tr>
                 <tr>
                   <td colSpan={4} style={{ color: 'var(--ant-color-text-secondary)' }}>
                     {t('pages.clients.currentCycle')}:{' '}
-                    <TrafficAmount direction="download">
-                      {SizeFormatter.sizeFormat(history!.currentDown)}
-                    </TrafficAmount>
-                    {' / '}
-                    <TrafficAmount direction="upload">
-                      {SizeFormatter.sizeFormat(history!.currentUp)}
-                    </TrafficAmount>
+                    <TrafficInlinePair download={SizeFormatter.sizeFormat(history!.currentDown)}
+                      upload={SizeFormatter.sizeFormat(history!.currentUp)} />
                   </td>
                 </tr>
               </tbody>

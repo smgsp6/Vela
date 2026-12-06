@@ -1,3 +1,7 @@
+import { useNavigate, useSearchParams } from 'react-router';
+import ServerScopeHeading from '@/components/ServerScopeHeading';
+import ManagementMobilePage from '@/components/ManagementMobilePage';
+import { readServerId, serverPath } from '@/routes/serverScope';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/ClientMobileCards';
 import ManagementMobileDirectory from '@/components/ManagementMobileDirectory';
@@ -78,8 +82,11 @@ export default function NodesPage() {
   }, [messageApi]);
 
   const { nodes, loading, fetched, fetchError, refetch, totals } = useNodesQuery();
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const scope = readServerId(params.get('server'));
+  const scopedNode = nodes.find((node) => node.id === scope && !node.transitive);
   const {
-    create,
     update,
     remove,
     setEnable,
@@ -98,10 +105,10 @@ export default function NodesPage() {
       return msg?.obj?.latestVersion || '';
     },
     staleTime: 5 * 60 * 1000,
+    enabled: scope === undefined,
   });
 
   const [formOpen, setFormOpen] = useState(false);
-  const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [formNode, setFormNode] = useState<NodeRecord | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [restartingIds, setRestartingIds] = useState<ReadonlySet<number>>(new Set());
@@ -146,27 +153,10 @@ export default function NodesPage() {
     }
   }, [trustCa, messageApi, t]);
 
-  const onAdd = useCallback(() => {
-    setFormMode('add');
-    setFormNode(null);
-    setFormOpen(true);
-  }, []);
-
   const onEdit = useCallback((node: NodeRecord) => {
-    setFormMode('edit');
     setFormNode({ ...node });
     setFormOpen(true);
   }, []);
-
-  const onSave = useCallback(
-    async (payload: Partial<NodeRecord>) => {
-      if (formMode === 'edit' && formNode?.id) {
-        return update(formNode.id, payload);
-      }
-      return create(payload);
-    },
-    [formMode, formNode, update, create],
-  );
 
   const onDelete = useCallback(
     (node: NodeRecord) => {
@@ -281,6 +271,10 @@ export default function NodesPage() {
 
   const onUpdateNode = useCallback(
     (node: NodeRecord) => {
+      if (/^dev\+vela/i.test(window.X_UI_CUR_VER || '')) {
+        messageApi.info(t('velaFixedUpgrade'));
+        return;
+      }
       devRef.current = false;
       confirm({
         title: t('pages.nodes.updateConfirmTitle', { count: 1 }),
@@ -296,10 +290,14 @@ export default function NodesPage() {
         onOk: () => runUpdate([node.id], devRef.current),
       });
     },
-    [confirm, t, runUpdate],
+    [confirm, messageApi, t, runUpdate],
   );
 
   const onUpdateSelected = useCallback(() => {
+    if (/^dev\+vela/i.test(window.X_UI_CUR_VER || '')) {
+      messageApi.info(t('velaFixedUpgrade'));
+      return;
+    }
     const eligible = nodes
       .filter((n) => selectedIds.includes(n.id) && n.enable && n.status === 'online')
       .map((n) => n.id);
@@ -332,13 +330,15 @@ export default function NodesPage() {
 
   const resourceList = (
       <NodeList
-        nodes={nodes}
+        key={scope ?? 'all'}
+        nodes={scope === undefined ? nodes : scopedNode ? [scopedNode] : []}
+        focusId={scope}
+        onExitFocus={scope === undefined ? undefined : () => void navigate(serverPath(scope), { replace: true })}
         loading={loading}
         isMobile={isMobile}
         latestVersion={latestVersion}
         selectedIds={selectedIds}
         onSelectionChange={setSelectedIds}
-        onAdd={onAdd}
         onMtls={() => setMtlsOpen(true)}
         onEdit={onEdit}
         onDelete={onDelete}
@@ -361,9 +361,20 @@ export default function NodesPage() {
 
         <Layout className="content-shell">
           <Layout.Content id="content-layout" className="content-area">
-            {isMobile ? (
-              <ManagementMobileDirectory title={t('menu.nodes')} add={t('pages.nodes.addNode')} onAdd={onAdd}
-                open={formOpen} loading={!fetched} error={fetchError} retry={() => void refetch()}
+            {scope !== undefined ? isMobile ? (
+              scopedNode ? resourceList : (
+                <ManagementMobilePage title={t('velaServers.nodeControl')} backTo={serverPath(scope)}>
+                  {fetched && <p role="status">{t('velaServers.unavailable')}</p>}
+                </ManagementMobilePage>
+              )
+            ) : (
+              <>
+                <ServerScopeHeading id={scope} name={scopedNode?.name} />
+                {scopedNode ? resourceList : fetched && <p role="status">{t('velaServers.unavailable')}</p>}
+              </>
+            ) : isMobile ? (
+              <ManagementMobileDirectory title={t('menu.nodes')}
+                loading={!fetched} error={fetchError} retry={() => void refetch()}
                 metrics={[
                 [t('pages.nodes.totalNodes'), totals.total],
                 [t('pages.nodes.onlineNodes'), totals.online],
@@ -409,7 +420,7 @@ export default function NodesPage() {
                             title={t('pages.nodes.onlineNodes')}
                             value={String(totals.online)}
                             prefix={
-                              <span className="node-status-dot" data-status="online" aria-hidden />
+                              <span className="node-status-dot" data-status="online" data-status-pulse aria-hidden />
                             }
                           />
                         </Col>
@@ -442,16 +453,17 @@ export default function NodesPage() {
           </Layout.Content>
         </Layout>
 
-        <NodeFormModal
-          open={formOpen}
-          mode={formMode}
+        {formOpen && formNode && <NodeFormModal
+          open
+          mode="edit"
+          title={scope === undefined ? undefined : t('velaServers.editConnection')}
           node={formNode}
           testConnection={testConnection}
           fetchFingerprint={fetchFingerprint}
           fetchInbounds={fetchInbounds}
-          save={onSave}
+          save={(payload) => update(formNode.id, payload)}
           onOpenChange={setFormOpen}
-        />
+        />}
 
         {isMobile ? mtlsOpen && (
           <MobilePanelSurface mode="screen" title={t('pages.nodes.mtls.title')}

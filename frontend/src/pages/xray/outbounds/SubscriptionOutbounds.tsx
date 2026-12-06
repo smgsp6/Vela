@@ -1,9 +1,11 @@
-import { ClientMobileEntry, ClientMobileGroup, ClientMobileTraffic, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import { TrafficInlinePair } from '@/components/utility/TrafficAmount';
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Table, Tag, Tooltip } from 'antd';
-import { ThunderboltOutlined, LoadingOutlined } from '@ant-design/icons';
+import { ExportOutlined, ThunderboltOutlined, LoadingOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 
 import { SizeFormatter } from '@/utils';
@@ -99,11 +101,8 @@ export default function SubscriptionOutbounds({
   const trafficCell = (record: OutboundRow) => {
     const tr = trafficFor(outboundsTraffic, record);
     return (
-      <>
-        <span className="traffic-down">↓ {SizeFormatter.sizeFormat(tr.down)}</span>
-        <span className="traffic-sep" />
-        <span className="traffic-up">↑ {SizeFormatter.sizeFormat(tr.up)}</span>
-      </>
+      <TrafficInlinePair download={SizeFormatter.sizeFormat(tr.down)}
+        upload={SizeFormatter.sizeFormat(tr.up)} />
     );
   };
 
@@ -155,7 +154,7 @@ export default function SubscriptionOutbounds({
       <>
         <ClientMobileGroup title={t('pages.xray.outboundSub.title')}>
           {rows.map((record) => (
-            <ClientMobileEntry key={record.key} detail={record.protocol} onClick={() => setMobileKey(record.key)}>
+            <ClientMobileEntry key={record.key} icon={<ExportOutlined />} detail={record.protocol} onClick={() => setMobileKey(record.key)}>
               {record.tag || '—'}
             </ClientMobileEntry>
           ))}
@@ -165,7 +164,7 @@ export default function SubscriptionOutbounds({
             onClose={() => setMobileKey(null)}>
             <div className="vela-client-mobile-stack">
               <ClientMobileGroup>
-                <ClientMobileTraffic download={traffic.down} upload={traffic.up} />
+                <TrafficBreakdown download={traffic.down} upload={traffic.up} />
                 {outboundAddresses(selected).map((address) => <ClientMobileValue key={address} label={t('pages.inbounds.address')}>{address}</ClientMobileValue>)}
                 <ClientMobileEntry icon={<ThunderboltOutlined />} next={false}
                   disabled={!key || isUntestable(selected) || isTesting(subscriptionTestStates, key)}

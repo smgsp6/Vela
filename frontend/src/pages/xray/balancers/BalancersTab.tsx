@@ -43,7 +43,6 @@ import {
 import { planBalancerDeletion, applyBalancerDeletion } from '../reference-cleanup';
 import DeletionImpactList from '../DeletionImpactList';
 import ObservatorySettingsTab from './ObservatorySettingsTab';
-import { catTabLabel } from '@/pages/settings/catTabLabel';
 import { HttpUtil } from '@/utils';
 import type { XraySettingsValue, SetTemplate } from '@/hooks/useXraySetting';
 import type {
@@ -554,20 +553,14 @@ export default function BalancersTab({
         items={[
           {
             key: 'balancers',
-            label: catTabLabel(
-              <DeploymentUnitOutlined aria-hidden />,
-              t('pages.xray.tabBalancerSettings'),
-              isMobile,
-            ),
+            icon: <DeploymentUnitOutlined aria-hidden />,
+            label: t('pages.xray.tabBalancerSettings'),
             children: isMobile ? mobileBalancerSettings : balancerSettingsTab,
           },
           {
             key: 'observatory',
-            label: catTabLabel(
-              <RadarChartOutlined aria-hidden />,
-              t('pages.xray.tabObservatory'),
-              isMobile,
-            ),
+            icon: <RadarChartOutlined aria-hidden />,
+            label: t('pages.xray.tabObservatory'),
             children: (
               <ObservatorySettingsTab templateSettings={templateSettings} mutate={mutate} />
             ),

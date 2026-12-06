@@ -1,10 +1,9 @@
 import FormSelect from '@/components/form/FormSelect';
 import MobileEditor from '@/components/form/MobileEditor';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
-  Button,
   Form,
   Input,
   InputNumber,
@@ -38,6 +37,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { catTabLabel } from '@/pages/settings/catTabLabel';
 import { withHostPort } from '@/lib/hosts/host-port';
 import { HostFinalMaskForm, HostMuxForm, HostSockoptForm } from './json-forms';
+import './HostAddressEditor.css';
 
 type FormShape = Omit<BulkAddHostValues, 'isDisabled'> & {
   enable: boolean;
@@ -113,10 +113,11 @@ export default function HostFormModal({
 }: HostFormModalProps) {
   const { t } = useTranslation();
   const { isMobile } = useMediaQuery();
-  const [mobileSection, setMobileSection] = useState('basic');
   const methods = useForm<FormShape>({ defaultValues: defaultsFor(host) });
   const [messageApi, messageContextHolder] = message.useMessage();
   const [loading, setLoading] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const optionsRef = useRef<HTMLDivElement>(null);
 
   const security = (useWatch({ control: methods.control, name: 'security' }) ?? 'same') as string;
   const fingerprint = (useWatch({ control: methods.control, name: 'fingerprint' }) ?? '') as string;
@@ -220,6 +221,7 @@ export default function HostFormModal({
       isDisabled,
     };
     setLoading(true);
+    setSaveError(false);
     try {
       const res = await save(payload);
       if (res?.success) {
@@ -227,15 +229,226 @@ export default function HostFormModal({
           t(mode === 'add' ? 'pages.hosts.toasts.add' : 'pages.hosts.toasts.update'),
         );
         onOpenChange(false);
-      } else if (res?.msg) {
+      } else if (!isMobile && res?.msg) {
         messageApi.error(res.msg);
+      } else {
+        setSaveError(true);
       }
-    } catch (err) {
-      console.error(err);
+    } catch {
+      if (isMobile) setSaveError(true);
+      else messageApi.error(t('somethingWentWrong'));
     } finally {
       setLoading(false);
     }
   };
+
+  const addressFields = {
+    remark: (
+      <FormField
+        name="remark"
+        label={t(isMobile ? 'pages.hosts.addressName' : 'pages.hosts.fields.remark')}
+        tooltip={t('pages.hosts.hints.remark')}
+        rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.remark) }}
+      >
+        <Input maxLength={256} placeholder={isMobile ? t('pages.hosts.addressNamePlaceholder') : undefined} />
+      </FormField>
+    ),
+    serverDescription: (
+      <FormField
+        name="serverDescription"
+        label={t('pages.hosts.fields.serverDescription')}
+        tooltip={t('pages.hosts.hints.serverDescription')}
+      >
+        <Input maxLength={64} />
+      </FormField>
+    ),
+    inboundIds: (
+      <FormField
+        name="inboundIds"
+        label={t('pages.hosts.fields.inbound')}
+        rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.inboundIds) }}
+      >
+        <FormSelect
+          mode="multiple"
+          presentation="sheet"
+          tagRender={selectTagRender}
+          options={inboundSelectOptions}
+          showSearch={{ optionFilterProp: 'label' }}
+          placeholder={t('pages.hosts.selectInbound')}
+        />
+      </FormField>
+    ),
+    hosts: (
+      <FormField
+        name="hosts"
+        label={t('pages.hosts.fields.address')}
+        tooltip={isMobile ? undefined : t('pages.hosts.hints.address')}
+        rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.hosts) }}
+      >
+        <FormSelect
+          mode="tags"
+          tagRender={selectTagRender}
+          options={hostOptions}
+          tokenSeparators={[',', ';', ' ']}
+          placeholder={isMobile ? t('pages.hosts.addressPlaceholder') : 'cdn.example.com, cdn2.example.com:443'}
+        />
+      </FormField>
+    ),
+    randomCount: hasCidr && (
+      <FormField name="randomCount" label={t('pages.hosts.fields.randomCount')}>
+        <InputNumber min={1} max={100} />
+      </FormField>
+    ),
+    port: (
+      <FormField
+        name="port"
+        label={t('pages.hosts.fields.port')}
+        tooltip={isMobile ? undefined : t('pages.hosts.hints.port')}
+        transform={isMobile ? { input: (value) => value || null, output: (value) => value ?? 0 } : undefined}
+        onAfterChange={(value) =>
+          methods.setValue(
+            'hosts',
+            withHostPort(methods.getValues('hosts') ?? [], Number(value) || 0),
+          )
+        }
+      >
+        <InputNumber min={0} max={65535} controls={!isMobile}
+          inputMode="numeric" placeholder={isMobile ? t('pages.hosts.inheritPort') : undefined} />
+      </FormField>
+    ),
+    tags: (
+      <FormField
+        name="tags"
+        label={t('pages.hosts.fields.tags')}
+        tooltip={t('pages.hosts.hints.tags')}
+      >
+        <FormSelect mode="tags" tagRender={selectTagRender} allowClear tokenSeparators={[',']} />
+      </FormField>
+    ),
+    nodeGuids: (
+      <FormField
+        name="nodeGuids"
+        label={t('pages.hosts.fields.nodeGuids')}
+        tooltip={t('pages.hosts.hints.nodeGuids')}
+      >
+        <FormSelect
+          mode="multiple"
+          tagRender={selectTagRender}
+          allowClear
+          options={nodeSelectOptions}
+          showSearch={{ optionFilterProp: 'label' }}
+        />
+      </FormField>
+    ),
+    enable: (
+      <FormField name="enable" label={t('pages.hosts.fields.enable')} valueProp="checked">
+        <Switch />
+      </FormField>
+    ),
+  };
+
+  const advancedItems = [
+    {
+      key: 'adv-general',
+      forceRender: true,
+      label: catTabLabel(
+        <SettingOutlined aria-hidden />,
+        t('pages.hosts.sections.general'),
+        isMobile,
+      ),
+      children: (
+        <>
+          <FormField name="hostHeader" label={t('pages.hosts.fields.hostHeader')}>
+            <Input />
+          </FormField>
+          <FormField name="path" label={t('pages.hosts.fields.path')}>
+            <Input />
+          </FormField>
+          <FormField
+            name="vlessRoute"
+            label={t('pages.hosts.fields.vlessRoute')}
+            tooltip={t('pages.hosts.hints.vlessRoute')}
+          >
+            <Input placeholder="443" />
+          </FormField>
+          <FormField
+            name="excludeFromSubTypes"
+            label={t('pages.hosts.fields.excludeFromSubTypes')}
+          >
+            <FormSelect
+              mode="multiple"
+              tagRender={selectTagRender}
+              allowClear
+              options={['raw', 'json', 'clash'].map((v) => ({
+                value: v,
+                label: v,
+              }))}
+            />
+          </FormField>
+        </>
+      ),
+    },
+    {
+      key: 'adv-mux',
+      forceRender: true,
+      label: catTabLabel(
+        <PartitionOutlined aria-hidden />,
+        t('pages.hosts.fields.muxParams'),
+        isMobile,
+      ),
+      children: (
+        <Form.Item noStyle>
+          <Controller
+            control={methods.control}
+            name="muxParams"
+            render={({ field }) => (
+              <HostMuxForm value={field.value} onChange={field.onChange} />
+            )}
+          />
+        </Form.Item>
+      ),
+    },
+    {
+      key: 'adv-sockopt',
+      forceRender: true,
+      label: catTabLabel(
+        <DeploymentUnitOutlined aria-hidden />,
+        t('pages.hosts.fields.sockoptParams'),
+        isMobile,
+      ),
+      children: (
+        <Form.Item noStyle>
+          <Controller
+            control={methods.control}
+            name="sockoptParams"
+            render={({ field }) => (
+              <HostSockoptForm value={field.value} onChange={field.onChange} />
+            )}
+          />
+        </Form.Item>
+      ),
+    },
+    {
+      key: 'adv-finalmask',
+      forceRender: true,
+      label: catTabLabel(
+        <RocketOutlined aria-hidden />,
+        t('pages.hosts.fields.finalMask'),
+        isMobile,
+      ),
+      children: (
+        <Form.Item noStyle>
+          <Controller
+            control={methods.control}
+            name="finalMask"
+            render={({ field }) => (
+              <HostFinalMaskForm value={field.value} onChange={field.onChange} />
+            )}
+          />
+        </Form.Item>
+      ),
+    },
+  ];
 
   const sections = [
     {
@@ -248,89 +461,15 @@ export default function HostFormModal({
       ),
       children: (
         <>
-          <FormField
-            name="remark"
-            label={t('pages.hosts.fields.remark')}
-            tooltip={t('pages.hosts.hints.remark')}
-            rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.remark) }}
-          >
-            <Input maxLength={256} />
-          </FormField>
-          <FormField
-            name="serverDescription"
-            label={t('pages.hosts.fields.serverDescription')}
-            tooltip={t('pages.hosts.hints.serverDescription')}
-          >
-            <Input maxLength={64} />
-          </FormField>
-          <FormField
-            name="inboundIds"
-            label={t('pages.hosts.fields.inbound')}
-            rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.inboundIds) }}
-          >
-            <FormSelect
-              mode="multiple"
-              tagRender={selectTagRender}
-              options={inboundSelectOptions}
-              showSearch={{ optionFilterProp: 'label' }}
-              placeholder={t('pages.hosts.selectInbound')}
-            />
-          </FormField>
-          <FormField
-            name="hosts"
-            label={t('pages.hosts.fields.address')}
-            tooltip={t('pages.hosts.hints.address')}
-            rules={{ validate: rhfZodValidate(BulkAddHostSchema.shape.hosts) }}
-          >
-            <FormSelect
-              mode="tags"
-              tagRender={selectTagRender}
-              options={hostOptions}
-              tokenSeparators={[',', ';', ' ']}
-              placeholder="cdn.example.com, cdn2.example.com:443"
-            />
-          </FormField>
-          {hasCidr && (
-            <FormField name="randomCount" label={t('pages.hosts.fields.randomCount')}>
-              <InputNumber min={1} max={100} style={{ width: '100%' }} />
-            </FormField>
-          )}
-          <FormField
-            name="port"
-            label={t('pages.hosts.fields.port')}
-            tooltip={t('pages.hosts.hints.port')}
-            onAfterChange={(value) =>
-              methods.setValue(
-                'hosts',
-                withHostPort(methods.getValues('hosts') ?? [], Number(value) || 0),
-              )
-            }
-          >
-            <InputNumber min={0} max={65535} />
-          </FormField>
-          <FormField
-            name="tags"
-            label={t('pages.hosts.fields.tags')}
-            tooltip={t('pages.hosts.hints.tags')}
-          >
-            <FormSelect mode="tags" tagRender={selectTagRender} allowClear tokenSeparators={[',']} />
-          </FormField>
-          <FormField
-            name="nodeGuids"
-            label={t('pages.hosts.fields.nodeGuids')}
-            tooltip={t('pages.hosts.hints.nodeGuids')}
-          >
-            <FormSelect
-              mode="multiple"
-              tagRender={selectTagRender}
-              allowClear
-              options={nodeSelectOptions}
-              showSearch={{ optionFilterProp: 'label' }}
-            />
-          </FormField>
-          <FormField name="enable" label={t('pages.hosts.fields.enable')} valueProp="checked">
-            <Switch />
-          </FormField>
+          {addressFields.remark}
+          {addressFields.serverDescription}
+          {addressFields.inboundIds}
+          {addressFields.hosts}
+          {addressFields.randomCount}
+          {addressFields.port}
+          {addressFields.tags}
+          {addressFields.nodeGuids}
+          {addressFields.enable}
         </>
       ),
     },
@@ -475,113 +614,17 @@ export default function HostFormModal({
         t('pages.hosts.sections.advanced'),
         isMobile,
       ),
-      children: (
-        <Tabs
-          size="small"
-          defaultActiveKey="adv-general"
-          items={[
-            {
-              key: 'adv-general',
-              forceRender: true,
-              label: catTabLabel(
-                <SettingOutlined aria-hidden />,
-                t('pages.hosts.sections.general'),
-                isMobile,
-              ),
-              children: (
-                <>
-                  <FormField name="hostHeader" label={t('pages.hosts.fields.hostHeader')}>
-                    <Input />
-                  </FormField>
-                  <FormField name="path" label={t('pages.hosts.fields.path')}>
-                    <Input />
-                  </FormField>
-                  <FormField
-                    name="vlessRoute"
-                    label={t('pages.hosts.fields.vlessRoute')}
-                    tooltip={t('pages.hosts.hints.vlessRoute')}
-                  >
-                    <Input placeholder="443" />
-                  </FormField>
-                  <FormField
-                    name="excludeFromSubTypes"
-                    label={t('pages.hosts.fields.excludeFromSubTypes')}
-                  >
-                    <FormSelect
-                      mode="multiple"
-                      tagRender={selectTagRender}
-                      allowClear
-                      options={['raw', 'json', 'clash'].map((v) => ({
-                        value: v,
-                        label: v,
-                      }))}
-                    />
-                  </FormField>
-                </>
-              ),
-            },
-            {
-              key: 'adv-mux',
-              forceRender: true,
-              label: catTabLabel(
-                <PartitionOutlined aria-hidden />,
-                t('pages.hosts.fields.muxParams'),
-                isMobile,
-              ),
-              children: (
-                <Form.Item noStyle>
-                  <Controller
-                    control={methods.control}
-                    name="muxParams"
-                    render={({ field }) => (
-                      <HostMuxForm value={field.value} onChange={field.onChange} />
-                    )}
-                  />
-                </Form.Item>
-              ),
-            },
-            {
-              key: 'adv-sockopt',
-              forceRender: true,
-              label: catTabLabel(
-                <DeploymentUnitOutlined aria-hidden />,
-                t('pages.hosts.fields.sockoptParams'),
-                isMobile,
-              ),
-              children: (
-                <Form.Item noStyle>
-                  <Controller
-                    control={methods.control}
-                    name="sockoptParams"
-                    render={({ field }) => (
-                      <HostSockoptForm value={field.value} onChange={field.onChange} />
-                    )}
-                  />
-                </Form.Item>
-              ),
-            },
-            {
-              key: 'adv-finalmask',
-              forceRender: true,
-              label: catTabLabel(
-                <RocketOutlined aria-hidden />,
-                t('pages.hosts.fields.finalMask'),
-                isMobile,
-              ),
-              children: (
-                <Form.Item noStyle>
-                  <Controller
-                    control={methods.control}
-                    name="finalMask"
-                    render={({ field }) => (
-                      <HostFinalMaskForm value={field.value} onChange={field.onChange} />
-                    )}
-                  />
-                </Form.Item>
-              ),
-            },
-          ]}
-        />
+      children: isMobile ? (
+        <div className="vela-host-address-suboptions">
+          {advancedItems.map(({ key, label, children }) => (
+            <details key={key} name="vela-address-advanced">
+              <summary>{label}</summary>
+              {children}
+            </details>
+          ))}
+        </div>
+      ) : (
+        <Tabs size="small" defaultActiveKey="adv-general" items={advancedItems} />
       ),
     },
     {
@@ -622,7 +665,16 @@ export default function HostFormModal({
       ),
     },
   ];
-  const submitHost = methods.handleSubmit(onFinish);
+  const submitHost = methods.handleSubmit(onFinish, () => {
+    requestAnimationFrame(() => {
+      const invalid = optionsRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (!invalid) return;
+      for (const group of optionsRef.current?.querySelectorAll('details') ?? []) {
+        if (group.contains(invalid)) group.open = true;
+      }
+      invalid.focus();
+    });
+  });
   const title = t(mode === 'add' ? 'pages.hosts.addHost' : 'pages.hosts.editHost');
   if (isMobile) {
     return (
@@ -633,23 +685,51 @@ export default function HostFormModal({
           title={title}
           onClose={() => onOpenChange(false)}
           closeDisabled={loading}
-          afterClose={() => setMobileSection('basic')}
-          activeKey={mobileSection}
-          onSectionChange={setMobileSection}
-          sections={sections.map(({ children, ...section }) => ({
-            ...section,
-            children: (
-              <Form layout="vertical" colon={false}>
-                {children}
-              </Form>
-            ),
-          }))}
+          className="vela-host-address-editor"
+          sections={[
+            {
+              key: 'address',
+              label: t('pages.hosts.addressFields'),
+              children: (
+                <Form layout="vertical" colon={false} disabled={loading}>
+                  {addressFields.inboundIds}
+                  {addressFields.hosts}
+                  {addressFields.randomCount}
+                  {addressFields.port}
+                  {addressFields.remark}
+                  {addressFields.enable}
+                  {saveError && <p className="vela-host-address-message" role="status">{t('pages.hosts.saveAddressError')}</p>}
+                </Form>
+              ),
+            },
+            {
+              key: 'options',
+              label: t('pages.hosts.addressOptions'),
+              children: (
+                <div ref={optionsRef} className="vela-host-address-options">
+                  <details name="vela-address-options">
+                    <summary>{t('pages.hosts.sections.general')}</summary>
+                    <Form layout="vertical" colon={false} disabled={loading}>
+                      {addressFields.serverDescription}
+                      {addressFields.tags}
+                      {addressFields.nodeGuids}
+                    </Form>
+                  </details>
+                  {sections.slice(1).map(({ key, label, children }) => (
+                    <details key={key} name="vela-address-options">
+                      <summary>{label}</summary>
+                      <Form layout="vertical" colon={false} disabled={loading}>{children}</Form>
+                    </details>
+                  ))}
+                </div>
+              ),
+            },
+          ]}
           footer={
-            <div className="vela-dialog-actions">
-              <Button type="primary" loading={loading} onClick={submitHost}>
-                {t('save')}
-              </Button>
-            </div>
+            <button type="button" disabled={loading}
+              aria-busy={loading || undefined} onClick={submitHost}>
+              {t('save')}
+            </button>
           }
         />
       </FormProvider>

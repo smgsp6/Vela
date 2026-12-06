@@ -9,8 +9,6 @@ import { onNumber } from '@/utils/onNumber';
 import type { AllSetting } from '@/models/setting';
 import { DefaultSettingTag, SettingListItem } from '@/components/ui';
 import { EmailNotifications } from '@/components/ui/notifications/EmailNotifications';
-import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { catTabLabel } from './catTabLabel';
 import SecretInput from './SecretInput';
 
 interface EmailTabProps {
@@ -26,7 +24,6 @@ interface SmtpTestResult {
 
 export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
   const { t } = useTranslation();
-  const { isMobile } = useMediaQuery();
   const [testLoading, setTestLoading] = useState(false);
   const [testResult, setTestResult] = useState<SmtpTestResult | null>(null);
 
@@ -58,11 +55,8 @@ export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
       items={[
         {
           key: '1',
-          label: catTabLabel(
-            <SettingOutlined aria-hidden />,
-            t('pages.settings.smtpSettings'),
-            isMobile,
-          ),
+          icon: <SettingOutlined aria-hidden />,
+          label: t('pages.settings.smtpSettings'),
           children: (
             <>
               <SettingListItem
@@ -219,11 +213,8 @@ export default function EmailTab({ allSetting, updateSetting }: EmailTabProps) {
         },
         {
           key: '2',
-          label: catTabLabel(
-            <MailOutlined aria-hidden />,
-            t('pages.settings.emailNotifications'),
-            isMobile,
-          ),
+          icon: <MailOutlined aria-hidden />,
+          label: t('pages.settings.emailNotifications'),
           children: (
             <>
               <SettingListItem

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { LeftOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +26,7 @@ interface MobilePanelSurfaceProps {
   scrollKey?: string;
   id?: string;
   backPriority?: number;
+  backLabel?: string;
   nestedPage?: boolean;
   telegramBack?: boolean;
   bottomBack?: boolean;
@@ -45,6 +46,7 @@ export default function MobilePanelSurface({
   scrollKey,
   id,
   backPriority = mode === 'screen' ? 1 : 2,
+  backLabel,
   nestedPage = false,
   telegramBack = true,
   bottomBack = false,
@@ -56,10 +58,12 @@ export default function MobilePanelSurface({
   const confirmation = mode === 'confirm';
   const nestedHost = !confirmation && nestedPage && !inlinePage ? pageHost : null;
   const page = !confirmation && (inlinePage || !!nestedHost);
+  const panelChrome = mode === 'screen' && bottomBack && !page;
   const headingId = useId();
   const descriptionId = confirmation && children != null ? `${headingId}-description` : undefined;
   const pane = useRef<HTMLElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  const scrollPositions = useRef(new Map<string, number>());
 
   function dismissKeyboard() {
     if (!dismissMobileKeyboard()) return false;
@@ -137,9 +141,15 @@ export default function MobilePanelSurface({
     return registerTelegramBackAction(() => closeFromTelegram(), backPriority);
   }, [visible, isClosable, backPriority, page, telegramBack]);
 
-  useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = 0;
-  }, [scrollKey]);
+  useLayoutEffect(() => {
+    const scroller = scroll.current;
+    if (!scroller || !scrollKey || !visible) return;
+    const positions = scrollPositions.current;
+    scroller.scrollTop = positions.get(scrollKey) ?? 0;
+    const remember = () => positions.set(scrollKey, scroller.scrollTop);
+    scroller.addEventListener('scroll', remember, { passive: true });
+    return () => scroller.removeEventListener('scroll', remember);
+  }, [scrollKey, visible]);
 
   const surface = (
     <MobilePanelPageContext value={false}>
@@ -148,6 +158,8 @@ export default function MobilePanelSurface({
           className={[page ? 'vela-mobile-panel-page' : 'vela-mobile-panel-layer', className].filter(Boolean).join(' ')}
           data-mode={page ? 'page' : mode}
           data-bottom-back={showFooterBack || undefined}
+          data-panel-chrome={panelChrome || undefined}
+          data-panel-navigation={Boolean(navigation) || undefined}
           hidden={!visible}
           style={{ zIndex }}
         >
@@ -180,12 +192,12 @@ export default function MobilePanelSurface({
               }
             }}
           >
-            <header className="vela-mobile-panel-heading">
+            <header className={panelChrome ? 'vela-mobile-panel-heading vela-panel-title-chrome' : 'vela-mobile-panel-heading'}>
               {onClose && !page && !confirmation && !bottomBack && (
                 <button
                   type="button"
                   className="vela-mobile-panel-back"
-                  aria-label={t('close')}
+                  aria-label={backLabel ?? t('close')}
                   disabled={closeDisabled}
                   onMouseDown={(event) => {
                     if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
@@ -193,6 +205,7 @@ export default function MobilePanelSurface({
                   onClick={close}
                 >
                   <LeftOutlined aria-hidden />
+                  {backLabel}
                 </button>
               )}
               <h1 id={headingId}>{title}</h1>
@@ -208,41 +221,28 @@ export default function MobilePanelSurface({
               )}
             </header>
             {navigation}
+            {mode === 'screen' && <div className="vela-panel-pull-slot" />}
             <div id={descriptionId} ref={scroll} className="vela-mobile-panel-scroll">
               {children}
             </div>
             {(footer || showFooterBack) && (
-              <footer className={page ? 'vela-mobile-panel-footer vela-mobile-bottom-bar' : 'vela-mobile-panel-footer'}
+              <footer className={['vela-mobile-panel-footer', (page || panelChrome) && 'vela-mobile-bottom-bar',
+                bottomBack && 'vela-management-footer-bar'].filter(Boolean).join(' ')}
                 onPointerDown={(event) => {
                   if (document.documentElement.hasAttribute('data-vela-keyboard') &&
                       event.target instanceof Element && event.target.closest('button')) event.preventDefault();
                 }}>
-                {bottomBack ? (
-                  <div className="vela-management-footer-bar">
-                    <button type="button" className="vela-mobile-panel-back" disabled={!isClosable || closeDisabled} onClick={close}>
-                      <LeftOutlined aria-hidden />
-                      {t('appearance.back', { defaultValue: 'Back' })}
-                    </button>
-                    {footer}
-                  </div>
-                ) : (
-                  <>
-                    {showFooterBack && (
-                      <button
-                        type="button"
-                        className="vela-mobile-panel-back"
-                        onMouseDown={(event) => {
-                          if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
-                        }}
-                        onClick={close}
-                      >
-                        <LeftOutlined aria-hidden />
-                        {t('appearance.back', { defaultValue: 'Back' })}
-                      </button>
-                    )}
-                    {footer}
-                  </>
+                {showFooterBack && (
+                  <button type="button" className="vela-mobile-panel-back" disabled={!isClosable || closeDisabled}
+                    onMouseDown={(event) => {
+                      if (document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
+                    }}
+                    onClick={close}>
+                    <LeftOutlined aria-hidden />
+                    {t('appearance.back', { defaultValue: 'Back' })}
+                  </button>
                 )}
+                {footer}
               </footer>
             )}
           </section>

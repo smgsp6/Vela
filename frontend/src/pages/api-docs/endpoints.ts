@@ -201,7 +201,7 @@ export const sections: readonly Section[] = [
     id: 'authentication',
     title: 'Authentication',
     description:
-      'Two authentication modes are supported. UI sessions use a cookie issued after Telegram administrator verification. Programmatic clients (bots, scripts, remote panels) authenticate with a Bearer token taken from Settings → Security → API Token. Both work for every endpoint under /panel/api/*.',
+      'UI sessions use a cookie issued after Telegram administrator verification. Programmatic clients use a Bearer token from Settings → Security → API Token. Session-only endpoints reject Bearer tokens.',
     endpoints: [
       {
         method: 'POST',
@@ -228,6 +228,64 @@ export const sections: readonly Section[] = [
         summary:
           'Mint a CSRF token for the current session. The SPA replays it in the X-CSRF-Token header on unsafe requests. Bearer-token callers can skip this — the middleware short-circuits CSRF for authenticated API requests.',
         response: '{\n  "success": true,\n  "obj": "csrf-token-string"\n}',
+      },
+    ],
+  },
+
+  {
+    id: 'vela-notifications',
+    title: 'Vela notifications',
+    description: 'Notification preferences and inbox for the signed-in administrator. Session authentication is required.',
+    endpoints: [
+      {
+        method: 'GET',
+        path: '/panel/api/vela-notifications/preferences',
+        summary: 'Read inbox and Telegram notification preferences.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vela-notifications/preferences',
+        summary: 'Save inbox and Telegram notification preferences.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/vela-notifications/inbox',
+        summary: 'List visible notifications and their unread count.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/vela-notifications/inbox/:id',
+        summary: 'Read a notification by ID.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vela-notifications/inbox/:id/read',
+        summary: 'Mark one notification as read.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vela-notifications/inbox/read-all',
+        summary: 'Mark inbox items through the supplied ID as read.',
+        params: [{ name: 'through', in: 'query', type: 'integer' }],
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vela-notifications/inbox/:id/delete',
+        summary: 'Remove one item from the current inbox.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/vela-notifications/inbox/delete-all',
+        summary: 'Remove inbox items through the supplied ID from the current inbox.',
+        params: [{ name: 'through', in: 'query', type: 'integer' }],
+        security: [{ cookieAuth: [] }],
       },
     ],
   },
@@ -272,6 +330,15 @@ export const sections: readonly Section[] = [
       {
         method: 'GET',
         path: '/panel/api/inbounds/allLinks',
+        params: [
+          {
+            name: 'server',
+            in: 'query',
+            type: 'integer',
+            optional: true,
+            desc: 'Server ID. Use 0 for the local server, or omit it for all servers.',
+          },
+        ],
         responseObjectSchema: { type: 'array', nullable: true, items: { type: 'string' } },
         summary:
           'Return every protocol URL (vless://, vmess://, trojan://, ss://, hysteria://, mtproto) across all inbounds and all of their clients. Links are rendered through the subscription engine, so the configured remark template (name-only display part) is applied per client — the same output the client info/QR pages use. Protocols without a URL form (socks, http, mixed, wireguard, dokodemo, tunnel) contribute nothing. Used by the panel’s "Export all inbound links" action.',
@@ -435,6 +502,48 @@ export const sections: readonly Section[] = [
         summary:
           'Real-time machine snapshot: CPU, memory, swap, disk, network IO, load averages, open connections, Xray state. Cached and refreshed every 2 seconds in the background.',
         responseSchema: 'Status',
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/server/velaClock',
+        summary: 'Read VPS time, timezone, NTP and Vela startup status.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/server/velaClock',
+        summary: 'Enable automatic time synchronization or change the system time zone.',
+        body: '{ "action": "set_timezone", "timezone": "Asia/Shanghai" }',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/server/velaNetworkQuota',
+        summary: 'Read the network traffic ledger, quota and inbound pause state for this VPS or a registered node.',
+        params: [{ name: 'nodeId', in: 'query', type: 'integer', optional: true,
+          desc: 'Registered node ID. Forwarding requires a panel session. A node-admin token can access the receiving VPS directly over TLS.' }],
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/server/velaNetworkQuota',
+        summary: 'Configure the selected VPS quota, reset its usage, or resume its inbounds.',
+        params: [{ name: 'nodeId', in: 'query', type: 'integer', optional: true,
+          desc: 'Registered node ID. Forwarding requires a panel session. A node-admin token can access the receiving VPS directly over TLS.' }],
+        body: '{ "action": "configure", "settings": { "enabled": true, "limit": 1000000000000, "resetDay": 1, "resetTime": "00:00" } }',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+      },
+      {
+        method: 'GET',
+        path: '/panel/api/server/velaBbr',
+        summary: 'Read the local BBR setting.',
+        security: [{ cookieAuth: [] }],
+      },
+      {
+        method: 'POST',
+        path: '/panel/api/server/velaBbr',
+        summary: 'Enable BBR on this VPS.',
+        security: [{ cookieAuth: [] }],
       },
       {
         method: 'GET',
@@ -2244,20 +2353,6 @@ export const sections: readonly Section[] = [
           'Check a target from this server and through a real REALITY connection; feasible is false with a reason when either fails.',
         body: '{\n  "target": "www.example.com:443"\n}',
         responseSchema: 'RealityScanResult',
-      },
-    ],
-  },
-
-  {
-    id: 'backup',
-    title: 'Backup',
-    description: 'Operations that interact with the configured Telegram bot.',
-    endpoints: [
-      {
-        method: 'POST',
-        path: '/panel/api/backuptotgbot',
-        summary:
-          'Send a fresh DB backup to every Telegram chat configured as an admin recipient. No body, no params.',
       },
     ],
   },

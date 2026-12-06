@@ -1,3 +1,4 @@
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 import type { ReactNode } from 'react';
 import {
   ApiOutlined,
@@ -11,7 +12,6 @@ import { useTranslation } from 'react-i18next';
 import {
   ClientMobileEntry,
   ClientMobileGroup,
-  ClientMobileTraffic,
   ClientMobileValue,
 } from '@/components/clients/ClientMobileCards';
 import { QrPanel } from '@/pages/inbounds/qr';
@@ -40,6 +40,7 @@ export interface ClientMobileSubscription {
 interface ClientMobileProfileProps {
   client: ClientRecord;
   online: boolean;
+  speed?: { down: number; up: number };
   section: string | null;
   qrKey: string | null;
   onSection: (section: string) => void;
@@ -61,6 +62,7 @@ interface ClientMobileProfileProps {
 export default function ClientMobileProfile({
   client,
   online,
+  speed,
   section,
   qrKey,
   onSection,
@@ -263,7 +265,8 @@ export default function ClientMobileProfile({
   }
 
   const used = (traffic?.down ?? 0) + (traffic?.up ?? 0);
-  const quota = (client.totalGB ?? 0) > 0 ? SizeFormatter.sizeFormat(client.totalGB ?? 0) : '∞';
+  const total = client.totalGB ?? 0;
+  const quota = total > 0 ? SizeFormatter.sizeFormat(total) : t('subscription.unlimited');
   return (
     <div className="vela-client-mobile-stack" data-client-profile="overview">
       <ClientMobileGroup>
@@ -283,9 +286,13 @@ export default function ClientMobileProfile({
         </ClientMobileValue>
       </ClientMobileGroup>
       <ClientMobileGroup title={t('pages.inbounds.traffic')}>
-        <ClientMobileTraffic download={traffic?.down ?? 0} upload={traffic?.up ?? 0} />
-        <ClientMobileValue label={t('pages.inbounds.traffic')}>
-          {SizeFormatter.sizeFormat(used)} / {quota}
+        <TrafficBreakdown download={traffic?.down ?? 0} upload={traffic?.up ?? 0}
+          speed={client.enable && online ? speed ?? { down: 0, up: 0 } : undefined} />
+        <ClientMobileValue label={t('pages.clients.trafficUsedDetail')}>
+          {SizeFormatter.sizeFormat(used)}
+        </ClientMobileValue>
+        <ClientMobileValue label={t('pages.clients.fieldDataLimit')}>
+          {quota}
         </ClientMobileValue>
         <ClientMobileValue label={t('remained')}>
           {remaining < 0 ? '∞' : SizeFormatter.sizeFormat(remaining)}

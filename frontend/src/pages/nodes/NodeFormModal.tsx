@@ -1,18 +1,16 @@
 import FormSelect from '@/components/form/FormSelect';
-import { Fragment } from 'react';
-import MobileEditor from '@/components/form/MobileEditor';
+import { useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { CheckCircleOutlined, DownOutlined, ExclamationCircleOutlined, InfoCircleOutlined, LoadingOutlined } from '@ant-design/icons';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  Alert,
   Button,
-  Col,
+  ConfigProvider,
   Form,
   Input,
   InputNumber,
   Modal,
-  Row,
   Switch,
   message,
 } from 'antd';
@@ -24,12 +22,14 @@ import type { Msg } from '@/utils';
 import { NodeFormSchema, type NodeFormValues, type ProbeResult } from '@/schemas/node';
 import { FormField, rhfZodValidate } from '@/components/form/rhf';
 import { useOutboundTagGroups } from '@/api/queries/useOutboundTags';
+import '@/components/form/MobileEditor.css';
 import './NodeFormModal.css';
 
 type Mode = 'add' | 'edit';
 
 interface NodeFormModalProps {
   open: boolean;
+  title?: string;
   mode: Mode;
   node: NodeRecord | null;
   testConnection: (payload: Partial<NodeRecord>) => Promise<Msg<ProbeResult>>;
@@ -39,14 +39,15 @@ interface NodeFormModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-function defaultValues(): NodeFormValues {
+type NodeFormDraft = Omit<NodeFormValues, 'port'> & { port?: number };
+
+function defaultValues(): NodeFormDraft {
   return {
     id: 0,
     name: '',
     remark: '',
     scheme: 'https',
     address: '',
-    port: 2053,
     basePath: '/',
     apiToken: '',
     hasStoredToken: false,
@@ -62,6 +63,7 @@ function defaultValues(): NodeFormValues {
 
 export default function NodeFormModal({
   open,
+  title: customTitle,
   mode,
   node,
   testConnection,
@@ -76,12 +78,18 @@ export default function NodeFormModal({
   const [messageApi, messageContextHolder] = message.useMessage();
 
   const [submitting, setSubmitting] = useState(false);
+  const [endpointDetailsOpen, setEndpointDetailsOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [fetchingPin, setFetchingPin] = useState(false);
   const [fetchingInbounds, setFetchingInbounds] = useState(false);
   const [inboundOptions, setInboundOptions] = useState<RemoteInboundOption[]>([]);
   const [testResult, setTestResult] = useState<ProbeResult | null>(null);
+  const [saveError, setSaveError] = useState(false);
+  const resultRef = useRef<HTMLDivElement>(null);
+  const httpWarningRef = useRef<HTMLParagraphElement>(null);
   const scheme = useWatch({ control: methods.control, name: 'scheme' }) ?? 'https';
+  const port = useWatch({ control: methods.control, name: 'port' });
+  const basePath = useWatch({ control: methods.control, name: 'basePath' });
   const tlsVerifyMode = useWatch({ control: methods.control, name: 'tlsVerifyMode' }) ?? 'verify';
   const inboundSyncMode = useWatch({ control: methods.control, name: 'inboundSyncMode' }) ?? 'all';
   const { data: outboundGroups } = useOutboundTagGroups({ excludeBlackhole: true });
@@ -115,13 +123,14 @@ export default function NodeFormModal({
   } else if (!synced || synced.mode !== mode || synced.node !== (node ?? null)) {
     setSynced({ mode, node: node ?? null });
     const base = defaultValues();
-    const next: NodeFormValues =
+    const next: NodeFormDraft =
       mode === 'edit' && node
         ? {
             ...base,
             ...(node as unknown as Partial<NodeFormValues>),
             id: node.id,
             scheme: (node.scheme as 'http' | 'https') || base.scheme,
+            port: node.port ?? 2053,
             inboundSyncMode: (node.inboundSyncMode as 'all' | 'selected') || base.inboundSyncMode,
             inboundTags: node.inboundTags ?? [],
             apiToken: '',
@@ -132,11 +141,13 @@ export default function NodeFormModal({
     methods.reset(next);
     setInboundOptions((next.inboundTags || []).map((tag) => ({ tag })));
     setTestResult(null);
+    setSaveError(false);
+    setEndpointDetailsOpen(false);
   }
 
   const title = useMemo(
-    () => (mode === 'edit' ? t('pages.nodes.editNode') : t('pages.nodes.addNode')),
-    [mode, t],
+    () => customTitle ?? (mode === 'edit' ? t('pages.nodes.editNode') : t('pages.nodes.addNode')),
+    [customTitle, mode, t],
   );
 
   const editingWithToken = mode === 'edit' && Boolean(node?.hasApiToken);
@@ -163,25 +174,92 @@ export default function NodeFormModal({
     return payload;
   }
 
+  function applyProtocol(value: unknown) {
+    const current = methods.getValues('tlsVerifyMode');
+    if (value === 'http') methods.setValue('tlsVerifyMode', 'skip');
+    else if (current === 'skip') methods.setValue('tlsVerifyMode', 'verify');
+  }
+
+  function applyEndpoint(text: string) {
+    const url = URL.canParse(text) ? new URL(text) : undefined;
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.port === '0') {
+      methods.setError('address', { message: 'pages.nodes.invalidEndpoint' }, { shouldFocus: true });
+      return false;
+    }
+    const protocol = url.protocol === 'https:' ? 'https' : 'http';
+    methods.clearErrors(['address', 'port']);
+    methods.setValue('scheme', protocol, { shouldDirty: true });
+    methods.setValue('address', url.hostname.replace(/^\[|\]$/g, ''), { shouldDirty: true });
+    methods.setValue('port', Number(url.port || (protocol === 'https' ? 443 : 80)), { shouldDirty: true });
+    methods.setValue('basePath', url.pathname, { shouldDirty: true });
+    applyProtocol(protocol);
+    return true;
+  }
+
+  function pasteAddress(event: ClipboardEvent<HTMLInputElement>) {
+    const text = event.clipboardData.getData('text').trim();
+    if (!/^https?:\/\//i.test(text)) return;
+    event.preventDefault();
+    applyEndpoint(text);
+  }
+
+  function prepareConnection() {
+    const address = methods.getValues('address').trim();
+    if (address.includes('://')) {
+      const previousScheme = methods.getValues('scheme');
+      if (!applyEndpoint(address)) return false;
+      if (previousScheme === 'https' && methods.getValues('scheme') === 'http') {
+        requestAnimationFrame(() => {
+          httpWarningRef.current?.focus({ preventScroll: true });
+          httpWarningRef.current?.scrollIntoView({ block: 'nearest' });
+        });
+        return false;
+      }
+    }
+    const targetPort = methods.getValues('port');
+    if (isMobile && (!Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535)) {
+      setEndpointDetailsOpen(true);
+    }
+    return true;
+  }
+
+  function validate(values: NodeFormValues) {
+    const result = NodeFormSchema.safeParse(values);
+    if (result.success) return result.data;
+    const issue = result.error.issues[0];
+    const field = issue?.path[0] as keyof NodeFormValues | undefined;
+    if (field) methods.setError(field, { message: issue.message }, { shouldFocus: true });
+    return null;
+  }
+
+  async function probe(values: NodeFormValues) {
+    try {
+      const response = await testConnection(buildPayload(values));
+      return response?.success && response.obj
+        ? response.obj
+        : { status: 'offline', error: response?.msg };
+    } catch {
+      return { status: 'offline' };
+    }
+  }
+
   async function onTest() {
-    if (!(await methods.trigger(['name', 'address', 'port']))) return;
+    if (testing || submitting || !prepareConnection() || !(await methods.trigger(['name', 'address', 'port']))) return;
+    const values = validate(methods.getValues());
+    if (!values) return;
     setTesting(true);
     setTestResult(null);
+    setSaveError(false);
     try {
-      const payload = buildPayload(methods.getValues());
-      const msg = await testConnection(payload);
-      if (msg?.success && msg.obj) {
-        setTestResult(msg.obj);
-      } else {
-        setTestResult({ status: 'offline', error: msg?.msg || 'unknown error' });
-      }
+      setTestResult(await probe(values));
+      if (isMobile) showResult();
     } finally {
       setTesting(false);
     }
   }
 
   async function onFetchPin() {
-    if (!(await methods.trigger(['name', 'address', 'port']))) return;
+    if (!prepareConnection() || !(await methods.trigger(['name', 'address', 'port']))) return;
     setFetchingPin(true);
     try {
       const payload = buildPayload(methods.getValues());
@@ -198,7 +276,7 @@ export default function NodeFormModal({
   }
 
   async function onFetchInbounds() {
-    if (!(await methods.trigger(['name', 'address', 'port', 'apiToken']))) return;
+    if (!prepareConnection() || !(await methods.trigger(['name', 'address', 'port', 'apiToken']))) return;
     setFetchingInbounds(true);
     try {
       const msg = await fetchInbounds(buildPayload(methods.getValues()));
@@ -213,28 +291,37 @@ export default function NodeFormModal({
     }
   }
 
+  function showResult() {
+    requestAnimationFrame(() => {
+      resultRef.current?.focus({ preventScroll: true });
+      resultRef.current?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
   async function onFinish(values: NodeFormValues) {
-    const result = NodeFormSchema.safeParse(values);
-    if (!result.success) {
-      messageApi.error(t(result.error.issues[0]?.message ?? 'pages.nodes.toasts.fillRequired'));
-      return;
-    }
+    if (submitting || testing) return;
+    const valid = validate(values);
+    if (!valid) return;
     setSubmitting(true);
+    setTestResult(null);
+    setSaveError(false);
     try {
-      const payload = buildPayload(result.data);
-      const test = await testConnection(payload);
-      const probe = test?.success ? test.obj : null;
-      if (!probe || probe.status !== 'online') {
-        setTestResult(
-          probe ?? { status: 'offline', error: test?.msg || t('pages.nodes.connectionFailed') },
-        );
+      const result = await probe(valid);
+      setTestResult(result);
+      if (result.status !== 'online') {
+        showResult();
         return;
       }
-      setTestResult(probe);
-      const msg = await save(payload);
-      if (msg?.success) {
+      const response = await save(buildPayload(valid));
+      if (response?.success) {
         onOpenChange(false);
+      } else {
+        setSaveError(true);
+        showResult();
       }
+    } catch {
+      setSaveError(true);
+      showResult();
     } finally {
       setSubmitting(false);
     }
@@ -244,293 +331,237 @@ export default function NodeFormModal({
     if (!submitting) onOpenChange(false);
   }
 
-  const sections = [
-    {
-      key: 'basic',
-      label: t('pages.xray.basicTemplate'),
-      children: (
+  const busy = testing || submitting;
+  const nameField = (
+    <FormField label={t('pages.nodes.name')} name="name"
+      rules={{ validate: rhfZodValidate(NodeFormSchema.shape.name) }}>
+      <Input placeholder={t(isMobile ? 'pages.nodes.deviceNamePlaceholder' : 'pages.nodes.namePlaceholder')} enterKeyHint="done" />
+    </FormField>
+  );
+  const addressField = (
+    <FormField label={t('pages.nodes.address')} name="address"
+      rules={{ validate: rhfZodValidate(NodeFormSchema.shape.address) }}
+      extra={!isMobile && mode === 'add' ? t('pages.nodes.pasteEndpointHint') : undefined}>
+      <Input placeholder={isMobile ? t('pages.nodes.endpointPlaceholder') : t('pages.nodes.addressPlaceholder')} onPaste={pasteAddress} inputMode="url" enterKeyHint="done"
+        autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+    </FormField>
+  );
+  const endpointFields = (
+    <>
+      <div className="vela-node-form-pair">
+        <FormField label={t('pages.nodes.scheme')} name="scheme" onAfterChange={applyProtocol}>
+          <FormSelect options={[{ value: 'https', label: 'HTTPS' }, { value: 'http', label: 'HTTP' }]} />
+        </FormField>
+        <FormField label={t('pages.nodes.port')} name="port"
+          rules={{ required: 'pages.nodes.toasts.fillRequired', validate: rhfZodValidate(NodeFormSchema.shape.port) }}>
+          <InputNumber min={1} max={65535} inputMode="numeric" enterKeyHint="done" controls={false} />
+        </FormField>
+      </div>
+      <FormField label={t('pages.nodes.basePath')} name="basePath">
+        <Input placeholder="/" inputMode="url" enterKeyHint="done" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+      </FormField>
+    </>
+  );
+  const tokenField = (
+    <FormField label={t('pages.nodes.apiToken')} name="apiToken"
+      rules={{ validate: rhfZodValidate(NodeFormSchema.shape.apiToken) }}
+      extra={editingWithToken ? t('pages.nodes.apiTokenKeepHint') : undefined}>
+      <Input.Password autoComplete="off" placeholder={t(editingWithToken
+        ? 'pages.nodes.apiTokenKeepHint' : 'pages.nodes.nodeTokenPlaceholder')} />
+    </FormField>
+  );
+  const securityFields = (
+    <>
+      <FormField label={t('pages.nodes.allowPrivateAddress')} name="allowPrivateAddress" valueProp="checked"
+        tooltip={t('pages.nodes.allowPrivateAddressHint')}>
+        <Switch />
+      </FormField>
+      {scheme === 'https' && (
+        <FormField label={t('pages.nodes.tlsVerifyMode')} name="tlsVerifyMode" tooltip={t('pages.nodes.tlsVerifyModeHint')}>
+          <FormSelect presentation="sheet" options={[
+            { value: 'verify', label: t('pages.nodes.tlsVerify') },
+            { value: 'pin', label: t('pages.nodes.tlsPin') },
+            { value: 'mtls', label: t('pages.nodes.tlsMtls') },
+            { value: 'skip', label: t('pages.nodes.tlsSkip') },
+          ]} />
+        </FormField>
+      )}
+      {tlsVerifyMode === 'skip' && (
+        <p className="vela-node-form-note" data-tone="warning" role="status"
+          ref={scheme === 'http' ? httpWarningRef : undefined} tabIndex={scheme === 'http' ? -1 : undefined}>
+          <ExclamationCircleOutlined aria-hidden />
+          <span>{t(scheme === 'http' ? 'pages.nodes.httpWarning' : 'pages.nodes.tlsSkipWarning')}</span>
+        </p>
+      )}
+      {tlsVerifyMode === 'mtls' && (
+        <p className="vela-node-form-note" role="status">
+          <InfoCircleOutlined aria-hidden />
+          <span>{t('pages.nodes.mtlsFormHint')}</span>
+        </p>
+      )}
+      {tlsVerifyMode === 'pin' && (
         <>
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <FormField
-                label={t('pages.nodes.name')}
-                name="name"
-                rules={{ validate: rhfZodValidate(NodeFormSchema.shape.name) }}
-              >
-                <Input placeholder={t('pages.nodes.namePlaceholder')} />
-              </FormField>
-            </Col>
-            <Col xs={24} md={12}>
-              <FormField label={t('pages.nodes.remark')} name="remark">
-                <Input />
-              </FormField>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={6}>
-              <FormField
-                label={t('pages.nodes.scheme')}
-                name="scheme"
-                onAfterChange={(value) => {
-                  if (value === 'http') methods.setValue('tlsVerifyMode', 'skip');
-                }}
-              >
-                <FormSelect
-                  options={[
-                    { value: 'https', label: 'https' },
-                    { value: 'http', label: 'http' },
-                  ]}
-                />
-              </FormField>
-            </Col>
-            <Col xs={24} md={12}>
-              <FormField
-                label={t('pages.nodes.address')}
-                name="address"
-                rules={{ validate: rhfZodValidate(NodeFormSchema.shape.address) }}
-              >
-                <Input placeholder={t('pages.nodes.addressPlaceholder')} />
-              </FormField>
-            </Col>
-            <Col xs={24} md={6}>
-              <FormField
-                label={t('pages.nodes.port')}
-                name="port"
-                rules={{ validate: rhfZodValidate(NodeFormSchema.shape.port) }}
-              >
-                <InputNumber min={1} max={65535} style={{ width: '100%' }} />
-              </FormField>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <FormField label={t('pages.nodes.basePath')} name="basePath">
-                <Input placeholder="/" />
-              </FormField>
-            </Col>
-            <Col xs={24} md={12}>
-              <FormField label={t('pages.nodes.enable')} name="enable" valueProp="checked">
-                <Switch />
-              </FormField>
-            </Col>
-          </Row>
-        </>
-      ),
-    },
-    {
-      key: 'security',
-      label: t('pages.inbounds.securityTab'),
-      children: (
-        <>
-          <FormField
-            label={t('pages.nodes.allowPrivateAddress')}
-            name="allowPrivateAddress"
-            valueProp="checked"
-            tooltip={t('pages.nodes.allowPrivateAddressHint')}
-          >
-            <Switch />
+          <FormField label={t('pages.nodes.pinnedCert')} name="pinnedCertSha256"
+            extra={t('pages.nodes.pinCompareHint')}>
+            <Input placeholder={t('pages.nodes.pinnedCertPlaceholder')} enterKeyHint="done"
+              autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           </FormField>
-
-          <FormField
-            label={t('pages.nodes.tlsVerifyMode')}
-            name="tlsVerifyMode"
-            tooltip={t('pages.nodes.tlsVerifyModeHint')}
-          >
-            <FormSelect
-              disabled={scheme === 'http'}
-              options={[
-                { value: 'verify', label: t('pages.nodes.tlsVerify') },
-                { value: 'pin', label: t('pages.nodes.tlsPin') },
-                { value: 'skip', label: t('pages.nodes.tlsSkip') },
-                { value: 'mtls', label: t('pages.nodes.tlsMtls') },
-              ]}
-            />
-          </FormField>
-
-          {tlsVerifyMode === 'skip' && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 16 }}
-              title={t('pages.nodes.tlsSkipWarning')}
-            />
-          )}
-
-          {tlsVerifyMode === 'mtls' && (
-            <Alert
-              type="info"
-              showIcon
-              style={{ marginBottom: 16 }}
-              title={t('pages.nodes.mtlsFormHint')}
-            />
-          )}
-
-          {tlsVerifyMode === 'pin' && (
-            <FormField
-              label={t('pages.nodes.pinnedCert')}
-              name="pinnedCertSha256"
-              tooltip={t('pages.nodes.pinnedCertHint')}
-            >
-              <Input.Search
-                placeholder={t('pages.nodes.pinnedCertPlaceholder')}
-                enterButton={t('pages.nodes.fetchPin')}
-                loading={fetchingPin}
-                onSearch={onFetchPin}
-              />
-            </FormField>
-          )}
-
-          <FormField
-            label={t('pages.nodes.apiToken')}
-            name="apiToken"
-            rules={{ validate: rhfZodValidate(NodeFormSchema.shape.apiToken) }}
-            tooltip={t('pages.nodes.apiTokenHint')}
-            extra={editingWithToken ? t('pages.nodes.apiTokenKeepHint') : undefined}
-          >
-            <Input.Password
-              placeholder={
-                editingWithToken
-                  ? t('pages.nodes.apiTokenKeepHint')
-                  : t('pages.nodes.apiTokenPlaceholder')
-              }
-            />
-          </FormField>
-        </>
-      ),
-    },
-    {
-      key: 'connection',
-      label: t('pages.nodes.testConnection'),
-      children: (
-        <>
-          <FormField
-            label={t('pages.nodes.outboundTag')}
-            name="outboundTag"
-            tooltip={t('pages.nodes.outboundTagHint')}
-            transform={{ input: (v) => (v as string) || undefined }}
-          >
-            <FormSelect
-              allowClear
-              showSearch
-              placeholder={t('pages.nodes.outboundTagPlaceholder')}
-              options={outboundOptions}
-            />
-          </FormField>
-
-          <FormField
-            label={t('pages.nodes.inboundSyncMode')}
-            name="inboundSyncMode"
-            tooltip={t('pages.nodes.inboundSyncModeHint')}
-          >
-            <FormSelect
-              options={[
-                { value: 'all', label: t('pages.nodes.allInbounds') },
-                { value: 'selected', label: t('pages.nodes.selectedInbounds') },
-              ]}
-            />
-          </FormField>
-
-          {inboundSyncMode === 'selected' && (
-            <FormField
-              label={t('pages.nodes.inboundTags')}
-              name="inboundTags"
-              tooltip={t('pages.nodes.inboundTagsHint')}
-            >
-              <FormSelect
-                mode="multiple"
-                tagRender={selectTagRender}
-                allowClear
-                loading={fetchingInbounds}
-                placeholder={t('pages.nodes.inboundTagsPlaceholder')}
-                popupRender={(menu) => (
-                  <>
-                    <Button type="text" block loading={fetchingInbounds} onClick={onFetchInbounds}>
-                      {t('pages.nodes.loadInbounds')}
-                    </Button>
-                    {menu}
-                  </>
-                )}
-                options={inboundOptions.map((inbound) => ({
-                  value: inbound.tag,
-                  label: `${inbound.remark || inbound.tag}${inbound.protocol ? ` (${inbound.protocol}:${inbound.port || 0})` : ''}`,
-                }))}
-              />
-            </FormField>
-          )}
-
-          <div className="test-row">
-            <Button className="vela-form-action" type="default" loading={testing} onClick={onTest}>
-              {t('pages.nodes.testConnection')}
-            </Button>
-            {testResult && (
-              <div className="test-result">
-                {testResult.status === 'online' ? (
-                  <Alert
-                    type="success"
-                    showIcon
-                    title={t('pages.nodes.connectionOk', { ms: testResult.latencyMs })}
-                    description={
-                      testResult.xrayVersion ? `Xray ${testResult.xrayVersion}` : undefined
-                    }
-                  />
-                ) : (
-                  <Alert
-                    type="error"
-                    className={testResult.status === 'offline' ? 'vi-offline-alert' : undefined}
-                    showIcon
-                    title={t('pages.nodes.connectionFailed')}
-                    description={testResult.error}
-                  />
-                )}
-              </div>
-            )}
+          <div className="vela-node-form-action">
+            <Button type="text" loading={fetchingPin} onClick={onFetchPin}>{t('pages.nodes.fetchPin')}</Button>
           </div>
         </>
-      ),
-    },
-  ];
-  const saveNode = methods.handleSubmit(onFinish);
+      )}
+    </>
+  );
+  const testAction = (
+    <div className="vela-node-form-action">
+      <Button type="text" loading={testing} disabled={submitting} onClick={onTest}>
+        {t('pages.nodes.testConnection')}
+      </Button>
+    </div>
+  );
+  const connectionError = testResult?.error;
+  const connectionTimedOut = connectionError &&
+    /context deadline exceeded|\bi\/o timeout\b|client\.timeout exceeded|\bconnection timed out\b/i.test(connectionError);
+  const connectionResult = (testResult || saveError) && (
+    <div className="vela-node-form-note" data-tone={testResult?.status === 'online' && !saveError ? 'success' : 'warning'}
+      role="status" ref={resultRef} tabIndex={-1}>
+      {testResult?.status === 'online' && !saveError
+        ? <CheckCircleOutlined aria-hidden /> : <ExclamationCircleOutlined aria-hidden />}
+      <div>
+        <strong>{t(saveError ? 'pages.nodes.saveNodeFailed' : testResult?.status === 'online'
+          ? 'pages.nodes.connectionOk' : 'pages.nodes.connectionFailed', { ms: testResult?.latencyMs ?? 0 })}</strong>
+        {!saveError && connectionError && <small>{connectionTimedOut
+          ? t('pages.nodes.connectionTimeout') : connectionError}</small>}
+        {!saveError && testResult?.status === 'online' && testResult.xrayVersion && <small>Xray {testResult.xrayVersion}</small>}
+      </div>
+    </div>
+  );
+  const advancedFields = (
+    <>
+      <FormField label={t('pages.nodes.remark')} name="remark"><Input /></FormField>
+      <FormField label={t('pages.nodes.enable')} name="enable" valueProp="checked"><Switch /></FormField>
+      <FormField label={t('pages.nodes.outboundTag')} name="outboundTag" tooltip={t('pages.nodes.outboundTagHint')}
+        transform={{ input: (v) => (v as string) || undefined }}>
+        <FormSelect allowClear showSearch placeholder={t('pages.nodes.outboundTagPlaceholder')} options={outboundOptions} />
+      </FormField>
+      <FormField label={t('pages.nodes.inboundSyncMode')} name="inboundSyncMode" tooltip={t('pages.nodes.inboundSyncModeHint')}>
+        <FormSelect options={[
+          { value: 'all', label: t('pages.nodes.allInbounds') },
+          { value: 'selected', label: t('pages.nodes.selectedInbounds') },
+        ]} />
+      </FormField>
+      {inboundSyncMode === 'selected' && (
+        <>
+          <FormField label={t('pages.nodes.inboundTags')} name="inboundTags" tooltip={t('pages.nodes.inboundTagsHint')}>
+            <FormSelect mode="multiple" tagRender={selectTagRender} allowClear loading={fetchingInbounds}
+              placeholder={t('pages.nodes.inboundTagsPlaceholder')} options={inboundOptions.map((inbound) => ({
+                value: inbound.tag,
+                label: `${inbound.remark || inbound.tag}${inbound.protocol ? ` (${inbound.protocol}:${inbound.port || 0})` : ''}`,
+              }))} />
+          </FormField>
+          <div className="vela-node-form-action">
+            <Button type="text" loading={fetchingInbounds} onClick={onFetchInbounds}>{t('pages.nodes.loadInbounds')}</Button>
+          </div>
+        </>
+      )}
+    </>
+  );
+
+  const saveLabel = mode === 'add'
+    ? t(isMobile ? 'velaServers.addHost' : 'pages.nodes.connectAndSave')
+    : t('save');
+  function saveNode() {
+    if (!prepareConnection()) return;
+    void methods.handleSubmit(onFinish, ({ port: portError }) => {
+      if (isMobile && portError && !methods.getFieldState('name').invalid && !methods.getFieldState('address').invalid) {
+        requestAnimationFrame(() => methods.setFocus('port'));
+      }
+    })();
+  }
 
   return (
     <>
       {messageContextHolder}
       <FormProvider {...methods}>
-        {isMobile ? (
-          <MobileEditor
-            open={open}
-            closeDisabled={submitting}
+        {isMobile ? (open && (
+          <MobilePanelSurface
+            mode="screen"
+            bottomBack
             title={title}
+            className="vela-node-connect vela-mobile-editor vela-management-task vela-keyboard-stable-editor"
             onClose={close}
-            sections={sections.map(({ children, ...section }) => ({
-              ...section,
-              children: <Form layout="vertical">{children}</Form>,
-            }))}
+            closeDisabled={submitting}
             footer={
-              <div className="vela-dialog-actions">
-                <Button type="primary" loading={submitting} onClick={saveNode}>
-                  {t('save')}
-                </Button>
-              </div>
+              <button type="button" aria-busy={submitting || undefined} disabled={busy} onClick={saveNode}>
+                {submitting && <LoadingOutlined aria-hidden />}
+                {saveLabel}
+              </button>
             }
-          />
-        ) : (
+          >
+            <ConfigProvider getPopupContainer={(trigger) => trigger?.closest<HTMLElement>('.vela-mobile-panel-scroll') ?? document.body}>
+              <Form layout="vertical" disabled={busy}>
+                <section className="vela-mobile-editor-card vela-node-connect-card">
+                  <h2>{t('pages.nodes.connectionDetails')}</h2>
+                  {addressField}
+                  <details className="vela-node-connect-parameters" open={endpointDetailsOpen}
+                    onToggle={(event) => setEndpointDetailsOpen(event.currentTarget.open)}>
+                    <summary>
+                      <span>{t('pages.nodes.endpointOptions')}</span>
+                      {!endpointDetailsOpen && port > 0 && <bdi>{scheme.toUpperCase()} · {port}{basePath && basePath !== '/' ? ` ${basePath}` : ''}</bdi>}
+                      <DownOutlined aria-hidden />
+                    </summary>
+                    {endpointFields}
+                  </details>
+                  {nameField}
+                </section>
+                <section className="vela-mobile-editor-card vela-node-connect-card">
+                  <h2>{t('pages.nodes.connectionSecurity')}</h2>
+                  {securityFields}
+                  {tokenField}
+                </section>
+                <section className="vela-mobile-editor-card vela-node-connect-card">
+                  {testAction}
+                  <details>
+                    <summary>
+                      <span>{t('pages.xray.advancedTemplate')}</span>
+                      <DownOutlined aria-hidden />
+                    </summary>
+                    {advancedFields}
+                  </details>
+                </section>
+                {connectionResult && <div className="vela-node-connect-result">{connectionResult}</div>}
+              </Form>
+            </ConfigProvider>
+          </MobilePanelSurface>
+        )) : (
           <Modal
             open={open}
             title={title}
             confirmLoading={submitting}
-            okText={t('save')}
+            okText={saveLabel}
+            okButtonProps={{ disabled: busy }}
             cancelText={t('cancel')}
             mask={{ closable: false }}
             width="640px"
             onOk={saveNode}
             onCancel={close}
           >
-            <Form layout="vertical">
-              {sections.map((section) => (
-                <Fragment key={section.key}>{section.children}</Fragment>
-              ))}
+            <Form className="vela-node-desktop-editor" layout="vertical" disabled={busy}>
+              <h3>{t('pages.nodes.connectionDetails')}</h3>
+              {nameField}
+              {addressField}
+              {endpointFields}
+              <h3>{t('pages.nodes.connectionSecurity')}</h3>
+              {securityFields}
+              {tokenField}
+              <h3>{t('pages.nodes.connectionStatus')}</h3>
+              {testAction}
+              {connectionResult}
+              <details className="vela-node-form-advanced">
+                <summary>{t('pages.xray.advancedTemplate')}</summary>
+                {advancedFields}
+              </details>
             </Form>
           </Modal>
         )}

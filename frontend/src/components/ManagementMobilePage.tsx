@@ -10,20 +10,23 @@ import './ManagementMobilePage.css';
 export const ManagementPageActions = createContext<ReactNode>(null);
 
 export default function ManagementMobilePage({
-  title, backTo = '/more', actions, children,
+  title, heading = title, backTo = '/more', actions, initialScrollTop = 0, children,
 }: {
   title: string;
+  heading?: ReactNode;
   backTo?: string;
   actions?: ReactNode;
+  initialScrollTop?: number;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const page = useRef<HTMLElement>(null);
+  const scrollOnOpen = useRef(initialScrollTop);
 
   useLayoutEffect(() => {
-    page.current?.closest('.content-area')?.scrollTo(0, 0);
+    page.current?.closest('.content-area')?.scrollTo(0, scrollOnOpen.current);
   }, [location.hash]);
 
   function back() {
@@ -41,7 +44,7 @@ export default function ManagementMobilePage({
   return (
     <ManagementPageActions value={actions}>
       <section className="vela-managed-page" ref={page} aria-label={title}>
-        <header className="vela-managed-header"><h1>{title}</h1></header>
+        <header className="vela-managed-header"><h1>{heading}</h1></header>
         <div className="vela-managed-body">{children}</div>
         <footer className="vela-mobile-bottom-bar vela-managed-footer">
           <button type="button" className="vela-mobile-panel-back"

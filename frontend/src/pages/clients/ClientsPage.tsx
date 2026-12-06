@@ -65,10 +65,12 @@ import { activateOnKey } from '@/utils/a11y';
 
 import { useTheme } from '@/hooks/useTheme';
 import { formatInboundLabel } from '@/lib/inbounds/label';
+import ServerFlag, { serverIdentity } from '@/pages/servers/ServerFlag';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useClients } from '@/hooks/useClients';
 import { useNodesQuery } from '@/api/queries/useNodesQuery';
+import { TRAFFIC_POLL_INTERVAL_S } from '@/lib/traffic/poll-interval';
 import { useHostsQuery } from '@/api/queries/useHostsQuery';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import type {
@@ -373,6 +375,7 @@ export default function ClientsPage() {
   const taskState = location.state as {
     fromClients?: boolean;
     email?: string;
+    inboundId?: number;
     fromClientForm?: boolean;
     clientDetailOrigin?: string;
   } | null;
@@ -393,10 +396,10 @@ export default function ClientsPage() {
     }
   }, [selecting, taskVisible]);
 
-  const openClientTask = useCallback((next: ClientTask, email?: string) => {
-    if (!task) listScroll.current = listViewport.current?.scrollTop ?? null;
-    void navigate('/clients/actions/' + next, { state: { fromClients: true, email } });
-  }, [navigate, task]);
+  const openClientTask = useCallback((next: ClientTask, email?: string, inboundId?: number) => {
+    if (!taskVisible) listScroll.current = listViewport.current?.scrollTop ?? null;
+    void navigate('/clients/actions/' + next, { state: { fromClients: true, email, inboundId } });
+  }, [navigate, taskVisible]);
   const openDialog = useCallback((next: ClientTask, setOpen: (open: boolean) => void, email?: string) => {
     setOpen(true);
     if (isMobile) openClientTask(next, email);
@@ -425,6 +428,10 @@ export default function ClientsPage() {
     setQuery,
     inbounds,
     onlines,
+    onlineStatusLive,
+    onlineByGuid,
+    activeInboundsByGuid,
+    liveNodePresence,
     transitioning,
     fetched,
     fetchError,
@@ -469,7 +476,7 @@ export default function ClientsPage() {
 
   // Node list for the Nodes filter; the section only renders when the panel
   // actually manages nodes (#4997).
-  const { nodes } = useNodesQuery();
+  const { nodes } = useNodesQuery(onlineStatusLive ? false : TRAFFIC_POLL_INTERVAL_S * 1000);
   // Tunnel configs advertise these Hosts, so an empty list must mean "no hosts"
   // and not "not loaded yet" — the page gate waits for it.
   const {
@@ -658,6 +665,10 @@ export default function ClientsPage() {
     for (const c of clients) map.set(c.email, c);
     return map;
   }, [clients]);
+  const liveInfoTraffic = infoClient ? rowsByEmail.current.get(infoClient.email)?.traffic : undefined;
+  const currentInfoClient = useMemo(() => infoClient && liveInfoTraffic
+    ? { ...infoClient, traffic: { ...infoClient.traffic, ...liveInfoTraffic } }
+    : infoClient, [infoClient, liveInfoTraffic]);
 
   const onlineSet = useMemo(() => new Set(onlines || []), [onlines]);
   const inboundsById = useMemo(() => {
@@ -665,6 +676,8 @@ export default function ClientsPage() {
     for (const ib of inbounds) out[ib.id] = ib;
     return out;
   }, [inbounds]);
+  const nodeById = useMemo(() => new Map(nodes.filter((node) => !node.transitive).map((node) => [node.id, node])), [nodes]);
+  const childByGuid = useMemo(() => new Map(nodes.filter((node) => node.transitive).map((node) => [node.guid, node])), [nodes]);
 
   const protocolOptions = useMemo(() => {
     const values = new Set<string>(
@@ -1227,7 +1240,7 @@ export default function ClientsPage() {
           if (record.enable && isOnline(record.email))
             return (
               <Tag color="green" className="dot-tag">
-                <span className="online-dot" />
+                <span className="online-dot" data-status-pulse aria-hidden />
                 {t('pages.clients.online')}
               </Tag>
             );
@@ -1558,6 +1571,30 @@ export default function ClientsPage() {
   const operationsTitle = t('appearance.listActions', { defaultValue: 'List actions' });
   const mobileSearchVisible = mobileSearchOpen || Boolean(searchKey);
   const openRecord = taskState?.email ? clients.find((row) => row.email === taskState.email) : undefined;
+  const selectedInboundId = taskState?.inboundId;
+  const recordInbound = selectedInboundId !== undefined && openRecord?.inboundIds?.includes(selectedInboundId)
+    ? inboundsById[selectedInboundId] : undefined;
+  const recordInboundName = recordInbound ? inboundLabel(recordInbound.id) || `#${recordInbound.id}` : '';
+  function onDetachRecordInbound() {
+    if (!openRecord || !recordInbound) return;
+    const email = openRecord.email;
+    const inboundId = recordInbound.id;
+    const origin = entry.current;
+    confirmClient({
+      title: t('pages.clients.detachInbound'),
+      content: t('pages.clients.detachInboundConfirm', { email, inbound: recordInboundName }),
+      okText: t('pages.clients.detachInboundSubmit'),
+      okType: 'danger',
+      cancelText: t('cancel'),
+      onOk: async () => {
+        if (entry.current !== origin || !rowsByEmail.current.get(email)?.inboundIds?.includes(inboundId)) return;
+        const result = await detach(email, [inboundId]);
+        if (!result?.success) return;
+        messageApi.success(t('pages.clients.detachInboundDone', { inbound: recordInboundName }));
+        if (entry.current === origin) closeClientTask();
+      },
+    });
+  }
   const toggleMobileSearch = () => {
     if (mobileSearchVisible) {
       if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
@@ -1604,17 +1641,84 @@ export default function ClientsPage() {
         )}
         {filteredClients.map((row) => {
           const bucket = clientBucket(row);
-          const status = !row.enable ? t('disabled')
-            : bucket === 'depleted' ? t('depleted') : bucket === 'expiring' ? t('depletingSoon')
-            : isOnline(row.email) ? t('online') : t('pages.clients.offline');
+          const online = isOnline(row.email);
+          const inboundIds = row.inboundIds ?? EMPTY_INBOUND_IDS;
+          const hostCandidates = new Map<string, number>();
+          const presence = new Map<number, { state: 'online' | 'offline' | 'unknown'; guid?: string; hostOffline?: boolean }>();
+          for (const id of inboundIds) {
+            const inbound = inboundsById[id];
+            if (!inbound) continue;
+            const nodeId = inbound.nodeId ?? 0;
+            const node = nodeId > 0 ? nodeById.get(nodeId) : undefined;
+            const guid = inbound.originNodeGuid || (nodeId > 0 ? `node:${nodeId}` : '');
+            const child = guid ? childByGuid.get(guid) : undefined;
+            const live = node?.guid === guid ? liveNodePresence?.[nodeId] : undefined;
+            if ((live ? !live.reachable : node?.status === 'offline') || node?.enable === false || child?.status === 'offline') {
+              presence.set(id, { state: 'offline', hostOffline: true });
+            } else if (inbound.enable === false) {
+              presence.set(id, { state: 'offline' });
+            } else if (!guid || (!live && (!onlineByGuid || (nodeId > 0 && node?.status !== 'online'))) || (child && child.status !== 'online')) {
+              presence.set(id, { state: 'unknown' });
+            } else {
+              const active = live ? live.active : activeInboundsByGuid?.[guid];
+              const onlineEmails = live ? live.online : onlineByGuid?.[guid];
+              if (!onlineEmails?.includes(row.email) || (Array.isArray(active) && inbound.tag && !active.includes(inbound.tag))) {
+                presence.set(id, { state: 'offline' });
+              } else {
+                // Presence is attributed to a host. Multiple eligible bindings
+                // on that host cannot all be assumed to carry this user.
+                hostCandidates.set(guid, (hostCandidates.get(guid) ?? 0) + 1);
+                presence.set(id, { state: 'online', guid });
+              }
+            }
+          }
+          const lines = inboundIds.length
+            ? inboundIds.map((id) => ({ id, ...serverIdentity(inboundLabel(id) || t('pages.clients.inboundNameUnavailable')) }))
+            : [{ id: 'unattached', name: t('pages.clients.noAttachedInbounds'), flag: undefined }];
           const title = (
-            <span className="vela-client-name">
-              <span className="vela-client-name-dot" data-status-pulse={row.enable || undefined} aria-hidden />
-              <strong>{row.email}</strong>
-              {row.comment && <small>{row.comment}</small>}
+            <span className="vela-client-inbound-lines">
+              {lines.map(({ id, name, flag }, index) => {
+                const sample = typeof id === 'number' ? presence.get(id) : undefined;
+                const observed = sample?.guid && hostCandidates.get(sample.guid) !== 1
+                  ? 'unknown' : sample?.state ?? (id === 'unattached' ? 'offline' : 'unknown');
+                const state = sample?.hostOffline ? 'offline' : !row.enable ? 'deactive'
+                  : bucket === 'depleted' || bucket === 'expiring' ? bucket : observed;
+                const status = t(state === 'deactive' ? 'disabled' : state === 'depleted' ? 'depleted'
+                  : state === 'expiring' ? 'depletingSoon' : state === 'unknown' ? 'pages.nodes.statusValues.unknown'
+                    : state === 'online' ? 'online' : 'pages.clients.offline');
+                const contents = (
+                  <>
+                    <span className="vela-client-name">
+                      <span className="vela-client-name-mark" aria-hidden>
+                        {flag ? <ServerFlag flag={flag} /> :
+                          <span className="vela-client-name-dot" data-status-pulse={state === 'online' || undefined} />}
+                      </span>
+                      <span className="vela-client-identity">
+                        <strong className="vela-client-inbound" title={name}>{name}</strong>
+                        <span className="vela-inline-divider" aria-hidden>·</span>
+                        <span className="vela-client-account" title={row.email}>{row.email}</span>
+                      </span>
+                      {index === 0 && row.comment && <small>{row.comment}</small>}
+                    </span>
+                    <span className="vela-client-state" data-status={state === 'online' ? 'active' : state}>
+                      {status}{!selecting && <RightOutlined aria-hidden />}
+                    </span>
+                  </>
+                );
+                return selecting ? (
+                  <span className="vela-client-inbound-line" key={id}>{contents}</span>
+                ) : (
+                  <button type="button" className="vela-client-inbound-line vela-client-inbound-link" key={id}
+                    aria-label={[name, row.email, status].join(' · ')}
+                    onClick={() => openClientTask('record', row.email, typeof id === 'number' ? id : undefined)}>
+                    {contents}
+                  </button>
+                );
+              })}
             </span>
           );
           const speed = clientSpeed[row.email];
+          const cardOnline = online || Array.from(presence.values()).some((binding) => binding.state === 'online');
           return (
             <li className="vela-client-card" key={row.email}>
               {selecting ? (
@@ -1623,15 +1727,11 @@ export default function ClientsPage() {
                   {title}
                 </Checkbox>
               ) : (
-                <button type="button" className="vela-client-record" onClick={() => openClientTask('record', row.email)}>
-                  {title}
-                  <span className="vela-client-state" data-status={row.enable && !isOnline(row.email) && !['depleted', 'expiring'].includes(bucket ?? '') ? 'offline' : bucket || undefined}>{status}<RightOutlined aria-hidden /></span>
-                </button>
+                <div className="vela-client-record">{title}</div>
               )}
               <div className="vela-client-usage">
                 <ClientTrafficCell compact up={row.traffic?.up} down={row.traffic?.down} total={row.totalGB}
-                  enabled={row.enable} trafficDiff={trafficDiff} />
-                {isActiveSpeed(speed) && <ClientSpeedTag speed={speed} />}
+                  enabled={row.enable} trafficDiff={trafficDiff} speed={row.enable && cardOnline ? speed ?? { down: 0, up: 0 } : undefined} />
               </div>
             </li>
           );
@@ -1664,7 +1764,8 @@ export default function ClientsPage() {
       {item.label}
     </ClientActionRow>
   ));
-  const taskTitle = task === 'record' ? openRecord?.email || t('pages.clients.clientInfo')
+  const recordTitle = [recordInboundName, openRecord?.email].filter(Boolean).join(' · ');
+  const taskTitle = task === 'record' ? recordTitle || t('pages.clients.clientInfo')
     : task === 'sort' ? t('sort') : task === 'filter' ? t('pages.clients.filterTitle')
     : task === 'bulk-actions' ? batchTitle : operationsTitle;
   const actionPage = (
@@ -1703,8 +1804,25 @@ export default function ClientsPage() {
           <ClientActionRow icon={<InfoCircleOutlined />} onClick={() => void onShowInfo(openRecord.email)}>{t('pages.clients.clientInfo')}</ClientActionRow>
           <ClientActionRow icon={<EditOutlined />} onClick={() => void onEdit(openRecord.email)}>{t('edit')}</ClientActionRow>
           <ClientActionRow icon={<QrcodeOutlined />} onClick={() => void onShowQr(openRecord.email)}>{t('pages.clients.qrCode')}</ClientActionRow>
+          {recordInbound && (
+            <ClientActionRow icon={<LinkOutlined />} onClick={() => void navigate({
+              pathname: '/inbounds/actions/record-actions',
+              search: new URLSearchParams({ id: String(recordInbound.id) }).toString(),
+            }, { state: { fromList: true } })}>
+              {t('pages.inbounds.mobile.manageRecord', { defaultValue: 'Manage this inbound' })}
+            </ClientActionRow>
+          )}
           <ClientActionRow icon={<RetweetOutlined />} onClick={() => onResetTraffic(openRecord.email)} next={false}>{t('pages.inbounds.resetTraffic')}</ClientActionRow>
-          <ClientActionRow icon={<DeleteOutlined />} onClick={() => onDelete(openRecord.email)} danger next={false}>{t('delete')}</ClientActionRow>
+          {recordInbound && (
+            <ClientActionRow icon={<UsergroupDeleteOutlined />} onClick={onDetachRecordInbound} danger next={false}>
+              {t('pages.clients.detachInbound')}
+            </ClientActionRow>
+          )}
+          {selectedInboundId === undefined && !openRecord.inboundIds?.length && (
+            <ClientActionRow icon={<DeleteOutlined />} onClick={() => onDelete(openRecord.email)} danger next={false}>
+              {t('delete')}
+            </ClientActionRow>
+          )}
         </div>
       ) : <p className="vela-client-empty">{t('noData')}</p>)}
     </MobilePanelSurface>
@@ -1724,7 +1842,8 @@ export default function ClientsPage() {
     }
     closeDialog(setOpen)(open);
   };
-  const formVisible = formOpen || task === 'new';
+  const formVisible = isMobile ? task === 'new' || (task === 'edit' && formOpen) : formOpen;
+  const editingForm = isMobile ? task === 'edit' : formMode === 'edit';
   const dialogTasks = new Set([
     ...(formVisible ? ['new', 'edit'] : []),
     ...(infoOpen ? ['info'] : []),
@@ -1742,9 +1861,10 @@ export default function ClientsPage() {
     <>
         <LazyMount when={formVisible && (!isMobile || (task === 'new' || task === 'edit'))} fallback={isMobile ? null : undefined}>
           <ClientFormModal
+            key={isMobile ? (editingForm ? editingClient?.email : 'new') : undefined}
             open={formVisible}
-            mode={task === 'new' ? 'add' : formMode}
-            client={editingClient}
+            mode={editingForm ? 'edit' : 'add'}
+            client={editingForm ? editingClient : null}
             attachedIds={editingAttachedIds}
             attachedExternalLinks={editingExternalLinks}
             tunnelAllowedIPs={editingTunnelAllowedIPs}
@@ -1760,10 +1880,11 @@ export default function ClientsPage() {
         <LazyMount when={infoOpen && (!isMobile || (task === 'info'))}>
           <ClientInfoModal
             open={infoOpen}
-            client={infoClient}
+            client={currentInfoClient}
             inboundsById={inboundsById}
             tunnelAllowedIPs={viewingTunnelAllowedIPs}
             isOnline={infoClient ? isOnline(infoClient.email) : false}
+            speed={infoClient ? clientSpeed[infoClient.email] : undefined}
             subSettings={subSettings}
             hosts={hosts}
             onOpenChange={closeDialog(setInfoOpen)}
@@ -1916,7 +2037,7 @@ export default function ClientsPage() {
     { title: t('appearance.totalClients'), value: summary.total,
       prefix: <TeamOutlined aria-hidden />, onSelect: () => selectBucket(null) },
     { title: t('online'), value: summary.onlineCount,
-      emails: summary.online, prefix: <span className="dot dot-blue" />,
+      emails: summary.online, prefix: <span className="dot dot-online" data-status-pulse={summary.onlineCount > 0 || undefined} aria-hidden />,
       selected: isOnlyBucket('online'), onSelect: () => selectBucket('online') },
     { title: t('depleted'), value: summary.depletedCount,
       emails: summary.depleted, prefix: <span className="dot dot-red" />,

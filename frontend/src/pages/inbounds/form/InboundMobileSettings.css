@@ -937,6 +937,17 @@ fieldset.vela-protocol-list-item {
   align-items: center;
 }
 
+.vela-cert-paths {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.vela-cert-paths dd {
+  margin: 0;
+  user-select: text;
+}
+
 .vela-mobile-security-section .vela-basic-detail-note:first-child {
   border-block-start: 0;
 }

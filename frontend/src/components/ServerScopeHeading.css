@@ -1,0 +1,26 @@
+.vela-server-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 52px;
+  margin-block-end: var(--vela-list-spacing, 12px);
+  color: var(--vi-text);
+  font: 600 var(--vela-list-font, 17px)/1.25 var(--vela-list-font-family, system-ui);
+  overflow-wrap: anywhere;
+}
+
+.vela-server-scope a {
+  display: grid;
+  flex: 0 0 44px;
+  block-size: 44px;
+  place-items: center;
+  border: 1px solid var(--vi-border);
+  border-radius: 999px;
+  color: var(--vi-text);
+  background: var(--vi-surface);
+}
+
+.vela-server-scope a:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}

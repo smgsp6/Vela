@@ -41,8 +41,7 @@ export default function MobileSlideAdd({
   useLayoutEffect(() => {
     const button = track.current;
     if (!button?.hasAttribute('data-completed') || (editorOpen && button.dataset.completed === String(reversed))) return;
-    const resetWithoutMotion = button.dataset.completed !== String(reversed)
-      || variant === 'inbound' || variant === 'user';
+    const resetWithoutMotion = button.dataset.completed !== String(reversed) || variant !== 'xray';
     if (!resetWithoutMotion) delete button.dataset.completed;
     button.style.removeProperty('--vela-slide-offset');
     button.style.removeProperty('--vela-slide-progress');

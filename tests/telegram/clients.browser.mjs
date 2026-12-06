@@ -8,13 +8,13 @@ const output = process.env.VELA_CLIENT_TEST_OUTPUT ?? 'test-artifacts/clients';
 const records = [
   { id: 1, email: 'fixture-alex', enable: true, subId: 'fixture-sub', comment: '合成备注', inboundIds: [1, 2, 3, 4],
     privateKey: 'fixture-only', uuid: '01234567-89ab-4cde-8f01-23456789abcd', password: 'fixture-only',
-    totalGB: 10 ** 9, traffic: { up: 1000, down: 2000 } },
+    totalGB: 10 ** 9, traffic: { up: 113050, down: 178852 } },
   { id: 2, email: 'fixture-bao', enable: false, inboundIds: [], totalGB: 0 },
 ];
-const inbound = { id: 1, tag: 'fixture-in', remark: '合成入站', protocol: 'vless', port: 4101, enable: true };
-const wireguard = { id: 2, tag: 'fixture-wg', remark: '合成 WireGuard', protocol: 'wireguard', port: 51820, enable: true };
-const amnezia = { id: 3, tag: 'fixture-awg', remark: '合成 AmneziaWG', protocol: 'amneziawg', port: 51821, enable: true };
-const tuic = { id: 4, tag: 'fixture-tuic', remark: '合成 TUIC', protocol: 'tuic', port: 8443, enable: true };
+const inbound = { id: 1, tag: 'fixture-in', remark: '合成入站', protocol: 'vless', port: 4101, enable: true, originNodeGuid: 'fixture-local' };
+const wireguard = { id: 2, tag: 'fixture-wg', remark: '合成 WireGuard', protocol: 'wireguard', port: 51820, enable: true, originNodeGuid: 'fixture-local' };
+const amnezia = { id: 3, tag: 'fixture-awg', remark: '合成 AmneziaWG', protocol: 'amneziawg', port: 51821, enable: true, originNodeGuid: 'fixture-local' };
+const tuic = { id: 4, tag: 'fixture-tuic', remark: '合成 TUIC', protocol: 'tuic', port: 8443, enable: true, nodeId: 7, originNodeGuid: 'fixture-remote' };
 const at = Date.UTC(2026, 10, 20);
 const usage = {
   lifetimeDown: 5000, lifetimeUp: 3500, currentDown: 2000, currentUp: 1000,
@@ -54,6 +54,9 @@ try {
     let bbrSaveFails = false;
     let dnsSaveAttempts = 0;
     let savedDnsHosts = {};
+    let onlineClients = summary.online;
+    const remoteNode = { id: 7, guid: 'fixture-remote', name: '合成节点', enable: true, status: 'online', latencyMs: 18,
+      scheme: 'https', address: 'fixture.example.invalid', port: 443, tlsVerifyMode: 'verify' };
     const certificateResponse = Promise.withResolvers();
     let apiTokens = [{ id: 21, name: '合成面板令牌', scope: 'monitor', enabled: true, createdAt: at }];
     const inboundResponse = Promise.withResolvers();
@@ -81,6 +84,8 @@ try {
         obj = [{ ...inbound, down: 2048, up: 1024, total: 0, expiryTime: 0, listen: '' }];
       } else if (key === 'inbounds/options') {
         obj = [inbound, wireguard, amnezia, tuic];
+      } else if (key === 'server/fail2banStatus') {
+        obj = { installed: false, enabled: true, usable: false, windows: false };
       } else if (key === 'clients/groups') {
         obj = groupRows;
       } else if (key === 'clients/list') {
@@ -103,8 +108,7 @@ try {
         groupRows = [];
         obj = { affected: 1 };
       } else if (key === 'nodes/list') {
-        obj = [{ id: 7, name: '合成节点', enable: true, status: 'online', latencyMs: 18,
-          scheme: 'https', address: 'fixture.example.invalid', port: 443, tlsVerifyMode: 'verify' }];
+        obj = [remoteNode];
       } else if (key === 'server/nodeCertificates') {
         if (request.method() === 'POST') {
           const payload = request.postDataJSON();
@@ -197,7 +201,9 @@ try {
         success = happAttempts !== 1;
         obj = { encryptedLink: 'happ://crypt5/' + (happAttempts > 2 ? 'x'.repeat(3000) : 'synthetic-only') };
       } else if (key === 'clients/onlines') {
-        obj = summary.online;
+        obj = onlineClients;
+      } else if (key === 'clients/onlinesByGuid' || key === 'clients/activeInbounds') {
+        obj = {};
       } else if (key === 'clients/usageHistory/fixture-alex') {
         obj = usage;
       } else if (key === 'clients/renewalPreview') {
@@ -221,6 +227,7 @@ try {
       } else if (key === 'clients/add') {
         assert.equal(request.postDataJSON().client.email, 'fixture-created');
         assert.deepEqual(request.postDataJSON().inboundIds, [1]);
+        assert.equal(request.postDataJSON().client.totalGB, 400 * 1024 ** 3);
         success = ++createAttempts > 1;
         obj = { id: 3 };
       } else if (key === 'clients/bulkAdjust') {
@@ -232,6 +239,7 @@ try {
         const payload = request.postDataJSON();
         assert.equal(payload.length, 2);
         assert.ok(payload.every((entry) => entry.inboundIds.length === 1 && entry.inboundIds[0] === 1));
+        assert.ok(payload.every((entry) => entry.client.totalGB === 400 * 1024 ** 3));
         success = ++bulkCreateAttempts > 1;
         obj = { created: success ? 2 : 0, skipped: [] };
       } else if (key === 'clients/wireguardDevices') {
@@ -247,7 +255,8 @@ try {
       }
       return route.fulfill({ json: { success, msg: success ? '' : '合成保存失败', obj } });
     });
-    await context.routeWebSocket('**/*', (socket) => socket.close());
+    let liveTrafficSocket;
+    await context.routeWebSocket('**/*', (socket) => { liveTrafficSocket = socket; });
     await context.addCookies([{ name: 'lang', value: 'zh-CN', url: origin }]);
     await context.addInitScript((mode) => {
       localStorage.setItem('theme-mode', mode);
@@ -282,6 +291,13 @@ try {
     const surface = page.locator('.vela-client-subpage .vela-mobile-panel-page:visible');
     const picker = surface.locator('.vela-form-picker:visible');
     const back = () => surface.getByRole('button', { name: '返回', exact: true }).click();
+    const enterQuota = async (field) => {
+      await field.tap();
+      await field.press('End');
+      await field.pressSequentially('400');
+      assert.equal(await field.inputValue(), '400');
+      await field.blur();
+    };
     const touch = await context.newCDPSession(page);
     const swipe = async (target, direction = 1, viewportY) => {
       const box = await target.boundingBox();
@@ -358,26 +374,130 @@ try {
     await rows.last().waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await rows.count(), 2);
+    const trafficCards = layout.locator('.vela-client-usage-card');
+    await trafficCards.last().getByText('无限制', { exact: true }).waitFor();
+    assert.equal(await trafficCards.last().getByRole('progressbar').count(), 0);
+    assert.equal(await trafficCards.first().getByRole('progressbar').count(), 1);
+    const traffic = trafficCards.last().locator('.vela-traffic-breakdown');
+    const download = await traffic.getByText('下载', { exact: true }).boundingBox();
+    const upload = await traffic.getByText('上传', { exact: true }).boundingBox();
+    assert.ok(download.x < upload.x && Math.abs(download.y - upload.y) <= 1);
     const enabledRow = rows.filter({ hasText: 'fixture-alex' });
+    const identity = enabledRow.locator('.vela-client-identity');
+    assert.deepEqual(await identity.locator('.vela-client-inbound').allTextContents(),
+      ['合成入站', '合成 WireGuard', '合成 AmneziaWG', '合成 TUIC']);
+    assert.deepEqual(await identity.locator('.vela-client-account').allTextContents(), Array(4).fill('fixture-alex'));
+    assert.deepEqual(await identity.locator('.vela-inline-divider').allTextContents(), Array(4).fill('·'));
+    assert.equal(await enabledRow.locator('.vela-client-inbound-count').count(), 0);
+    assert.ok(await identity.evaluateAll((nodes) => nodes.every((node) => {
+      const primary = node.querySelector('.vela-client-inbound').getBoundingClientRect();
+      const divider = node.querySelector('.vela-inline-divider').getBoundingClientRect();
+      const account = node.querySelector('.vela-client-account').getBoundingClientRect();
+      return primary.right < account.left && Math.abs(primary.top - account.top) < 4 &&
+        Math.abs(divider.left - primary.right - 2) <= 1 && Math.abs(account.left - divider.right - 2) <= 1;
+    })));
+    await rows.filter({ hasText: 'fixture-bao' }).getByText('未关联入站', { exact: true }).waitFor();
+    assert.ok(liveTrafficSocket);
+    const liveTraffic = { email: records[0].email, down: 13077, up: 7219 };
+    const liveByGuid = { 'fixture-local': [records[0].email], 'fixture-remote': [records[0].email] };
+    const activeInbounds = { 'fixture-local': [inbound.tag], 'fixture-remote': [tuic.tag] };
+    liveTrafficSocket.send(JSON.stringify({
+      type: 'traffic', payload: { onlineClients: [records[0].email],
+        onlineByGuid: liveByGuid, activeInbounds, clientTrafficIntervalMs: 1000, clientTraffics: [liveTraffic] },
+    }));
+    const localState = enabledRow.locator('.vela-client-state').first();
+    const remoteState = enabledRow.locator('.vela-client-state').last();
+    await localState.filter({ hasText: /^在线$/ }).waitFor();
+    await remoteState.filter({ hasText: /^在线$/ }).waitFor();
+    liveTrafficSocket.send(JSON.stringify({ type: 'nodes', payload: [{ ...remoteNode, status: 'offline' }] }));
+    await remoteState.filter({ hasText: /^离线$/ }).waitFor();
+    assert.equal(await localState.textContent(), '在线');
+    await capture('client-remote-offline');
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineByGuid: { 'fixture-local': [records[0].email] } } }));
+    liveTrafficSocket.send(JSON.stringify({ type: 'nodes', payload: [remoteNode] }));
+    assert.equal(await remoteState.textContent(), '离线');
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineByGuid: liveByGuid, activeInbounds } }));
+    await remoteState.filter({ hasText: /^在线$/ }).waitFor();
+    const liveCard = trafficCards.first().locator('.vela-traffic-breakdown');
+    const rates = liveCard.locator('.vela-traffic-live');
+    await rates.first().filter({ hasText: '12.77 KB/s' }).waitFor();
+    const headerLayout = (record) => record.locator('.vela-client-inbound-line').evaluateAll((lines) => lines.map((row) => {
+      const center = ({ top, height }) => top + height / 2;
+      const bounds = row.getBoundingClientRect();
+      const title = row.querySelector('.vela-client-name').getBoundingClientRect();
+      const status = row.querySelector('.vela-client-state');
+      const state = status.getBoundingClientRect();
+      const arrow = status.querySelector('svg').getBoundingClientRect();
+      return {
+        height: bounds.height,
+        titleCentered: Math.abs(center(title) - center(bounds)) <= 1,
+        stateCentered: Math.abs(center(state) - center(bounds)) <= 1,
+        arrowCentered: Math.abs(center(arrow) - center(bounds)) <= 1,
+        rightInset: row.closest('.vela-client-record').getBoundingClientRect().right - arrow.right,
+      };
+    }));
+    const centeredHeader = { titleCentered: true, stateCentered: true, arrowCentered: true, rightInset: 14 };
+    assert.deepEqual(await enabledRow.locator('.vela-client-state').allTextContents(), ['在线', '离线', '离线', '在线']);
+    assert.deepEqual(await headerLayout(enabledRow), [59, 52, 52, 52].map((height) => ({ height, ...centeredHeader })));
+    assert.match(await rates.first().locator('bdi').textContent(), /^↓\s*12\.77 KB\/s$/);
+    assert.match(await rates.last().locator('bdi').textContent(), /^↑\s*7\.05 KB\/s$/);
+    assert.equal(await rates.getByText('实时', { exact: true }).count(), 2);
+    assert.ok(await liveCard.evaluate((node) => {
+      const [down, up] = node.children;
+      const inside = (column) => [...column.querySelectorAll('dd, bdi')].every((part) =>
+        part.getBoundingClientRect().right <= column.getBoundingClientRect().right + 1);
+      const line = (column, selector) => column.querySelector(selector).getBoundingClientRect().top;
+      return inside(down) && inside(up) &&
+        Math.abs(down.getBoundingClientRect().width - up.getBoundingClientRect().width) <= 1 &&
+        Math.abs(line(down, 'dd') - line(up, 'dd')) <= 1 &&
+        Math.abs(line(down, '.vela-traffic-live') - line(up, '.vela-traffic-live')) <= 1 &&
+        [down, up].every((column) => {
+          const arrows = [...column.querySelectorAll('.traffic-amount > span')]
+            .map((arrow) => arrow.getBoundingClientRect().left);
+          const cumulative = column.querySelector('dd').getBoundingClientRect();
+          const rate = column.querySelector('.vela-traffic-live').getBoundingClientRect();
+          return arrows.length === 2 && Math.abs(arrows[0] - arrows[1]) <= 1 && rate.top - cumulative.bottom >= 11;
+        });
+    }));
+    await capture('client-live-traffic');
+    const onlineTrafficHeight = (await liveCard.boundingBox()).height;
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [] } }));
+    await rates.first().filter({ hasText: '0 B/s' }).waitFor();
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { clientTraffics: [], onlineClients: [], onlineByGuid: {} } }));
+    await rates.first().waitFor({ state: 'hidden' });
+    assert.ok(onlineTrafficHeight - (await liveCard.boundingBox()).height >= 55);
+    await capture('client-offline-traffic');
     const disabledRow = rows.filter({ hasText: 'fixture-bao' });
-    assert.equal(await enabledRow.locator('.vela-client-state').textContent(), '离线');
+    assert.deepEqual(await enabledRow.locator('.vela-client-state').allTextContents(), Array(4).fill('离线'));
     assert.equal(await disabledRow.locator('.vela-client-state').textContent(), '关闭');
-    const enabledDot = enabledRow.locator('.vela-client-name-dot');
+    assert.deepEqual(await headerLayout(enabledRow), [59, 52, 52, 52].map((height) => ({ height, ...centeredHeader })));
+    assert.deepEqual(await headerLayout(disabledRow), [{ height: 52, ...centeredHeader }]);
+    onlineClients = [records[0].email];
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineClients, onlineByGuid: liveByGuid, activeInbounds } }));
+    await enabledRow.locator('.vela-client-state').filter({ hasText: /^在线$/ }).last().waitFor({ timeout: 12000 });
+    onlineClients = [];
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineClients, onlineByGuid: {} } }));
+    await enabledRow.locator('.vela-client-state').filter({ hasText: /^离线$/ }).last().waitFor({ timeout: 12000 });
+    const enabledDot = enabledRow.locator('.vela-client-name-dot').first();
     const disabledDot = disabledRow.locator('.vela-client-name-dot');
     const dotColor = (dot) => dot.evaluate((node) => getComputedStyle(node).backgroundColor);
     const stats = page.locator('.vela-client-summary');
-    assert.equal(await dotColor(enabledDot), await dotColor(stats.locator('.dot-green')));
+    assert.equal(await dotColor(enabledDot), await dotColor(disabledDot));
     assert.equal(await dotColor(disabledDot), await dotColor(stats.locator('.dot-gray')));
-    assert.notEqual(await dotColor(enabledDot), await dotColor(disabledDot));
     const animation = (dot) => dot.evaluate((node) => {
       const { animationName, animationDuration } = getComputedStyle(node, '::after');
       return [animationName, animationDuration];
     });
     await page.emulateMedia({ reducedMotion: 'no-preference' });
+    assert.deepEqual(await animation(enabledDot), ['none', '0s']);
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineByGuid: liveByGuid, activeInbounds } }));
+    await localState.filter({ hasText: /^在线$/ }).waitFor();
+    assert.equal(await dotColor(enabledDot), await dotColor(stats.locator('.dot-online')));
     assert.deepEqual(await animation(enabledDot), ['vela-status-pulse', '1.6s']);
     assert.deepEqual(await animation(disabledDot), ['none', '0s']);
     await page.emulateMedia({ reducedMotion: 'reduce' });
     assert.deepEqual(await animation(enabledDot), ['none', '0s']);
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineByGuid: {} } }));
     assert.equal(await layout.locator('.vela-client-pagination').count(), 0);
     const statRows = await page.locator('.vela-client-summary > .vela-client-metric')
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top));
@@ -396,21 +516,17 @@ try {
     });
     assert.deepEqual(sizes, { width: 177, rightWidth: 177, gap: 12, height: 52, rightHeight: 52, nextGap: 12 });
     await capture('clients');
-    const traffic = enabledRow.locator('..').getByRole('button', { name: '流量', exact: true });
-    await traffic.click();
-    assert.equal(await traffic.getAttribute('aria-expanded'), 'true');
     assert.deepEqual(await enabledRow.locator('..').locator('dt').allTextContents(), ['下载', '上传']);
-    await traffic.click();
     const searchToggle = layout.locator('.vela-client-search-toggle');
     await searchToggle.click();
     const input = layout.locator('.vela-client-search input');
     await input.fill('bao');
-    await rows.getByText('fixture-alex').waitFor({ state: 'hidden' });
+    await rows.getByText('fixture-alex').first().waitFor({ state: 'hidden' });
     await rows.getByText('fixture-bao').waitFor();
     assert.equal(await rows.count(), 1);
     assert.ok(queries.some(({ search }) => search === 'bao'));
     await searchToggle.click();
-    await rows.getByText('fixture-alex').waitFor();
+    await rows.getByText('fixture-alex').first().waitFor();
     assert.equal(await rows.count(), 2);
 
     await openOperations();
@@ -449,10 +565,8 @@ try {
     await capture('bulk-add');
     await bulkAdd.getByRole('button', { name: '关联入站', exact: true }).click();
     const bulkInbound = surface.locator('[data-client-bulk-add="inbounds"]');
-    await bulkInbound.getByRole('combobox').click();
-    await picker.getByRole('button', { name: '合成入站', exact: true }).click();
-    await picker.getByRole('button', { name: '完成', exact: true }).click();
-    await surface.getByRole('button', { name: '完成', exact: true }).click();
+    await bulkInbound.getByRole('button', { name: '合成入站', exact: true }).tap();
+    await bulkAdd.getByText('合成入站', { exact: true }).waitFor();
     await bulkAdd.getByRole('button', { name: '基本', exact: true }).click();
     const bulkBasics = surface.locator('[data-client-bulk-add="identity"]');
     await bulkBasics.getByRole('spinbutton').first().fill('2');
@@ -460,6 +574,10 @@ try {
     await back();
     await bulkAdd.getByRole('button', { name: '限额与设置', exact: true }).click();
     const bulkLimits = surface.locator('[data-client-bulk-add="limits"]');
+    const limitIpNotice = '服务器未安装 Fail2ban，暂无法设置 IP 限制。';
+    await bulkLimits.getByText(limitIpNotice, { exact: true }).waitFor();
+    assert.equal(await bulkLimits.getByRole('spinbutton', { name: 'IP 限制' }).isDisabled(), true);
+    await enterQuota(bulkLimits.getByRole('spinbutton', { name: '流量上限 (GB)', exact: true }));
     await bulkLimits.locator('input[type="datetime-local"]').scrollIntoViewIfNeeded();
     await capture('bulk-add-limits');
     await back();
@@ -582,7 +700,7 @@ try {
     await back();
     await route();
 
-    await rows.getByText('fixture-alex').click();
+    await rows.getByText('fixture-alex').first().click();
     await route('record');
     await capture('record');
     await surface.getByRole('button', { name: '编辑', exact: true }).click();
@@ -604,9 +722,25 @@ try {
     await back();
     await categories.filter({ hasText: '基本' }).click();
     assert.equal(await email.inputValue(), 'fixture-draft');
+    const editScroll = surface.locator('.vela-mobile-panel-scroll');
+    const editBounds = await editScroll.boundingBox();
+    const editDragY = Math.round(editBounds.y + 8);
+    const refreshed = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith('/clients/list/paged'));
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 180, y: editDragY }] });
+    for (const dy of [28, 56, 90, 125, 140]) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 180, y: editDragY + dy }] });
+    }
+    await surface.getByText('松开刷新', { exact: true }).waitFor();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await refreshed;
+    await surface.locator('.vela-pull-indicator').waitFor({ state: 'detached' });
+    assert.equal(await email.inputValue(), 'fixture-draft');
+    assert.equal(new URL(page.url()).searchParams.get('section'), 'basic');
     const expires = surface.locator('input[type="datetime-local"]');
+    const expirySize = await expires.evaluate((input) => input.getBoundingClientRect().width);
     await expires.fill('2026-12-15T20:30');
     await expires.blur();
+    assert.equal(await expires.evaluate((input) => input.getBoundingClientRect().width), expirySize);
     await capture('edit-basics');
     await expires.scrollIntoViewIfNeeded();
     await capture('edit-expiry');
@@ -649,8 +783,37 @@ try {
     await picker.getByRole('button', { name: '完成', exact: true }).tap();
     assert.match(await override.innerText(), /合成覆盖规则/);
 
+    async function openChoiceAtBottom(trigger) {
+      const startingScroll = await trigger.evaluate((button) => {
+        const scroll = button.closest('.vela-mobile-panel-scroll');
+        const footer = scroll.nextElementSibling;
+        scroll.scrollTop += button.getBoundingClientRect().bottom - footer.getBoundingClientRect().top + 6;
+        return scroll.scrollTop;
+      });
+      await trigger.tap();
+      const options = picker.locator('.vela-form-picker-options');
+      const revealed = await options.evaluate((list) => {
+        const scroll = list.closest('.vela-mobile-panel-scroll');
+        const bottom = Math.min(scroll.getBoundingClientRect().bottom, scroll.nextElementSibling.getBoundingClientRect().top);
+        const choices = [...list.querySelectorAll('button:enabled')];
+        const firstChange = choices.find((button) => button.getAttribute('aria-pressed') !== 'true');
+        return { top: scroll.scrollTop, clear: firstChange.getBoundingClientRect().bottom <= bottom };
+      });
+      assert.equal(revealed.clear, true, 'an available choice is immediately visible above the footer');
+      assert.ok(revealed.top - startingScroll < 155, 'revealing a choice does not scroll the full option list above the footer');
+    }
+    const trafficReset = surface.locator('.ant-form-item').filter({ has: page.getByText('流量重置', { exact: true }) }).getByRole('combobox');
+    const resetPicker = page.getByRole('dialog', { name: '流量重置', exact: true });
+    for (const label of ['每小时', '每日', '每周', '每月', '从不', '每月']) {
+      await trafficReset.tap();
+      await resetPicker.getByRole('button', { name: label, exact: true }).tap();
+      await resetPicker.waitFor({ state: 'hidden' });
+      assert.equal((await trafficReset.innerText()).trim(), label);
+    }
+    await surface.getByText('每月重置日', { exact: true }).waitFor();
+
     const modeChoice = surface.locator('[id^="client-renewal-mode-"]');
-    await modeChoice.click();
+    await openChoiceAtBottom(modeChoice);
     const currentMode = picker.getByRole('button', { name: '不续期', exact: true });
     await currentMode.waitFor();
     assert.equal(await picker.getByRole('searchbox').count(), 0);
@@ -659,7 +822,7 @@ try {
     assert.equal(await currentMode.getAttribute('aria-pressed'), 'true');
     assert.equal(await page.locator('.vela-client-page-host > .vela-form-picker').count(), 0);
     await capture('edit-renewal-choices');
-    await picker.getByRole('button', { name: '日历周', exact: true }).click();
+    await picker.getByRole('button', { name: '日历周', exact: true }).tap();
     const renewalPreview = surface.locator('[data-client-renewal]');
     await assertMobilePage(renewalPreview);
     await renewalPreview.getByText('本期有效至', { exact: true }).waitFor();
@@ -677,6 +840,8 @@ try {
     await surface.getByRole('button', { name: '用量与变更记录', exact: true }).click();
     const history = surface.locator('[data-client-history="summary"]');
     await assertMobilePage(history);
+    assert.deepEqual(await history.locator('.vela-traffic-breakdown > div').evaluateAll((columns) =>
+      columns.map((column) => column.dataset.trafficDirection)), ['download', 'upload', 'download', 'upload']);
     await capture('history');
     for (const [label, key] of [['各节点用量', 'nodes'], ['过往周期', 'windows'], ['变更', 'changes']]) {
       await history.getByRole('button', { name: new RegExp(label) }).click();
@@ -694,6 +859,30 @@ try {
     await route('info');
     const profile = surface.locator('[data-client-profile="overview"]');
     await assertMobilePage(profile);
+    const quotaValues = profile.locator('.vela-client-mobile-group').filter({
+      has: page.locator('.vela-traffic-breakdown'),
+    }).locator('.vela-client-mobile-value');
+    assert.deepEqual(await quotaValues.evaluateAll((rows) => rows.map((row) =>
+      [...row.children].map((part) => part.textContent.trim()))), [
+      ['已用流量', '285.06 KB'],
+      ['流量上限', '953.67 MB'],
+      ['剩余', '953.40 MB'],
+    ]);
+    const detailTraffic = profile.locator('.vela-traffic-breakdown');
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: {
+      onlineClients: [records[0].email], clientTrafficIntervalMs: 1000, clientTraffics: [liveTraffic],
+    } }));
+    await detailTraffic.locator('.vela-traffic-live').first().getByText('12.77 KB/s', { exact: false }).waitFor();
+    liveTrafficSocket.send(JSON.stringify({ type: 'client_stats', payload: {
+      clients: [{ email: records[0].email, up: 0, down: 1048576 }],
+    } }));
+    await quotaValues.filter({ hasText: '已用流量' }).getByText('1.00 MB', { exact: true }).waitFor();
+    await capture('detail-live');
+    liveTrafficSocket.send(JSON.stringify({ type: 'client_stats', payload: {
+      clients: [{ email: records[0].email, ...records[0].traffic }],
+    } }));
+    liveTrafficSocket.send(JSON.stringify({ type: 'traffic', payload: { onlineClients: [], clientTraffics: [] } }));
+    await detailTraffic.locator('.vela-traffic-live').first().waitFor({ state: 'hidden' });
     await capture('detail');
     for (const [label, key] of [['基本', 'basic'], ['凭据', 'credentials'], ['到期时间', 'limits'], ['链接', 'links']]) {
       await profile.getByRole('button', { name: label, exact: true }).click();
@@ -820,71 +1009,85 @@ try {
     await assertFooterAlignment();
     await capture('new-directory');
     await categories.filter({ hasText: '基本' }).click();
+    const ipLimit = surface.getByRole('spinbutton', { name: 'IP 限制' });
+    const ipHint = surface.locator('.vela-client-ip-limit-note');
+    await surface.getByText(limitIpNotice, { exact: true }).waitFor();
+    assert.equal(await ipLimit.isDisabled(), true);
+    await ipHint.scrollIntoViewIfNeeded();
+    assert.equal(await ipLimit.getAttribute('aria-describedby'), await ipHint.getAttribute('id'));
+    await surface.locator('label').filter({ hasText: /^IP 限制$/ }).tap({ force: true });
+    assert.equal(await page.getByRole('tooltip').filter({ hasText: 'Fail2ban' }).count(), 0);
+    await capture('new-ip-limit');
     await email.fill('fixture-created');
     await email.blur();
-    const emptyOverride = surface.locator('button[id$="-host-rule-override"]');
-    assert.equal(await emptyOverride.isDisabled(), true);
-    assert.match(await emptyOverride.innerText(), /默认/);
-    const inboundChoice = surface.locator('button[id$="-inbounds"]');
-    await inboundChoice.scrollIntoViewIfNeeded();
-    const parentScroll = await inboundChoice.evaluate((element) => element.closest('.vela-mobile-panel-scroll').scrollTop);
-    await inboundChoice.tap();
-    await picker.waitFor();
-    assert.equal(await page.evaluate(() => document.activeElement instanceof HTMLInputElement), false);
-    assert.equal(await page.locator('.ant-select-dropdown:visible').count(), 0);
-    assert.equal(await picker.evaluate((panel) => {
-      const input = panel.querySelector('input[type="search"]').getBoundingClientRect();
-      const card = panel.getBoundingClientRect();
-      return input.left >= card.left && input.right <= card.right && card.right <= window.innerWidth;
-    }), true);
-    await capture('inbound-picker');
-    const inboundSearch = picker.getByRole('searchbox');
-    await inboundSearch.fill('合成');
-    assert.ok(await inboundSearch.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16));
+    await enterQuota(surface.getByRole('spinbutton', { name: '流量上限 (GB)', exact: true }));
+    await surface.getByText('默认 (入站规则)', { exact: true }).waitFor();
+    const firstUse = surface.getByRole('switch', { name: '首次使用后开始计时', exact: true });
+    await firstUse.tap();
+    await surface.getByRole('spinbutton', { name: '时长 (天)' }).waitFor();
+    await firstUse.tap();
+    await surface.getByLabel('过期时间', { exact: true }).waitFor();
+    for (const toggle of [firstUse, surface.getByRole('switch', { name: '启用', exact: true })]) {
+      assert.ok(await toggle.evaluate((button) => {
+        const row = button.closest('.vela-client-basic-toggle').getBoundingClientRect();
+        const card = button.closest('.vela-client-basic-card').getBoundingClientRect();
+        const control = button.getBoundingClientRect();
+        return card.width - row.width < 32 && control.right <= card.right - 12;
+      }));
+    }
+    const linkedInbounds = surface.locator('.vela-client-basic-assignment');
+    const choices = linkedInbounds.locator('.vela-client-inbound-choices');
+    const basicURL = page.url();
+    await linkedInbounds.getByRole('heading', { name: '关联入站', exact: true }).waitFor();
+    assert.equal(await surface.getByRole('button', { name: '创建', exact: true }).count(), 1);
+    assert.equal(await choices.getByRole('checkbox').count(), 0);
+    assert.equal(await choices.getByRole('button', { name: '全选', exact: true }).count(), 0);
+    const create = surface.getByRole('button', { name: '创建', exact: true });
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 0);
+    assert.equal(await linkedInbounds.getByRole('alert').count(), 0);
+    await create.tap();
+    await linkedInbounds.getByRole('alert').getByText('选择一个或多个入站', { exact: true }).waitFor();
+    assert.equal(createAttempts, 0);
+    const inboundSearch = choices.getByRole('searchbox');
+    await inboundSearch.fill('');
     await page.evaluate(() => window.setPreviewViewport(450, 26));
     await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
-    await inboundSearch.fill('');
     await touch.send('Input.imeSetComposition', { text: 'hecheng', selectionStart: 7, selectionEnd: 7 });
-    await touch.send('Input.insertText', { text: '合成' });
-    assert.equal(await inboundSearch.inputValue(), '合成');
-    const editScroll = surface.locator('.vela-mobile-panel-scroll');
-    const searchScroll = await editScroll.evaluate((body) => body.scrollTop);
-    for (const [height, offset] of [[435, 41], [470, 6], [450, 26]]) {
-      await inboundSearch.fill('合成');
-      await page.evaluate(async ([height, offset]) => {
-        window.setPreviewViewport(height, offset);
-        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      }, [height, offset]);
-      assert.equal(await editScroll.evaluate((body) => body.scrollTop), searchScroll);
-    }
-    await picker.getByRole('button', { name: '合成入站', exact: true }).tap();
-    assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), true);
-    assert.equal(await picker.getByRole('button', { name: '合成入站', exact: true }).getAttribute('aria-pressed'), 'true');
-    await capture('inbound-picker-keyboard');
-    await surface.locator('.vela-mobile-panel-keyboard-done').tap();
-    await picker.waitFor();
+    await touch.send('Input.insertText', { text: '合成入站' });
+    assert.equal(await inboundSearch.inputValue(), '合成入站');
+    const option = choices.getByRole('button', { name: /合成入站.*点此关联/ });
+    await option.scrollIntoViewIfNeeded();
+    const optionBounds = await option.boundingBox();
+    const footerBounds = await surface.locator('footer').boundingBox();
+    assert.ok(optionBounds.y + optionBounds.height <= footerBounds.y);
+    await capture('inbound-inline-keyboard');
+    const unselectedBackground = await option.evaluate((row) => getComputedStyle(row).backgroundColor);
+    assert.equal(await option.locator('.vela-client-inbound-indicator svg').count(), 0);
+    await option.tap();
     await page.evaluate(() => window.setPreviewViewport(844));
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await picker.getByRole('button', { name: '完成', exact: true }).click();
-    await picker.waitFor({ state: 'hidden' });
-    await page.waitForFunction((expected) => {
-      const trigger = document.querySelector('.vela-client-subpage button[id$="-inbounds"]');
-      return Math.abs(trigger.closest('.vela-mobile-panel-scroll').scrollTop - expected) < 1;
-    }, parentScroll);
-    await email.tap();
-    await page.waitForFunction(() => document.activeElement?.id.endsWith('-email'));
-    await page.evaluate(() => window.setPreviewViewport(460, 20));
-    await page.waitForFunction(() => document.documentElement.hasAttribute('data-vela-keyboard'));
-    await inboundChoice.tap();
-    await picker.waitFor();
-    assert.equal(await inboundSearch.evaluate((element) => element === document.activeElement), false);
-    await page.evaluate(() => window.setPreviewViewport(844));
-    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-vela-keyboard'));
-    await inboundChoice.tap();
-    await picker.waitFor({ state: 'hidden' });
+    const attached = choices.getByRole('button', { name: /合成入站.*已关联/ });
+    await attached.waitFor();
+    assert.equal(await attached.getAttribute('aria-pressed'), 'true');
+    assert.equal(await attached.locator('.vela-client-inbound-indicator svg').count(), 1);
+    assert.notEqual(await attached.evaluate((row) => getComputedStyle(row).backgroundColor), unselectedBackground);
+    assert.equal(page.url(), basicURL);
+    await linkedInbounds.getByRole('alert').waitFor({ state: 'hidden' });
+    await capture('inbound-associated');
+    await attached.tap();
+    await option.waitFor();
+    assert.equal(await option.getAttribute('aria-pressed'), 'false');
+    await option.tap();
+    await attached.waitFor();
     assert.equal(await email.inputValue(), 'fixture-created');
-    assert.equal(await email.evaluate((element) => element === document.activeElement), false);
-    const create = surface.getByRole('button', { name: '创建', exact: true });
+    await inboundSearch.fill('合成 WireGuard');
+    const secondary = choices.getByRole('button', { name: /合成 WireGuard.*点此关联/ });
+    await secondary.tap();
+    await inboundSearch.fill('');
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 2);
+    await choices.getByRole('button', { name: /合成 WireGuard.*已关联/ }).tap();
+    assert.equal(await choices.locator('[aria-pressed=true]').count(), 1);
+    await attached.waitFor();
     for (let attempt = 1; attempt <= 2; attempt++) {
       await Promise.all([
         page.waitForResponse((response) => response.url().endsWith('/clients/add')),
@@ -916,7 +1119,7 @@ try {
 
     happEnabled = true;
     await page.goto(origin + '/panel/clients');
-    await rows.getByText('fixture-alex').click();
+    await rows.getByText('fixture-alex').first().click();
     await route('record');
     await surface.getByRole('button', { name: '二维码', exact: true }).click();
     await route('qr');
@@ -977,6 +1180,7 @@ try {
       await groupLink().click();
       const profile = visibleGroupFlow();
       await profile.getByRole('button', { name: '主机规则' }).waitFor();
+      assert.deepEqual(await profile.locator('.vela-traffic-breakdown dt').allTextContents(), ['下载', '上传']);
       assert.equal(await profile.getByRole('button').count() >= 9, true);
       assert.equal(await profile.locator('table, .ant-dropdown, .ant-modal').count(), 0);
       await capture('groups-record');
@@ -1058,8 +1262,8 @@ try {
     }
 
     for (const [path, description, editorButton, scopeSelector] of [
-      ['/nodes', 'node/create', '添加节点', '.vela-mobile-editor'],
-      ['/hosts', 'host/create', '添加主机', '.vela-mobile-editor'],
+      ['/servers', 'server/connect', '接入服务器', '.vela-node-connect'],
+      ['/hosts', 'host/create', '添加线路地址', '.vela-mobile-editor'],
       ['/outbound', 'outbound/create', /添加.*出站/, '.vela-mobile-editor'],
       ['/routing', 'routing/create', /添加.*规则/, '.vela-mobile-editor'],
       ['/xray#balancer', 'xray/balancer/create', '负载均衡', '.vela-mobile-editor'],
@@ -1071,7 +1275,9 @@ try {
       if (path === '/xray#balancer') {
         await page.locator('.vela-managed-section-directory').getByRole('button').first().tap();
       }
-      if (path === '/nodes' || path === '/hosts') {
+      if (path === '/servers') {
+        await page.getByRole('button', { name: '滑动接入服务器', exact: true }).press('Enter');
+      } else if (path === '/hosts') {
         await page.locator('.vela-management-resource .vela-slide-add').press('Enter');
       } else if (path === '/outbound' || path === '/routing') {
         await page.locator('.vela-slide-add[data-variant="management"]:visible').press('Enter');
@@ -1080,6 +1286,14 @@ try {
       }
       const editor = page.locator(scopeSelector + ':visible');
       await editor.waitFor();
+      const actions = await editor.locator('.vela-management-footer-bar button').evaluateAll((buttons) =>
+        buttons.map((button) => {
+          const { backgroundColor, borderTopWidth } = getComputedStyle(button);
+          return [Math.round(button.getBoundingClientRect().height), backgroundColor, borderTopWidth];
+        }));
+      assert.deepEqual(actions, Array(2).fill([44, 'rgba(0, 0, 0, 0)', '0px']), description);
+      assert.equal(await editor.locator('header').getByRole('button', { name: '返回' }).count(), 0);
+      if (path === '/servers') await editor.locator('.vela-node-connect-parameters > summary').click();
       const sections = await editor.locator('.vela-mobile-editor-sections button').all();
       let checked = 0;
       if (sections.length) {
@@ -1099,16 +1313,18 @@ try {
     const certificateForm = page.locator('.vela-management-task form');
     await certificateForm.waitFor();
     const certificateRequest = page.locator('.vela-management-task');
-    const certificateFields = certificateForm.locator('input');
-    const methodSelect = certificateForm.getByRole('combobox', { name: '验证方式' });
+    const certificateFields = certificateForm.locator('input:not([type=radio])');
+    const httpMethod = certificateForm.getByRole('radio', { name: /ACME/ });
+    const dnsMethod = certificateForm.getByRole('radio', { name: 'Cloudflare DNS', exact: true });
+    assert.equal(await httpMethod.isChecked(), true);
     assert.equal(await auditKeyboardFields(certificateForm, 'certificates/http-01'), 1);
     await certificateFields.nth(0).fill('edge.example.invalid');
     await capture('management-certificate-http');
     await certificateRequest.locator('footer button').last().click();
     await certificateRequest.getByRole('status').waitFor();
-    await methodSelect.tap();
+    await dnsMethod.tap();
     assert.equal(await page.evaluate(() => document.documentElement.hasAttribute('data-vela-keyboard')), false);
-    await page.getByRole('button', { name: 'Cloudflare DNS', exact: true }).tap();
+    assert.equal(await dnsMethod.isChecked(), true);
     assert.equal(await auditKeyboardFields(certificateForm, 'certificates/dns-01'), 3);
     await certificateFields.nth(1).fill('synthetic-zone');
     await certificateFields.nth(2).fill('synthetic-token');
@@ -1169,6 +1385,33 @@ try {
     await page.goto(origin + '/panel/settings#security');
     const tokenEntry = page.getByRole('button', { name: /合成面板令牌/ });
     await tokenEntry.waitFor();
+    const mcpSwitch = page.getByRole('switch', { name: 'MCP 服务器', exact: true });
+    const measureMcpSwitch = () => mcpSwitch.evaluate((button) => {
+      const toggle = button.getBoundingClientRect();
+      const card = button.closest('.vela-client-mobile-card').getBoundingClientRect();
+      const description = button.closest('.setting-list-item')
+        .querySelector('.setting-list-description').getBoundingClientRect();
+      return {
+        rightInset: card.right - toggle.right,
+        textGap: toggle.left - description.right,
+        hitArea: [toggle.left - 1, toggle.right + 1].every((x) =>
+          [toggle.top - 9, toggle.bottom + 9].every((y) => button.contains(document.elementFromPoint(x, y))),
+        ),
+      };
+    });
+    const originalViewport = page.viewportSize();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ ...originalViewport, width });
+      for (const checked of ['false', 'true']) {
+        assert.equal(await mcpSwitch.getAttribute('aria-checked'), checked);
+        const { rightInset, textGap, hitArea } = await measureMcpSwitch();
+        assert.ok(rightInset >= 12, `MCP switch inset: ${rightInset}px at ${width}px`);
+        assert.ok(textGap >= 8, `MCP switch text gap: ${textGap}px at ${width}px`);
+        assert.equal(hitArea, true);
+        await mcpSwitch.tap();
+      }
+    }
+    await page.setViewportSize(originalViewport);
     await capture('management-security-tokens');
     await tokenEntry.tap();
     const tokenDetail = page.getByRole('dialog', { name: '合成面板令牌', exact: true });
@@ -1200,6 +1443,19 @@ try {
     assert.equal(new URL(page.url()).hash, '#basic');
 
     await page.goto(origin + '/panel/routing');
+    const routeEntries = ['路由测试', '基本路由', '路由规则'].map((name) =>
+      page.getByRole('button', { name, exact: true }),
+    );
+    const iconLeft = [];
+    for (const entry of routeEntries) {
+      iconLeft.push((await entry.locator('.vela-client-mobile-entry-icon').boundingBox()).x);
+    }
+    assert.ok(iconLeft.every((left) => left === iconLeft[0]), 'routing entry icons align');
+    await capture('management-routing-directory');
+    await routeEntries[1].tap();
+    const basicRouteDialog = page.getByRole('dialog', { name: '基本路由', exact: true });
+    await basicRouteDialog.getByRole('button', { name: '返回', exact: true }).tap();
+    await basicRouteDialog.waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: '路由测试', exact: true }).tap();
     const routeTester = page.getByRole('dialog', { name: '路由测试', exact: true });
     assert.equal(await auditKeyboardFields(routeTester, 'routing/tester'), 2);
@@ -1256,6 +1512,10 @@ try {
       await page.goto(origin + '/panel/more');
       await page.locator(`.vela-management-directory [href$="/panel/${directory}"]`).click();
       const entry = page.locator(`.vela-management-section-links [href$="/panel/${directory}#${section}"]`);
+      await entry.waitFor();
+      const directoryLinks = page.locator('.vela-management-section-links .vela-managed-section-link');
+      assert.equal(await directoryLinks.count(),
+        await directoryLinks.locator('.vela-client-mobile-entry-icon > .anticon').count());
       if (directory === 'settings') {
         await page.getByRole('heading', { name: '面板设置', exact: true }).waitFor();
         assert.equal((await entry.innerText()).trim(), '系统设置');
@@ -1283,10 +1543,26 @@ try {
 
     async function captureManagementSections(scope, label) {
       await scope.waitFor();
+      const switchRows = await scope.locator('.setting-list-item:visible .ant-col > .ant-switch:only-child')
+        .evaluateAll((controls) => controls.map((control) => {
+          const { right, left, top, height } = control.getBoundingClientRect();
+          const row = control.closest('.setting-list-item');
+          const meta = row.querySelector('.setting-list-meta').getBoundingClientRect();
+          return {
+            horizontalGap: left - meta.right,
+            rightInset: row.getBoundingClientRect().right - right,
+            centerOffset: Math.abs(top + height / 2 - (meta.top + meta.height / 2)),
+          };
+        }));
+      for (const row of switchRows) {
+        assert.ok(row.horizontalGap >= 4 && row.rightInset >= 12 && row.centerOffset < 2,
+          label + ' switch alignment ' + JSON.stringify(row));
+      }
       await auditKeyboardFields(scope, label);
       await capture('management-' + label.replaceAll('/', '-'));
       const children = await scope.locator('.vela-managed-section-directory').getByRole('button').all();
       for (const [index, entry] of children.entries()) {
+        assert.equal(await entry.locator('.vela-client-mobile-entry-icon > .anticon').count(), 1, label);
         const title = (await entry.innerText()).trim();
         await entry.tap();
         const screen = page.getByRole('dialog', { name: title, exact: true }).last();
@@ -1322,8 +1598,8 @@ try {
     const managementNav = managementPage.locator('.vela-management-directory');
     const managementTab = page.locator('.vela-mobile-nav button').last();
     const managementSlider = managementPage.locator('.vela-slide-add[data-variant="management"]');
-    const routes = ['/groups', '/nodes', '/certificates', '/hosts', '/outbound',
-      '/routing', '/settings', '/xray', '/bbr', '/api-docs', '/notifications/settings', '/notifications'];
+    const routes = ['/groups', '/servers', '/certificates', '/hosts', '/outbound',
+      '/routing', '/settings', '/xray', '/bbr', '/system-clock', '/network-quota', '/api-docs', '/notifications/settings', '/notifications'];
     await managementNav.waitFor();
     await page.evaluate(() => document.fonts.ready);
     assert.equal(await managementTab.getAttribute('aria-current'), 'page');
@@ -1379,11 +1655,36 @@ try {
     }
 
     await managementNav.getByRole('button', { name: '命令面板' }).click();
-    const managementPalette = page.locator('.command-palette-modal');
+    const managementPalette = page.getByRole('dialog', { name: '搜索', exact: true });
     await managementPalette.waitFor();
     assert.equal(await managementPalette.locator('input').evaluate((field) => field === document.activeElement), false);
-    await page.keyboard.press('Escape');
+    const searchBack = managementPalette.getByRole('button', { name: '返回', exact: true });
+    const backBounds = await searchBack.boundingBox();
+    assert.ok(backBounds.width >= 44 && backBounds.height >= 44 && backBounds.y >= 96);
+    await capture('management-global-search');
+    await searchBack.tap();
     await managementPalette.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).pathname, '/panel/more');
+    await managementNav.getByRole('button', { name: '命令面板' }).tap();
+    const searchField = managementPalette.getByRole('textbox', { name: '搜索' });
+    await searchField.fill('路由');
+    await managementPalette.getByRole('button', { name: '路由', exact: true }).waitFor();
+    await page.evaluate(() => window.setPreviewViewport(505));
+    await page.locator('html[data-vela-keyboard]').waitFor();
+    await capture('management-global-search-keyboard');
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await managementPalette.waitFor();
+    assert.equal(await searchField.inputValue(), '路由');
+    assert.equal(await searchField.evaluate((field) => field === document.activeElement), false);
+    await page.evaluate(() => window.setPreviewViewport(844));
+    await page.locator('html[data-vela-keyboard]').waitFor({ state: 'detached' });
+    await page.evaluate(() => window.TelegramGameProxy.receiveEvent('back_button_pressed', {}));
+    await managementPalette.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).pathname, '/panel/more');
+    await managementNav.getByRole('button', { name: '命令面板' }).tap();
+    await swipe(managementPalette.locator('.vela-mobile-panel-scroll'));
+    await managementPalette.waitFor({ state: 'hidden' });
+    assert.equal(new URL(page.url()).pathname, '/panel/more');
 
     const visibility = managementPage.getByRole('region', { name: '菜单显示' });
     const hideEntries = visibility.getByRole('switch', { name: '隐藏选中的入口' });
@@ -1393,8 +1694,9 @@ try {
     await apiEntry.waitFor({ state: 'hidden' });
     assert.equal(await managementNav.getByRole('link').count(), routes.length - 1);
     await visibility.getByText('选择隐藏项', { exact: true }).click();
-    await visibility.getByRole('checkbox', { name: '节点', exact: true }).check();
-    await managementNav.getByRole('link', { name: '节点', exact: true }).waitFor({ state: 'hidden' });
+    assert.equal(await visibility.getByRole('checkbox', { name: '服务器批量操作', exact: true }).count(), 0);
+    await visibility.getByRole('checkbox', { name: '主机', exact: true }).check();
+    await managementNav.getByRole('link', { name: '主机', exact: true }).waitFor({ state: 'hidden' });
     await capture('management-menu-visibility');
     await page.reload();
     await managementNav.waitFor();
@@ -1429,14 +1731,24 @@ try {
     console.log(theme + ' management: card geometry, appearance, route coverage, back restoration, search and slide passed');
 
     const visibleContent = page.locator('.vela-panel-surface .content-area:visible');
-    for (const [path, direction] of [
-      ['/clients', 1], ['/inbounds', 1], ['/', 1],
+    const navigation = page.locator('.vela-mobile-nav');
+    await page.goto(origin + '/panel/');
+    await page.locator('.index-page .ov-resource-summary').waitFor();
+    const homeHistoryKey = await page.evaluate(() => window.history.state.key);
+    await navigation.getByRole('button', { name: '用户', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/panel/clients');
+    const usersHistoryKey = await page.evaluate(() => window.history.state.key);
+    await navigation.getByRole('button', { name: '管理', exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/panel/more');
+    for (const [path, direction, historyKey] of [
+      ['/clients', 1, usersHistoryKey], ['/', 1, homeHistoryKey],
       ['/inbounds', -1], ['/clients', -1], ['/more', -1],
     ]) {
       await visibleContent.waitFor();
       await swipe(visibleContent, direction, 640);
       await page.waitForURL((url) => url.pathname === '/panel' + path ||
         (path === '/' && url.pathname === '/panel'));
+      if (historyKey) assert.equal(await page.evaluate(() => window.history.state.key), historyKey);
     }
 
     for (const path of ['/', '/inbounds', '/clients', '/groups', '/nodes', '/certificates',
@@ -1444,7 +1756,7 @@ try {
       await page.goto(origin + '/panel' + path);
       await page.locator('.vela-brand-header[data-panel]').waitFor();
       await page.keyboard.press('Control+k');
-      const palette = page.locator('.command-palette-modal');
+      const palette = page.getByRole('dialog', { name: '搜索', exact: true });
       await palette.waitFor();
       assert.equal(await palette.locator('input').evaluate((field) => field === document.activeElement), false);
       assert.equal(await auditKeyboardFields(palette, 'global-search' + path), 1);
@@ -1452,10 +1764,123 @@ try {
       await palette.waitFor({ state: 'hidden' });
     }
 
+    const scrollRecords = Array.from({ length: 20 }, (_, index) => ({
+      ...records[0], id: index + 100, email: 'scroll-fixture-' + index, inboundIds: [1],
+    }));
+    await page.route('**/panel/api/clients/list/paged*', (route) => route.fulfill({
+      json: { success: true, obj: { items: scrollRecords, total: scrollRecords.length,
+        filtered: scrollRecords.length, page: 1, pageSize: 25, summary, groups: [] } },
+    }));
+    await page.goto(origin + '/panel/clients');
+    await layout.getByText('scroll-fixture-0', { exact: true }).waitFor();
+    await openOperations();
+    await surface.getByRole('button', { name: '批量管理', exact: true }).tap();
+    await route('batch');
+    const selection = layout.getByRole('checkbox', { name: 'scroll-fixture-8', exact: true });
+    await selection.check();
+    const clientViewport = page.locator('.clients-page .content-area');
+    const selectionOffset = await clientViewport.evaluate((viewport) => {
+      viewport.scrollTop = 920;
+      return viewport.scrollTop;
+    });
+    assert.ok(selectionOffset > 0);
+    await layout.locator('.vela-client-batch-bar').getByRole('button', { name: '操作', exact: true }).tap();
+    await route('bulk-actions');
+    await back();
+    await route('batch');
+    assert.ok(Math.abs(await clientViewport.evaluate((viewport) => viewport.scrollTop) - selectionOffset) <= 1);
+    assert.equal(await selection.isChecked(), true);
+
+    await page.unroute('**/panel/api/clients/list/paged*');
+    let scopedRecords = [{ ...records[0], inboundIds: [1, 4] }, records[1]];
+    const detachRequests = [];
+    const globalDeletes = [];
+    await page.route('**/panel/api/clients/list/paged*', (request) => request.fulfill({
+      json: { success: true, obj: { items: scopedRecords, total: scopedRecords.length,
+        filtered: scopedRecords.length, page: 1, pageSize: 25, summary, groups: [] } },
+    }));
+    await page.route('**/panel/api/clients/del/**', (request) => {
+      globalDeletes.push(request.request().url());
+      return request.fulfill({ json: { success: true } });
+    });
+    await page.route('**/panel/api/clients/fixture-alex/detach', async (request) => {
+      detachRequests.push(request.request().postDataJSON());
+      scopedRecords = [{ ...scopedRecords[0], inboundIds: [1] }, scopedRecords[1]];
+      await request.fulfill({ json: { success: true } });
+    });
+    await page.goto(origin + '/panel/clients');
+    const localBinding = rows.getByRole('button', { name: /合成入站.*fixture-alex/ });
+    const remoteBinding = rows.getByRole('button', { name: /合成 TUIC.*fixture-alex/ });
+    await remoteBinding.tap();
+    await route('record');
+    assert.equal(await surface.getByRole('button', { name: '删除', exact: true }).count(), 0);
+    const detachAction = surface.getByRole('button', { name: '解除入站关联', exact: true });
+    const detachDialog = page.locator('.vela-mobile-panel-layer[data-mode="confirm"]:visible');
+    const confirmDetach = detachDialog.getByRole('button', { name: '确认解除关联', exact: true });
+    await detachAction.tap();
+    await confirmDetach.waitFor();
+    assert.match(await detachDialog.innerText(), /fixture-alex.*合成 TUIC/);
+    assert.deepEqual(detachRequests, []);
+    assert.deepEqual(globalDeletes, []);
+    await detachDialog.getByRole('button', { name: '取消', exact: true }).tap();
+    await detachDialog.waitFor({ state: 'hidden' });
+    await back();
+    await route();
+    await localBinding.waitFor();
+    await remoteBinding.tap();
+    await route('record');
+    await detachAction.tap();
+    await confirmDetach.tap();
+    await route();
+    await localBinding.waitFor();
+    await remoteBinding.waitFor({ state: 'hidden' });
+    assert.deepEqual(detachRequests, [{ inboundIds: [4] }]);
+    assert.deepEqual(globalDeletes, []);
+    await rows.getByRole('button', { name: /\bfixture-bao\b/ }).tap();
+    await route('record');
+    await surface.getByRole('button', { name: '删除', exact: true }).tap();
+    await detachDialog.getByRole('button', { name: '删除', exact: true }).waitFor();
+    assert.deepEqual(globalDeletes, []);
+    await detachDialog.getByRole('button', { name: '取消', exact: true }).tap();
+    await back();
+    await route();
+    console.log(theme, 'scoped inbound detachment confirmed; client and other inbound retained');
+
+    scopedRecords = [{ ...records[0], inboundIds: [1, 4] }, records[1]];
+    const livePolls = [];
+    let remoteReachable = true;
+    let remoteRate = 2048;
+    await page.route('**/panel/api/clients/liveNodes', async (request) => {
+      livePolls.push(Date.now());
+      await request.fulfill({ json: { success: true, obj: {
+        nodes: { 7: { reachable: remoteReachable, online: ['fixture-alex'], active: [tuic.tag] } },
+        speeds: remoteReachable ? [{ email: 'fixture-alex', down: remoteRate, up: 1024 }] : [],
+      } } });
+    });
+    await page.goto(origin + '/panel/clients');
+    const polledStatus = remoteBinding.locator('.vela-client-state');
+    const polledRate = layout.locator('.vela-client-card').filter({ has: page.getByText('合成 TUIC', { exact: true }) })
+      .locator('.vela-traffic-live').first();
+    await polledStatus.filter({ hasText: /^在线$/ }).waitFor();
+    await polledRate.filter({ hasText: '2.00 KB/s' }).waitFor();
+    remoteReachable = false;
+    await polledStatus.filter({ hasText: /^离线$/ }).waitFor();
+    remoteReachable = true;
+    remoteRate = 4096;
+    await polledStatus.filter({ hasText: /^在线$/ }).waitFor();
+    await polledRate.filter({ hasText: '4.00 KB/s' }).waitFor();
+    assert.ok(livePolls.length >= 3);
+    const lastIntervals = livePolls.slice(-3).slice(1).map((time, i) => time - livePolls.slice(-3)[i]);
+    assert.ok(lastIntervals.every((ms) => ms >= 700 && ms < 2300), lastIntervals.join(', '));
+    console.log(theme, 'live node sample intervals (ms)', lastIntervals);
+
     await page.goto(origin + '/login.html');
     const login = page.locator('.vela-telegram-entry');
     await login.waitFor();
     assert.equal(await auditKeyboardFields(login, 'telegram-entry'), 0);
+    const pollCount = livePolls.length;
+    await new Promise((resolve) => setTimeout(resolve, 1250));
+    assert.equal(livePolls.length, pollCount, 'paused polling when users page was closed');
     assert.deepEqual(errors, []);
     await context.close();
   }

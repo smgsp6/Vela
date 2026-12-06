@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useLocation } from 'react-router';
 import {
+  ApiOutlined, DiscordOutlined, FileTextOutlined, LinkOutlined, MailOutlined,
+  SafetyOutlined, SettingOutlined, WarningOutlined, WechatOutlined,
+} from '@ant-design/icons';
+import {
   Alert,
   Button,
   Card,
@@ -44,20 +48,31 @@ interface ApiMsg {
   obj?: unknown;
 }
 
-const sectionLabels: Record<string, string> = {
-  general: 'pages.settings.panelSettings',
-  security: 'pages.settings.securitySettings',
-  email: 'pages.settings.emailSettings',
-  discord: 'pages.settings.discordSettings',
-  wechat: 'pages.settings.wechatSettings',
-  subscription: 'pages.settings.subSettings',
-  'subscription-formats': 'menu.subFormats',
-  'subscription-balancers': 'pages.settings.subBalancers.menu',
+const sections = {
+  general: { label: 'velaPanelSettings.system', Icon: SettingOutlined },
+  security: { label: 'pages.settings.securitySettings', Icon: SafetyOutlined },
+  email: { label: 'pages.settings.emailSettings', Icon: MailOutlined },
+  discord: { label: 'pages.settings.discordSettings', Icon: DiscordOutlined },
+  wechat: { label: 'pages.settings.wechatSettings', Icon: WechatOutlined },
+  subscription: { label: 'pages.settings.subSettings', Icon: LinkOutlined },
+  'subscription-formats': { label: 'menu.subFormats', Icon: FileTextOutlined },
+  'subscription-balancers': { label: 'pages.settings.subBalancers.menu', Icon: ApiOutlined },
 };
-const tabSlugs = Object.keys(sectionLabels);
+const tabSlugs = Object.keys(sections) as (keyof typeof sections)[];
 
 function scrollTarget() {
   return document.getElementById('content-layout') as HTMLElement;
+}
+
+function isLoopbackListen(address: string): boolean {
+  if (address.startsWith('127.')) return true;
+  if (!address.includes(':')) return false;
+  try {
+    const { hostname } = new URL(`http://[${address}]/`);
+    return hostname === '[::1]' || hostname.startsWith('[::ffff:7f');
+  } catch {
+    return false;
+  }
 }
 
 export default function SettingsPage() {
@@ -90,7 +105,7 @@ export default function SettingsPage() {
   const [alertVisible, setAlertVisible] = useState(true);
   const location = useLocation();
   const slug = location.hash.replace(/^#/, '');
-  const activeSlug = tabSlugs.includes(slug) ? slug : 'general';
+  const activeSlug = tabSlugs.find((key) => key === slug) ?? 'general';
 
   async function onSave() {
     const result = AllSettingSchema.safeParse(allSetting);
@@ -144,17 +159,14 @@ export default function SettingsPage() {
     });
   }
 
+  const isPlainHttp = window.location.protocol === 'http:';
   const confAlerts = useMemo<string[]>(() => {
     const out: string[] = [];
-    if (window.location.protocol !== 'https:') {
+    if (isPlainHttp) {
       out.push(t('pages.settings.warnHttp'));
     }
-    if (allSetting.webPort === 2053) {
-      out.push(t('pages.settings.warnDefaultPort'));
-    }
-    const segs = window.location.pathname.split('/').length < 4;
-    if (segs && allSetting.webBasePath === '/') {
-      out.push(t('pages.settings.warnDefaultBasePath'));
+    if (!isLoopbackListen(allSetting.webListen)) {
+      out.push(t('pages.settings.warnNonLoopbackListen'));
     }
     if (allSetting.subEnable) {
       let subPath = allSetting.subPath;
@@ -183,7 +195,7 @@ export default function SettingsPage() {
       }
     }
     return out;
-  }, [allSetting, t]);
+  }, [allSetting, isPlainHttp, t]);
 
   const pageClass = useMemo(() => {
     const classes = ['settings-page'];
@@ -222,21 +234,19 @@ export default function SettingsPage() {
   const securityWarning =
     confAlerts.length > 0 && alertVisible ? (
       <Alert
-        type="error"
+        type={isPlainHttp ? 'error' : 'info'}
         showIcon
+        icon={isPlainHttp ? <WarningOutlined aria-hidden /> : undefined}
         closable={{ onClose: () => setAlertVisible(false) }}
         className="conf-alert"
-        title={t('pages.settings.securityWarnings')}
-        description={
-          <>
-            <b>{t('pages.settings.panelExposed')}</b>
-            <ul>
-              {confAlerts.map((msg, i) => (
-                <li key={i}>{msg}</li>
-              ))}
-            </ul>
-          </>
-        }
+        title={t(isPlainHttp ? 'pages.settings.securityWarnings' : 'pages.settings.securityNotice')}
+        description={confAlerts.length === 1 ? confAlerts[0] : (
+          <ul>
+            {confAlerts.map((msg, i) => (
+              <li key={i}>{msg}</li>
+            ))}
+          </ul>
+        )}
       />
     ) : null;
 
@@ -292,11 +302,10 @@ export default function SettingsPage() {
                                 ? allSetting.subJsonEnable
                                 : true),
                         )
-                        .map((key) => ({
-                          key,
-                          label: t(key === 'general' ? 'velaPanelSettings.system' : sectionLabels[key]),
-                          to: `/settings#${key}`,
-                        }))}
+                        .map((key) => {
+                          const { label, Icon } = sections[key];
+                          return { key, label: t(label), icon: <Icon aria-hidden />, to: `/settings#${key}` };
+                        })}
                       saveLabel={t('pages.settings.save')}
                       saveDisabled={saveDisabled}
                       saving={spinning}

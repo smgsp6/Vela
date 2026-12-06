@@ -8,7 +8,7 @@ import { keepTelegramExpanded } from '@/utils/telegramViewport';
 import { applyDocumentTitle } from '@/utils';
 import { ThemeProvider } from '@/hooks/useTheme';
 import VelaBrandMark from '@/components/VelaBrandMark';
-import { noticeLaunchPath } from '@/pages/notifications/notificationApi';
+import { noticeLaunchPath, rememberLoginNotice } from '@/pages/notifications/notificationApi';
 import VelaBrandHeader from '@/components/VelaBrandHeader';
 
 installMobileKeyboardViewport();
@@ -53,9 +53,20 @@ async function start() {
         },
         body: JSON.stringify({ initData }),
       });
-      if (response.ok && (await response.json()).success === true) {
-        window.location.replace(base + 'panel/' + noticeLaunchPath(initData));
+      if (response.status === 429) {
+        const seconds = Number(response.headers.get('Retry-After'));
+        const wait = Number.isInteger(seconds) && seconds > 0 ? `${seconds} 秒后` : '稍后';
+        renderTelegramEntry(`登录尝试过于频繁，请${wait}从机器人重新打开小程序。`);
         return;
+      }
+      if (response.ok) {
+        const result = await response.json() as { success?: boolean; loginNoticeId?: unknown };
+        if (result.success === true) {
+          const destination = noticeLaunchPath(initData, window.location.search);
+          rememberLoginNotice(destination ? undefined : result.loginNoticeId);
+          window.location.replace(base + 'panel/' + destination);
+          return;
+        }
       }
     } catch {
       // The same retry instructions apply when the connection drops mid-login.

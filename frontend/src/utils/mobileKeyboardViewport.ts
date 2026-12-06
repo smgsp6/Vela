@@ -4,6 +4,7 @@ const EDITABLE =
   ':is(textarea, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="number"], [type="url"], [type="tel"]), [contenteditable="true"])';
 const CONTROL = '.ant-picker, .ant-input-affix-wrapper, .ant-input-number, .ant-select, .vela-native-json-editor';
 const OVERLAY = '.ant-drawer, .ant-modal-wrap, .command-palette-backdrop, .vela-mobile-panel-layer';
+const STABLE_EDITOR = '.vela-keyboard-stable-editor';
 const SURFACE_SCROLL =
   '.vela-mobile-panel-scroll, .vela-inbound-settings-scroll, .vela-mobile-editor-scroll, .content-area, .ant-modal-body, .ant-drawer-body, .command-palette-body, .login-app';
 
@@ -38,6 +39,7 @@ export function installMobileKeyboardViewport(): void {
   let keyboard = false;
   let viewportTop = -1;
   let viewportHeight = -1;
+  let measuredHeight = -1;
   let overlayKeyboard = false;
   let panelKeyboardTarget: HTMLElement | null = null;
   let restingScroll: { element: HTMLElement; top: number } | null = null;
@@ -52,7 +54,20 @@ export function installMobileKeyboardViewport(): void {
     if (!keyboard || focusedField() !== field) return;
     const control = field.closest(CONTROL) ?? field;
     const wrapper = control.getBoundingClientRect();
-    const visibleTop = visual?.offsetTop ?? 0;
+    const pickerResults = field.closest('.vela-form-picker')
+      ?.querySelector<HTMLElement>('.vela-form-picker-options');
+    const firstResult = pickerResults?.firstElementChild;
+    let resultBottom = 0;
+    if (pickerResults && firstResult) {
+      const results = pickerResults.getBoundingClientRect();
+      resultBottom = Math.min(
+        results.bottom,
+        results.top + pickerResults.clientTop + firstResult.getBoundingClientRect().height,
+      );
+    }
+    const visibleTop = field.closest(STABLE_EDITOR)
+      ? viewportTop + fixedFrame.getBoundingClientRect().top
+      : visual?.offsetTop ?? 0;
     const safeTop = Number.parseFloat(root.style.getPropertyValue('--vela-telegram-top')) || 0;
     const visibleBottom = visibleTop + viewportHeight;
     const overlay = field.closest(OVERLAY);
@@ -68,10 +83,12 @@ export function installMobileKeyboardViewport(): void {
       const bottom = Math.min(box.bottom, visibleBottom) - 8;
       if (bottom <= top) continue;
       const input = wrapper.height <= bottom - top ? wrapper : field.getBoundingClientRect();
+      const withResult = Math.max(input.bottom, resultBottom);
+      const targetBottom = withResult - input.top <= bottom - top ? withResult : input.bottom;
       const delta =
         input.height > bottom - top || input.top < top
           ? input.top - top
-          : Math.max(0, input.bottom - bottom);
+          : Math.max(0, targetBottom - bottom);
       if (Math.abs(delta) >= 1) parent.scrollTop += delta;
       return;
     }
@@ -104,9 +121,12 @@ export function installMobileKeyboardViewport(): void {
         root.removeAttribute('data-vela-keyboard-overlay');
         root.removeAttribute('data-vela-keyboard-anchored');
         overlayKeyboard = false;
+        const preserveEditorScroll = panelKeyboardTarget?.matches(STABLE_EDITOR);
         panelKeyboardTarget?.removeAttribute('data-vela-keyboard-target');
         panelKeyboardTarget = null;
-        if (restingScroll?.element.isConnected) restingScroll.element.scrollTop = restingScroll.top;
+        if (!preserveEditorScroll && restingScroll?.element.isConnected) {
+          restingScroll.element.scrollTop = restingScroll.top;
+        }
         restingScroll = null;
         manuallyScrolled = false;
       }
@@ -114,9 +134,18 @@ export function installMobileKeyboardViewport(): void {
       return;
     }
 
-    const top = Math.round(Math.max(0, (visual?.offsetTop ?? 0) - fixed.top));
+    const panel = field?.closest<HTMLElement>('.vela-mobile-panel-layer') ?? panelKeyboardTarget;
     const roundedHeight = Math.round(height);
-    const viewportChanged = top !== viewportTop || roundedHeight !== viewportHeight;
+    // Keep the editor anchored while iOS pans to its caret or changes the candidate bar.
+    // Move its bottom edge only when a keyboard resize changes the visible bottom.
+    const keepAnchor = panel?.matches(STABLE_EDITOR) && panel === panelKeyboardTarget && wasOpen && !focusChanged;
+    const measuredTop = Math.round(Math.max(0, (visual?.offsetTop ?? 0) - fixed.top));
+    const top = keepAnchor ? viewportTop : measuredTop;
+    const visibleHeight = keepAnchor && roundedHeight === measuredHeight
+      ? viewportHeight
+      : Math.max(0, measuredTop + roundedHeight - top);
+    measuredHeight = roundedHeight;
+    const viewportChanged = top !== viewportTop || visibleHeight !== viewportHeight;
     if (field) {
       const inOverlay = !!field.closest(OVERLAY);
       root.toggleAttribute('data-vela-keyboard-anchored', !inOverlay && !!field.closest('.vela-panel-surface'));
@@ -124,7 +153,6 @@ export function installMobileKeyboardViewport(): void {
         overlayKeyboard = inOverlay;
         root.toggleAttribute('data-vela-keyboard-overlay', inOverlay);
       }
-      const panel = field.closest<HTMLElement>('.vela-mobile-panel-layer');
       if (panel !== panelKeyboardTarget) {
         panelKeyboardTarget?.removeAttribute('data-vela-keyboard-target');
         panel?.setAttribute('data-vela-keyboard-target', '');
@@ -135,9 +163,9 @@ export function installMobileKeyboardViewport(): void {
       viewportTop = top;
       root.style.setProperty('--vela-visible-top', `${top}px`);
     }
-    if (roundedHeight !== viewportHeight) {
-      viewportHeight = roundedHeight;
-      root.style.setProperty('--vela-visible-height', `${roundedHeight}px`);
+    if (visibleHeight !== viewportHeight) {
+      viewportHeight = visibleHeight;
+      root.style.setProperty('--vela-visible-height', `${visibleHeight}px`);
     }
     if (!wasOpen) root.setAttribute('data-vela-keyboard', '');
 

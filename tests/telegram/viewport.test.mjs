@@ -154,3 +154,4 @@ test('keeps Back available before Telegram added fullscreen and optional outside
   assert.equal(browser.bridge.isTelegramWebView(), false);
   assert.deepEqual(browser.events, []);
 });
+

@@ -14,7 +14,6 @@ import {
   EyeOutlined,
   InfoCircleOutlined,
   MoreOutlined,
-  PlusOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
   TeamOutlined,
@@ -22,6 +21,7 @@ import {
 } from '@ant-design/icons';
 
 import MobilePanelSurface from '@/components/MobilePanelSurface';
+import { ServerTitle } from '@/pages/servers/ServerFlag';
 import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import NodeHistoryPanel from './NodeHistoryPanel';
 import type { NodeRecord } from '@/api/queries/useNodesQuery';
@@ -32,11 +32,12 @@ import './NodeList.css';
 interface NodeListProps {
   nodes: NodeRecord[];
   loading?: boolean;
+  focusId?: number;
+  onExitFocus?: () => void;
   isMobile?: boolean;
   latestVersion?: string;
   selectedIds: number[];
   onSelectionChange: (ids: number[]) => void;
-  onAdd: () => void;
   onMtls: () => void;
   onEdit: (node: NodeRecord) => void;
   onDelete: (node: NodeRecord) => void;
@@ -87,6 +88,7 @@ function StatusDot({ status }: Pick<HealthProps, 'status'>) {
     <span
       className="node-status-dot"
       data-status={status === 'online' || status === 'offline' ? status : 'waiting'}
+      data-status-pulse={status === 'online' || undefined}
       aria-hidden
     />
   );
@@ -157,11 +159,12 @@ function useRelativeTime() {
 export default function NodeList({
   nodes,
   loading = false,
+  focusId,
+  onExitFocus,
   isMobile = false,
   latestVersion = '',
   selectedIds,
   onSelectionChange,
-  onAdd,
   onMtls,
   onEdit,
   onDelete,
@@ -174,6 +177,7 @@ export default function NodeList({
 }: NodeListProps) {
   const { t } = useTranslation();
   const relativeTime = useRelativeTime();
+  const focused = focusId !== undefined;
 
   const [showAddress, setShowAddress] = useState(false);
   const [mobileKey, setMobileKey] = useState<NodeRow['key'] | null>(null);
@@ -266,7 +270,7 @@ export default function NodeList({
                   onClick={() => onProbe(record)}
                 />
               </Tooltip>
-              {isUpdateEligible(record) && (
+              {!focused && isUpdateEligible(record) && (
                 <Tooltip title={t('pages.nodes.updatePanel')}>
                   <Button
                     type="text"
@@ -425,7 +429,7 @@ export default function NodeList({
         align: 'center',
         render: (_value, record) => {
           const canUpdate =
-            isUpdateEligible(record) &&
+            !focused && isUpdateEligible(record) &&
             isPanelUpdateAvailable(latestVersion, record.panelVersion || '');
           return (
             <Space size={4}>
@@ -526,6 +530,7 @@ export default function NodeList({
     [
       t,
       showAddress,
+      focused,
       relativeTime,
       latestVersion,
       onToggleEnable,
@@ -580,13 +585,13 @@ export default function NodeList({
   );
 
   if (isMobile) {
-    const record = dataSource.find((node) => node.key === mobileKey);
+    const record = dataSource.find((node) => node.key === (focusId ?? mobileKey));
     const eligible = dataSource.filter((node) => !node.transitive && isUpdateEligible(node));
     const selected = selectedIds.filter((id) => eligible.some((node) => node.id === id));
     const issue = record && statusIssue(record);
     return (
       <div className="vela-client-mobile-stack">
-        <ClientMobileGroup>
+        {!focused && <><ClientMobileGroup>
           <ClientMobileEntry icon={<SafetyCertificateOutlined />} onClick={onMtls}>{t('pages.nodes.mtls.title')}</ClientMobileEntry>
           {eligible.length > 0 && (
             <ClientMobileEntry icon={<CloudDownloadOutlined />} onClick={() => setMobileBatch(true)}>
@@ -605,9 +610,15 @@ export default function NodeList({
             ))}
           </ClientMobileGroup>
         ) : <p className="vela-management-note">{t('noData')}</p>}
+        </>}
         {record && (
-          <MobilePanelSurface mode="screen" title={record.name || String(record.key)}
-            className="vela-management-task" bottomBack onClose={() => mobileHistory ? setMobileHistory(false) : setMobileKey(null)}
+          <MobilePanelSurface mode="screen"
+            title={mobileHistory ? t('pages.index.systemHistoryTitle') : <ServerTitle label={record.name || String(record.key)} />}
+            className="vela-management-task" bottomBack onClose={() => {
+              if (mobileHistory) setMobileHistory(false);
+              else if (focused) onExitFocus?.();
+              else setMobileKey(null);
+            }}
             scrollKey={mobileHistory ? 'history' : 'detail'}>
             {mobileHistory ? <NodeHistoryPanel node={record} /> : (
               <div className="vela-client-mobile-stack">
@@ -619,41 +630,49 @@ export default function NodeList({
                         onChange={(next) => onToggleEnable(record, next)} />
                     </div>
                   )}
-                  <ClientMobileValue label={t('pages.nodes.status')}>
-                    <StatusLabel status={record.status} xrayState={record.xrayState} />
-                    {issue?.tip && <p className="vela-management-note">{issue.tip}</p>}
-                  </ClientMobileValue>
+                  {!focused && (
+                    <ClientMobileValue label={t('pages.nodes.status')}>
+                      <StatusLabel status={record.status} xrayState={record.xrayState} />
+                      {issue?.tip && <p className="vela-management-note">{issue.tip}</p>}
+                    </ClientMobileValue>
+                  )}
                   {record.remark && <ClientMobileValue label={t('pages.nodes.remark')}>{record.remark}</ClientMobileValue>}
                   <ClientMobileEntry next={false} icon={revealMobileAddress ? <EyeInvisibleOutlined /> : <EyeOutlined />}
                     detail={revealMobileAddress ? record.url : undefined}
                     onClick={() => setRevealMobileAddress((visible) => !visible)}>
                     {t('pages.index.toggleIpVisibility')}
                   </ClientMobileEntry>
-                  <ClientMobileValue label={t('pages.nodes.cpu')}>{formatPct(record.cpuPct, !record.unavailableMetrics?.includes('cpu'))}</ClientMobileValue>
-                  <ClientMobileValue label={t('pages.nodes.mem')}>{formatPct(record.memPct)}</ClientMobileValue>
-                  <ClientMobileValue label={t('pages.nodes.xrayVersion')}>{record.xrayVersion || '—'}</ClientMobileValue>
-                  <ClientMobileValue label={t('pages.nodes.panelVersion')}>{record.panelVersion || '—'}</ClientMobileValue>
-                  <ClientMobileValue label={t('pages.nodes.uptime')}>{formatUptime(record.uptimeSecs, !record.unavailableMetrics?.includes('uptime'))}</ClientMobileValue>
-                  <ClientMobileValue label={t('pages.nodes.latency')}>{record.latencyMs ? record.latencyMs + ' ms' : '—'}</ClientMobileValue>
-                  <ClientMobileValue label={t('clients')}>
-                    {[String(record.clientCount || 0),
-                      record.activeCount ? record.activeCount + ' ' + t('subscription.active') : '',
-                      record.disabledCount ? record.disabledCount + ' ' + t('disabled') : '',
-                      record.depletedCount ? record.depletedCount + ' ' + t('depleted') : '',
-                      record.onlineCount ? record.onlineCount + ' ' + t('online') : '',
-                    ].filter(Boolean).join(' · ')}
-                  </ClientMobileValue>
+                  {!focused && (
+                    <>
+                      <ClientMobileValue label={t('pages.nodes.cpu')}>{formatPct(record.cpuPct, !record.unavailableMetrics?.includes('cpu'))}</ClientMobileValue>
+                      <ClientMobileValue label={t('pages.nodes.mem')}>{formatPct(record.memPct)}</ClientMobileValue>
+                      <ClientMobileValue label={t('pages.nodes.xrayVersion')}>{record.xrayVersion || '—'}</ClientMobileValue>
+                      <ClientMobileValue label={t('pages.nodes.panelVersion')}>{record.panelVersion || '—'}</ClientMobileValue>
+                      <ClientMobileValue label={t('pages.nodes.uptime')}>{formatUptime(record.uptimeSecs, !record.unavailableMetrics?.includes('uptime'))}</ClientMobileValue>
+                      <ClientMobileValue label={t('pages.nodes.latency')}>{record.latencyMs ? record.latencyMs + ' ms' : '—'}</ClientMobileValue>
+                      <ClientMobileValue label={t('clients')}>
+                        {[String(record.clientCount || 0),
+                          record.activeCount ? record.activeCount + ' ' + t('subscription.active') : '',
+                          record.disabledCount ? record.disabledCount + ' ' + t('disabled') : '',
+                          record.depletedCount ? record.depletedCount + ' ' + t('depleted') : '',
+                          record.onlineCount ? record.onlineCount + ' ' + t('online') : '',
+                        ].filter(Boolean).join(' · ')}
+                      </ClientMobileValue>
+                    </>
+                  )}
                   <ClientMobileValue label={t('pages.nodes.lastHeartbeat')}>{relativeTime(record.lastHeartbeat)}</ClientMobileValue>
                 </ClientMobileGroup>
                 {!record.transitive && (
                   <>
                     <ClientMobileGroup>
+                      <ClientMobileEntry icon={<EditOutlined />} onClick={() => onEdit(record)}>{t('edit')}</ClientMobileEntry>
                       <ClientMobileEntry icon={<InfoCircleOutlined />} onClick={() => setMobileHistory(true)}>
                         {t('pages.index.systemHistoryTitle')}
                       </ClientMobileEntry>
+                    </ClientMobileGroup>
+                    <ClientMobileGroup>
                       <ClientMobileEntry icon={<ThunderboltOutlined />} next={false} onClick={() => onProbe(record)}>{t('pages.nodes.probe')}</ClientMobileEntry>
-                      <ClientMobileEntry icon={<EditOutlined />} onClick={() => onEdit(record)}>{t('edit')}</ClientMobileEntry>
-                      {isUpdateEligible(record) && (
+                      {!focused && isUpdateEligible(record) && (
                         <ClientMobileEntry icon={<CloudDownloadOutlined />} next={false} onClick={() => onUpdateNode(record)}>
                           {t('pages.nodes.updatePanel')}
                         </ClientMobileEntry>
@@ -698,10 +717,7 @@ export default function NodeList({
 
   return (
     <Card size="small" hoverable>
-      <div className="toolbar">
-        <Button type="primary" icon={<PlusOutlined aria-hidden />} onClick={onAdd}>
-          {t('pages.nodes.addNode')}
-        </Button>
+      {!focused && <div className="toolbar">
         <Button icon={<SafetyCertificateOutlined aria-hidden />} onClick={onMtls}>
           {t('pages.nodes.mtls.title')}
         </Button>
@@ -710,7 +726,7 @@ export default function NodeList({
             {t('pages.nodes.updateSelected', { count: selectedIds.length })}
           </Button>
         )}
-      </div>
+      </div>}
 
       {nodeTable}
     </Card>

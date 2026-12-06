@@ -5,7 +5,7 @@ import { ClientMobileEntry, ClientMobileGroup } from '@/components/clients/Clien
 import ClientTaskModal from '@/components/clients/ClientTaskModal';
 import { useInboundConfirmation } from '@/pages/inbounds/useInboundConfirmation';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AutoComplete,
@@ -28,7 +28,7 @@ import Select from '@/components/form/FormSelect';
 import { EyeOutlined, HistoryOutlined, ReloadOutlined, RetweetOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import { FormProvider, useForm, useWatch, type FieldPath } from 'react-hook-form';
+import { FormProvider, useController, useForm, useWatch, type FieldPath } from 'react-hook-form';
 
 import { HttpUtil, IntlUtil, RandomUtil, Wireguard } from '@/utils';
 import { formatInboundLabel } from '@/lib/inbounds/label';
@@ -36,6 +36,7 @@ import { generateMtprotoSecret } from '@/lib/xray/inbound-defaults';
 import { normalizeClientIps, type ClientIpInfo } from '@/lib/clients/ip-log';
 import { ExternalLinksFormSchema, type ExternalLinkRow } from '@/schemas/external-link';
 import ClientExternalLinksFields from './ClientExternalLinksFields';
+import ClientInboundChoices from './ClientInboundChoices';
 import { useDatepicker } from '@/hooks/useDatepicker';
 import { useClientHwids } from '@/hooks/useClientHwids';
 import { useRawHostsQuery } from '@/api/queries/useRawHostsQuery';
@@ -267,7 +268,11 @@ export default function ClientFormModal({
   const minWireguardDeviceLimit = Math.max(1, (client?.wireguardDevices?.length ?? 0) + 1);
 
   const methods = useForm<Values>({ defaultValues: EMPTY });
-  const inboundIds = useWatch({ control: methods.control, name: 'inboundIds' });
+  const { field: inboundField, fieldState: { error: inboundError } } = useController({
+    control: methods.control, name: 'inboundIds',
+  });
+  const inboundIds = inboundField.value;
+  const association = useRef<HTMLDivElement>(null);
   const delayedStart = useWatch({ control: methods.control, name: 'delayedStart' });
   const delayedDays = useWatch({ control: methods.control, name: 'delayedDays' });
   const expiryDate = useWatch({ control: methods.control, name: 'expiryDate' });
@@ -288,6 +293,13 @@ export default function ClientFormModal({
   const [submitting, setSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
   const { isMobile } = useMediaQuery();
+  useEffect(() => {
+    if (!open || !isMobile || mobileSection !== 'basic' || !inboundError) return;
+    const frame = requestAnimationFrame(() => {
+      association.current?.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [inboundError, isMobile, mobileSection, open]);
   const [mobileModal, mobileModalHolder] = Modal.useModal();
   const { confirm: confirmMobile, dialog: mobileConfirmDialog } = useInboundConfirmation(isMobile, mobileModal, messageApi);
   const [resetting, setResetting] = useState(false);
@@ -571,7 +583,8 @@ export default function ClientFormModal({
 
   // Host options cover selected inbounds only; bound disabled hosts stay
   // visible with a suffix so open+save never silently drops them.
-  const { hosts: rawHostRules, loading: hostRulesLoading } = useRawHostsQuery();
+  const { hosts: rawHostRules, loading: hostRulesLoading, fetchError: hostRulesError,
+    refetch: refetchHostRules } = useRawHostsQuery();
   const clientHostRuleIds = useWatch({ control: methods.control, name: 'clientHostRuleIds' });
   const hostRuleOptions = useMemo(() => {
     const selected = new Set(inboundIds || []);
@@ -613,10 +626,11 @@ export default function ClientFormModal({
   // Prune only bindings whose inbound was just deselected, never on
   // disabled state, so a temporarily disabled host survives untouched.
   function handleInboundChange(next: number[]) {
-    const prevSelected = new Set(inboundIds || []);
+    const prevSelected = new Set(methods.getValues('inboundIds') || []);
     const nextSelected = new Set(next || []);
     const removed = new Set([...prevSelected].filter((id) => !nextSelected.has(id)));
-    methods.setValue('inboundIds', next);
+    inboundField.onChange(next);
+    if (next.length > 0) methods.clearErrors('inboundIds');
     if (removed.size === 0) return;
     const current = methods.getValues('clientHostRuleIds') || [];
     if (current.length === 0) return;
@@ -758,6 +772,11 @@ export default function ClientFormModal({
     });
     if (!validated.success) {
       const issue = validated.error.issues[0];
+      if (isMobile && issue?.path[0] === 'inboundIds') {
+        methods.setError('inboundIds', { type: 'validate', message: issue.message });
+        if (mobileSection !== 'basic') onMobileSectionChange('basic');
+        return;
+      }
       messageApi.error(t(issue?.message ?? 'somethingWentWrong'));
       return;
     }
@@ -887,322 +906,379 @@ export default function ClientFormModal({
     }
   }
 
+  const ipLimitHintId = `${uid}-limit-ip-hint`;
+  const ipLimitControl = (
+    <Space.Compact style={{ display: 'flex', flex: 1 }}>
+      <InputNumber
+        id={`${uid}-limit-ip`}
+        aria-describedby={ipLimitHintId}
+        value={limitIp}
+        min={0}
+        disabled={limitIpDisabled}
+        style={{ flex: 1, ...(!isMobile && limitIpDisabled ? { pointerEvents: 'none' } : null) }}
+        onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
+      />
+      {isEdit && (
+        <Tooltip title={t('pages.clients.ipLog')}>
+          <Button
+            aria-label={t('pages.clients.ipLog')}
+            icon={<EyeOutlined aria-hidden />}
+            loading={ipsLoading}
+            onClick={openIpsModal}
+          >
+            {clientIps.length > 0 ? clientIps.length : ''}
+          </Button>
+        </Tooltip>
+      )}
+    </Space.Compact>
+  );
+  const hostRuleControlId = `${uid}-host-rule-override`;
+  const hasHostRuleChoices = !isMobile || hostRuleOptions.length > 0;
+  const hostRuleField = (
+    <Form.Item label={t('pages.clients.hostRuleOverride')}
+      htmlFor={hasHostRuleChoices ? hostRuleControlId : undefined}>
+      {hasHostRuleChoices ? (
+        <Select
+          id={hostRuleControlId}
+          mode="multiple"
+          tagRender={selectTagRender}
+          value={clientHostRuleIds || []}
+          onChange={(v) => methods.setValue('clientHostRuleIds', v)}
+          options={hostRuleOptions}
+          loading={isMobile && hostRulesLoading}
+          placeholder={t('pages.clients.hostRuleOverridePlaceholder')}
+          placement="topLeft"
+          listHeight={220}
+          allowClear
+          showSearch={{
+            filterOption: (input, option) =>
+              ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase()),
+          }}
+        />
+      ) : (
+        <div className="vela-client-host-rule-state">
+          <span>{t('pages.clients.hostRuleOverridePlaceholder')}</span>
+          {inboundIds.length > 0 && hostRulesLoading && <p role="status">{t('loading')}</p>}
+          {inboundIds.length > 0 && hostRulesError && !hostRulesLoading && (
+            <p role="status">{t('pages.clients.hostRuleLoadFailed')}</p>
+          )}
+          {!!hostRulesError && !hostRulesLoading && !!inboundIds.length && (
+            <Button size="small" onClick={() => void refetchHostRules()}>{t('pages.clients.hostRuleRetry')}</Button>
+          )}
+        </div>
+      )}
+    </Form.Item>
+  );
+  const enabledField = (
+    <Form.Item className={isMobile ? 'vela-client-basic-switch' : undefined}>
+      <div className={isMobile ? 'vela-client-basic-toggle' : undefined}>
+        {isMobile && <label htmlFor={`${uid}-enabled`}>{t('enable')}</label>}
+        <Switch id={`${uid}-enabled`} aria-label={t('enable')} checked={enable}
+          onChange={(v) => methods.setValue('enable', v)} />
+        {!isMobile && <span style={{ marginLeft: 8 }}>{t('enable')}</span>}
+      </div>
+    </Form.Item>
+  );
+  const delayedStartControl = (
+    <Switch id={`${uid}-delayed-start`} aria-label={t('pages.clients.delayedStart')} checked={delayedStart}
+      onChange={(next) => {
+        methods.setValue('delayedStart', next);
+        if (next) methods.setValue('expiryDate', 0);
+        else methods.setValue('delayedDays', 0);
+      }} />
+  );
+  const basicCard = isMobile ? 'vela-client-basic-card' : undefined;
+  const associationFields = (
+    <div className={basicCard}>
+      {isMobile ? (
+        <div className="vela-client-basic-assignment" ref={association}>
+          <h2>{t('pages.clients.attachedInbounds')}</h2>
+          {inboundError?.message && (
+            <p className="vela-client-assignment-error" id={`${uid}-inbound-error`} role="alert">
+              {t(inboundError.message)}
+            </p>
+          )}
+          <ClientInboundChoices options={inboundOptions} value={inboundIds}
+            onChange={handleInboundChange} inline
+            describedBy={inboundError ? `${uid}-inbound-error` : undefined} />
+        </div>
+      ) : (
+        <Form.Item label={t('pages.clients.attachedInbounds')} required={!isEdit} htmlFor={`${uid}-inbounds`}>
+          <SelectAllClearButtons options={inboundOptions} value={inboundIds} onChange={handleInboundChange} />
+          <Select
+            id={`${uid}-inbounds`}
+            mode="multiple"
+            tagRender={selectTagRender}
+            value={inboundIds}
+            onChange={handleInboundChange}
+            options={inboundOptions}
+            placeholder={t('pages.clients.selectInbound')}
+            placement="topLeft"
+            listHeight={220}
+            showSearch={{
+              filterOption: (input, option) =>
+                ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase()),
+            }}
+          />
+        </Form.Item>
+      )}
+
+    </div>
+  );
   const sections = [
     {
       key: 'basic',
       label: t('pages.clients.tabBasics'),
       children: (
         <>
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item label={t('pages.clients.email')} required htmlFor={`${uid}-email`}>
-                <Space.Compact style={{ display: 'flex' }}>
-                  <Input
-                    id={`${uid}-email`}
-                    value={email}
-                    placeholder={t('pages.clients.email')}
-                    style={{ flex: 1 }}
-                    onChange={(e) => methods.setValue('email', e.target.value)}
-                  />
-                  {!isEdit && (
-                    <Button
-                      aria-label={t('regenerate')}
-                      icon={<ReloadOutlined aria-hidden />}
-                      onClick={() => methods.setValue('email', RandomUtil.randomLowerAndNum(12))}
+          <div className={basicCard}>
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <Form.Item label={t('pages.clients.email')} required htmlFor={`${uid}-email`}>
+                  <Space.Compact style={{ display: 'flex' }}>
+                    <Input
+                      id={`${uid}-email`}
+                      value={email}
+                      placeholder={t('pages.clients.email')}
+                      style={{ flex: 1 }}
+                      onChange={(e) => methods.setValue('email', e.target.value)}
                     />
-                  )}
-                </Space.Compact>
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <FormField
-                name="totalGB"
-                label={t('pages.clients.totalGB')}
-                tooltip={t('pages.clients.totalGBDesc')}
-                transform={{ output: (v) => Number(v) || 0 }}
-              >
-                <InputNumber min={0} step={1} style={{ width: '100%' }} />
-              </FormField>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                htmlFor={`${uid}-limit-ip`}
-                label={t('pages.clients.limitIp')}
-                tooltip={t('pages.clients.limitIpDesc')}
-              >
-                <Tooltip title={limitIpNotice || undefined}>
-                  <span style={{ display: 'flex', width: '100%' }}>
-                    <Space.Compact style={{ display: 'flex', flex: 1 }}>
-                      <InputNumber
-                        id={`${uid}-limit-ip`}
-                        aria-describedby={`${uid}-limit-ip-hint`}
-                        value={limitIp}
-                        min={0}
-                        disabled={limitIpDisabled}
-                        style={{
-                          flex: 1,
-                          ...(limitIpDisabled ? { pointerEvents: 'none' } : null),
-                        }}
-                        onChange={(v) => methods.setValue('limitIp', Number(v) || 0)}
-                      />
-                      {isEdit && (
-                        <Tooltip title={t('pages.clients.ipLog')}>
-                          <Button
-                            aria-label={t('pages.clients.ipLog')}
-                            icon={<EyeOutlined aria-hidden />}
-                            loading={ipsLoading}
-                            onClick={openIpsModal}
-                          >
-                            {clientIps.length > 0 ? clientIps.length : ''}
-                          </Button>
-                        </Tooltip>
-                      )}
-                    </Space.Compact>
-                  </span>
-                </Tooltip>
-                <span id={`${uid}-limit-ip-hint`} hidden>
-                  {t('pages.clients.limitIpDesc')}
-                </span>
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item
-                htmlFor={`${uid}-limit-hwid`}
-                label={t('pages.clients.limitHwid')}
-                tooltip={t('pages.clients.limitHwidDesc')}
-              >
-                <Space.Compact style={{ display: 'flex' }}>
-                  <InputNumber
-                    id={`${uid}-limit-hwid`}
-                    aria-describedby={`${uid}-limit-hwid-hint`}
-                    value={limitHwid}
-                    min={0}
-                    style={{ flex: 1 }}
-                    onChange={(v) => methods.setValue('limitHwid', Number(v) || 0)}
-                  />
-                  {isEdit && (
-                    <Tooltip title={t('pages.clients.hwidLog')}>
+                    {!isEdit && (
                       <Button
-                        aria-label={t('pages.clients.hwidLog')}
-                        icon={<EyeOutlined aria-hidden />}
-                        loading={hwidsLoading}
-                        onClick={openHwidsModal}
-                      >
-                        {clientHwids.length > 0 ? clientHwids.length : ''}
-                      </Button>
-                    </Tooltip>
-                  )}
-                </Space.Compact>
-                <span id={`${uid}-limit-hwid-hint`} hidden>
-                  {t('pages.clients.limitHwidDesc')}
-                </span>
-              </Form.Item>
-            </Col>
-            {showWireguard && (
-              <Col xs={24} md={12}>
-                <FormField
-                  name="wgDeviceLimit"
-                  label={`WireGuard · ${t('pages.clients.wgDevices.limit')}`}
-                  tooltip={t('pages.clients.wgDevices.title')}
-                  transform={{ output: (value) => Number(value) }}
-                  rules={{
-                    validate: (value) =>
-                      (Number.isInteger(value) &&
-                        value >= minWireguardDeviceLimit &&
-                        value <= 32) ||
-                      `${t('pages.clients.wgDevices.limit')} (${minWireguardDeviceLimit}–32)`,
-                  }}
-                >
-                  <InputNumber
-                    min={minWireguardDeviceLimit}
-                    max={32}
-                    precision={0}
-                    style={{ width: '100%' }}
-                  />
-                </FormField>
-              </Col>
-            )}
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              {delayedStart ? (
-                <FormField
-                  name="delayedDays"
-                  label={t('pages.clients.expireDays')}
-                  transform={{ output: (v) => Number(v) || 0 }}
-                >
-                  <InputNumber min={0} style={{ width: '100%' }} />
-                </FormField>
-              ) : (
-                <Form.Item label={t('pages.clients.expiryTime')} htmlFor={`${uid}-expiry`}>
-                  <DateTimePicker
-                    id={`${uid}-expiry`}
-                    nativeOnMobile
-                    value={expiryDayjs}
-                    onChange={(d) => methods.setValue('expiryDate', d ? d.valueOf() : 0)}
-                  />
+                        aria-label={t('regenerate')}
+                        icon={<ReloadOutlined aria-hidden />}
+                        onClick={() => methods.setValue('email', RandomUtil.randomLowerAndNum(12))}
+                      />
+                    )}
+                  </Space.Compact>
                 </Form.Item>
-              )}
-            </Col>
-            <Col xs={12} md={6}>
-              <Form.Item label={t('pages.clients.delayedStart')} htmlFor={`${uid}-delayed-start`}>
-                <Switch
-                  id={`${uid}-delayed-start`}
-                  checked={delayedStart}
-                  onChange={(v) => {
-                    methods.setValue('delayedStart', v);
-                    if (v) methods.setValue('expiryDate', 0);
-                    else methods.setValue('delayedDays', 0);
-                  }}
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
-                <Select
-                  options={TRAFFIC_RESETS.map((r) => ({
-                    value: r,
-                    label: t(`pages.inbounds.periodicTrafficReset.${r}`),
-                  }))}
-                />
-              </FormField>
-            </Col>
-            {trafficReset === 'monthly' && (
-              <Col xs={24} md={12}>
-                <FormField
-                  name="trafficResetDay"
-                  label={t('pages.inbounds.periodicTrafficResetDay')}
-                  transform={{ output: (v) => Number(v) || 1 }}
-                >
-                  <InputNumber min={1} max={31} style={{ width: '100%' }} />
-                </FormField>
               </Col>
-            )}
-          </Row>
+            </Row>
+            {isMobile && enabledField}
+          </div>
 
-          <ClientRenewalFields
-            active={open}
-            delayedStart={delayedStart}
-            expiryTime={delayedStart ? -86400000 * (delayedDays || 0) : expiryDate || 0}
-            resetCount={client?.traffic?.resetCount || 0}
-            setExpiry={(expiry) => methods.setValue('expiryDate', expiry)}
-          />
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <FormField name="comment" label={t('pages.clients.comment')}>
-                <Input />
-              </FormField>
-            </Col>
-            <Col xs={24} md={12}>
-              <FormField
-                name="group"
-                label={t('pages.clients.group')}
-                tooltip={t('pages.clients.groupDesc')}
-                transform={{ output: (v) => v ?? '' }}
-              >
-                <AutoComplete
-                  placeholder={t('pages.clients.groupPlaceholder')}
-                  options={groups.map((g) => ({ value: g }))}
-                  allowClear
-                />
-              </FormField>
-            </Col>
-          </Row>
-
-          <Row gutter={16}>
-            <Col xs={24} md={12}>
-              <Form.Item
-                label={t('pages.clients.hostRuleOverride')}
-                htmlFor={`${uid}-host-rule-override`}
-              >
-                <Select
-                  id={`${uid}-host-rule-override`}
-                  mode="multiple"
-                  tagRender={selectTagRender}
-                  value={clientHostRuleIds || []}
-                  onChange={(v) => methods.setValue('clientHostRuleIds', v)}
-                  options={hostRuleOptions}
-                  disabled={isMobile && hostRuleOptions.length === 0}
-                  loading={isMobile && hostRulesLoading}
-                  placeholder={t('pages.clients.hostRuleOverridePlaceholder')}
-                  placement="topLeft"
-                  listHeight={220}
-                  allowClear
-                  showSearch={{
-                    filterOption: (input, option) =>
-                      ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase()),
-                  }}
-                />
-              </Form.Item>
-            </Col>
-            {showReverseTag && (
-              <Col xs={24} md={12}>
-                <FormField name="reverseTag" label={t('pages.clients.reverseTag')}>
-                  <Input placeholder={t('pages.clients.reverseTagPlaceholder')} />
-                </FormField>
-              </Col>
-            )}
-          </Row>
-
-          {tgBotEnable && (
+          <div className={basicCard}>
             <Row gutter={16}>
               <Col xs={24} md={12}>
                 <FormField
-                  name="tgId"
-                  label={t('pages.clients.telegramId')}
-                  transform={{ output: (v) => Number(v) || 0 }}
+                  name="totalGB"
+                  label={t('pages.clients.totalGB')}
+                  tooltip={isMobile ? undefined : t('pages.clients.totalGBDesc')}
+                  extra={isMobile ? t('pages.clients.totalGBDesc') : undefined}
+                  transform={{ input: (v) => v === 0 ? null : v, output: (v) => Number(v) || 0 }}
                 >
-                  <InputNumber
-                    min={0}
-                    controls={false}
-                    placeholder={t('pages.clients.telegramIdPlaceholder')}
-                    style={{ width: '100%' }}
+                  <InputNumber min={0} step={1} placeholder="0" style={{ width: '100%' }} />
+                </FormField>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  htmlFor={`${uid}-limit-ip`}
+                  label={t('pages.clients.limitIp')}
+                  tooltip={isMobile ? undefined : t('pages.clients.limitIpDesc')}
+                  extra={isMobile ? (
+                    <span id={ipLimitHintId} className="vela-client-ip-limit-note" role={limitIpNotice ? 'status' : undefined}>
+                      {limitIpNotice || t('pages.clients.limitIpDesc')}
+                    </span>
+                  ) : undefined}
+                >
+                  {isMobile ? ipLimitControl : (
+                    <>
+                      <Tooltip title={limitIpNotice || undefined}>
+                        <span style={{ display: 'flex', width: '100%' }}>{ipLimitControl}</span>
+                      </Tooltip>
+                      <span id={ipLimitHintId} hidden>{limitIpNotice || t('pages.clients.limitIpDesc')}</span>
+                    </>
+                  )}
+                </Form.Item>
+              </Col>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  htmlFor={`${uid}-limit-hwid`}
+                  label={t('pages.clients.limitHwid')}
+                  tooltip={isMobile ? undefined : t('pages.clients.limitHwidDesc')}
+                  extra={isMobile ? <span id={`${uid}-limit-hwid-hint`}>{t('pages.clients.limitHwidDesc')}</span> : undefined}
+                >
+                  <Space.Compact style={{ display: 'flex' }}>
+                    <InputNumber
+                      id={`${uid}-limit-hwid`}
+                      aria-describedby={`${uid}-limit-hwid-hint`}
+                      value={limitHwid}
+                      min={0}
+                      style={{ flex: 1 }}
+                      onChange={(v) => methods.setValue('limitHwid', Number(v) || 0)}
+                    />
+                    {isEdit && (
+                      <Tooltip title={t('pages.clients.hwidLog')}>
+                        <Button
+                          aria-label={t('pages.clients.hwidLog')}
+                          icon={<EyeOutlined aria-hidden />}
+                          loading={hwidsLoading}
+                          onClick={openHwidsModal}
+                        >
+                          {clientHwids.length > 0 ? clientHwids.length : ''}
+                        </Button>
+                      </Tooltip>
+                    )}
+                  </Space.Compact>
+                  {!isMobile && <span id={`${uid}-limit-hwid-hint`} hidden>
+                    {t('pages.clients.limitHwidDesc')}
+                  </span>}
+                </Form.Item>
+              </Col>
+              {showWireguard && (
+                <Col xs={24} md={12}>
+                  <FormField
+                    name="wgDeviceLimit"
+                    label={`WireGuard · ${t('pages.clients.wgDevices.limit')}`}
+                    tooltip={isMobile ? undefined : t('pages.clients.wgDevices.title')}
+                    transform={{ output: (value) => Number(value) }}
+                    rules={{
+                      validate: (value) =>
+                        (Number.isInteger(value) &&
+                          value >= minWireguardDeviceLimit &&
+                          value <= 32) ||
+                        `${t('pages.clients.wgDevices.limit')} (${minWireguardDeviceLimit}–32)`,
+                    }}
+                  >
+                    <InputNumber
+                      min={minWireguardDeviceLimit}
+                      max={32}
+                      precision={0}
+                      style={{ width: '100%' }}
+                    />
+                  </FormField>
+                </Col>
+              )}
+            </Row>
+          </div>
+
+          <div className={basicCard}>
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                {delayedStart ? (
+                  <FormField
+                    name="delayedDays"
+                    label={t('pages.clients.expireDays')}
+                    transform={{ output: (v) => Number(v) || 0 }}
+                  >
+                    <InputNumber min={0} style={{ width: '100%' }} />
+                  </FormField>
+                ) : (
+                  <Form.Item label={t('pages.clients.expiryTime')} htmlFor={`${uid}-expiry`}>
+                    <DateTimePicker
+                      id={`${uid}-expiry`}
+                      nativeOnMobile
+                      value={expiryDayjs}
+                      onChange={(d) => methods.setValue('expiryDate', d ? d.valueOf() : 0)}
+                    />
+                  </Form.Item>
+                )}
+              </Col>
+              <Col xs={24} md={6}>
+                {isMobile ? <Form.Item className="vela-client-basic-switch">
+                  <div className="vela-client-basic-toggle">
+                    <label htmlFor={`${uid}-delayed-start`}>{t('pages.clients.delayedStart')}</label>
+                    {delayedStartControl}
+                  </div>
+                </Form.Item> : (
+                  <Form.Item label={t('pages.clients.delayedStart')} htmlFor={`${uid}-delayed-start`}>
+                    {delayedStartControl}
+                  </Form.Item>
+                )}
+              </Col>
+            </Row>
+
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <FormField name="trafficReset" label={t('pages.inbounds.periodicTrafficResetTitle')}>
+                  <Select
+                    presentation="sheet"
+                    options={TRAFFIC_RESETS.map((r) => ({
+                      value: r,
+                      label: t(`pages.inbounds.periodicTrafficReset.${r}`),
+                    }))}
+                  />
+                </FormField>
+              </Col>
+              {trafficReset === 'monthly' && (
+                <Col xs={24} md={12}>
+                  <FormField
+                    name="trafficResetDay"
+                    label={t('pages.inbounds.periodicTrafficResetDay')}
+                    transform={{ output: (v) => Number(v) || 1 }}
+                  >
+                    <InputNumber min={1} max={31} style={{ width: '100%' }} />
+                  </FormField>
+                </Col>
+              )}
+            </Row>
+
+            <ClientRenewalFields
+              active={open}
+              delayedStart={delayedStart}
+              expiryTime={delayedStart ? -86400000 * (delayedDays || 0) : expiryDate || 0}
+              resetCount={client?.traffic?.resetCount || 0}
+              setExpiry={(expiry) => methods.setValue('expiryDate', expiry)}
+            />
+          </div>
+
+          <div className={basicCard}>
+            <Row gutter={16}>
+              <Col xs={24} md={12}>
+                <FormField name="comment" label={t('pages.clients.comment')}>
+                  <Input />
+                </FormField>
+              </Col>
+              <Col xs={24} md={12}>
+                <FormField
+                  name="group"
+                  label={t('pages.clients.group')}
+                  tooltip={isMobile ? undefined : t('pages.clients.groupDesc')}
+                  transform={{ output: (v) => v ?? '' }}
+                >
+                  <AutoComplete
+                    placeholder={t('pages.clients.groupPlaceholder')}
+                    options={groups.map((g) => ({ value: g }))}
+                    allowClear
                   />
                 </FormField>
               </Col>
             </Row>
-          )}
 
-          <Form.Item
-            label={t('pages.clients.attachedInbounds')}
-            required={!isEdit}
-            htmlFor={`${uid}-inbounds`}
-          >
-            <SelectAllClearButtons
-              options={inboundOptions}
-              value={inboundIds}
-              onChange={handleInboundChange}
-            />
-            <Select
-              id={`${uid}-inbounds`}
-              mode="multiple"
-              tagRender={selectTagRender}
-              value={inboundIds}
-              onChange={handleInboundChange}
-              options={inboundOptions}
-              placeholder={t('pages.clients.selectInbound')}
-              placement="topLeft"
-              listHeight={220}
-              showSearch={{
-                filterOption: (input, option) =>
-                  ((option?.label as string) || '').toLowerCase().includes(input.toLowerCase()),
-              }}
-            />
-          </Form.Item>
+            <Row gutter={16}>
+              <Col xs={24} md={12}>{hostRuleField}</Col>
+              {showReverseTag && (
+                <Col xs={24} md={12}>
+                  <FormField name="reverseTag" label={t('pages.clients.reverseTag')}>
+                    <Input placeholder={t('pages.clients.reverseTagPlaceholder')} />
+                  </FormField>
+                </Col>
+              )}
+            </Row>
 
-          <Form.Item>
-            <Switch
-              aria-label={t('enable')}
-              checked={enable}
-              onChange={(v) => methods.setValue('enable', v)}
-            />
-            <span style={{ marginLeft: 8 }}>{t('enable')}</span>
-          </Form.Item>
+            {tgBotEnable && (
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <FormField
+                    name="tgId"
+                    label={t('pages.clients.telegramId')}
+                    transform={{ output: (v) => Number(v) || 0 }}
+                  >
+                    <InputNumber
+                      min={0}
+                      controls={false}
+                      placeholder={t('pages.clients.telegramIdPlaceholder')}
+                      style={{ width: '100%' }}
+                    />
+                  </FormField>
+                </Col>
+              </Row>
+            )}
+
+          </div>
+
+          {associationFields}
+          {!isMobile && enabledField}
         </>
       ),
     },
@@ -1549,7 +1625,7 @@ export default function ClientFormModal({
                 onClick={onSubmit}>{isEdit ? t('save') : t('create')}</button>}
               scrollKey={mobileSection}>
               {mobileSection ? (
-                <div className="vela-client-task-body">
+                <div className={`vela-client-task-body${mobileSection === 'basic' ? ' vela-client-basic-page' : ''}`}>
                   <Form layout="vertical">{sections.find((section) => section.key === mobileSection)?.children}</Form>
                 </div>
               ) : (

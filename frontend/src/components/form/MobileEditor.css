@@ -103,8 +103,11 @@
   min-block-size: var(--vela-field-height);
 }
 
-.vela-mobile-editor .vela-dialog-actions {
-  flex: 1;
-  display: flex;
-  justify-content: flex-end;
+[data-panel-chrome] .vela-mobile-editor-card .vela-form-choice {
+  box-sizing: border-box;
+  min-block-size: var(--vela-field-height);
+  padding-block: 8px;
+  font-size: var(--vela-list-font);
+  line-height: var(--vela-list-line-height);
 }
+

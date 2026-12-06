@@ -1,3 +1,4 @@
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -5,7 +6,7 @@ import {
   RetweetOutlined, ThunderboltOutlined, VerticalAlignTopOutlined,
 } from '@ant-design/icons';
 
-import { ClientMobileEntry, ClientMobileGroup, ClientMobileTraffic, ClientMobileValue } from '@/components/clients/ClientMobileCards';
+import { ClientMobileEntry, ClientMobileGroup, ClientMobileValue } from '@/components/clients/ClientMobileCards';
 import MobilePanelSurface from '@/components/MobilePanelSurface';
 import type { OutboundTestMode, OutboundTestState, OutboundTrafficRow } from '@/hooks/useXraySetting';
 import type { OutboundRow } from './outbounds-tab-types';
@@ -57,7 +58,7 @@ export default function OutboundCardList({
           onClose={() => setActiveKey(null)}>
           <div className="vela-client-mobile-stack">
             <ClientMobileGroup>
-              <ClientMobileTraffic download={traffic.down} upload={traffic.up} />
+              <TrafficBreakdown download={traffic.down} upload={traffic.up} />
               {outboundAddresses(active).map((address) => <ClientMobileValue key={address} label={t('address')}>{address}</ClientMobileValue>)}
               {egress && (
                 <ClientMobileEntry next={false} icon={showIp ? <EyeInvisibleOutlined /> : <EyeOutlined />}

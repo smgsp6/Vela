@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
+import { BranchesOutlined, CodeOutlined, DatabaseOutlined, ExportOutlined, NodeIndexOutlined, SettingOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -42,15 +43,15 @@ import { DnsTab } from './dns';
 import { WarpModal, NordModal, PiaModal } from './overrides';
 import './XrayPage.css';
 
-const SECTION_LABELS: Record<string, string> = {
-  basic: 'pages.xray.basicTemplate',
-  routing: 'menu.routing',
-  outbound: 'menu.outbounds',
-  balancer: 'pages.xray.Balancers',
-  dns: 'DNS',
-  advanced: 'pages.xray.advancedTemplate',
+const SECTIONS = {
+  basic: { label: 'pages.xray.basicTemplate', Icon: SettingOutlined },
+  routing: { label: 'menu.routing', Icon: BranchesOutlined },
+  outbound: { label: 'menu.outbounds', Icon: ExportOutlined },
+  balancer: { label: 'pages.xray.Balancers', Icon: NodeIndexOutlined },
+  dns: { label: 'DNS', Icon: DatabaseOutlined },
+  advanced: { label: 'pages.xray.advancedTemplate', Icon: CodeOutlined },
 };
-const SECTION_SLUGS = Object.keys(SECTION_LABELS);
+const SECTION_SLUGS = Object.keys(SECTIONS) as (keyof typeof SECTIONS)[];
 
 type AdvKey = 'xraySetting' | 'inboundSettings' | 'outboundSettings' | 'routingRuleSettings';
 
@@ -62,7 +63,14 @@ export default function XrayPage() {
   useEffect(() => {
     setMessageInstance(messageApi);
   }, [messageApi]);
-  const xs = useXraySetting();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const pathSection = location.pathname === '/outbound' ? 'outbound'
+    : location.pathname === '/routing' ? 'routing' : '';
+  const hashSection = location.hash.replace(/^#/, '');
+  const activeSection = SECTION_SLUGS.find((key) => key === hashSection)
+    ?? (pathSection || 'basic');
+  const xs = useXraySetting(activeSection === 'outbound');
   const {
     fetched,
     spinning,
@@ -95,17 +103,6 @@ export default function XrayPage() {
   const [nordOpen, setNordOpen] = useState(false);
   const [piaOpen, setPiaOpen] = useState(false);
   const [advSettings, setAdvSettings] = useState<AdvKey>('xraySetting');
-  const location = useLocation();
-  const navigate = useNavigate();
-  const pathSection =
-    location.pathname === '/outbound'
-      ? 'outbound'
-      : location.pathname === '/routing'
-        ? 'routing'
-        : '';
-  const hashSection = location.hash.replace(/^#/, '');
-  const sectionSlug = SECTION_SLUGS.includes(hashSection) ? hashSection : pathSection;
-  const activeSection = SECTION_SLUGS.includes(sectionSlug) ? sectionSlug : 'basic';
 
   const mutate = useCallback(
     (mutator: (next: XraySettingsValue) => void) => {
@@ -379,11 +376,11 @@ export default function XrayPage() {
                   backTo={hashSection && !pathSection ? '/xray' : '/more'}
                   sections={SECTION_SLUGS.filter(
                     (key) => key === activeSection || !['outbound', 'routing'].includes(key),
-                  ).map((key) => ({
-                    key,
-                    label: t(SECTION_LABELS[key]),
-                    to: key === 'outbound' || key === 'routing' ? `/${key}` : `/xray#${key}`,
-                  }))}
+                  ).map((key) => {
+                    const { label, Icon } = SECTIONS[key];
+                    return { key, label: t(label), icon: <Icon aria-hidden />,
+                      to: key === 'outbound' || key === 'routing' ? `/${key}` : `/xray#${key}` };
+                  })}
                   saveLabel={t('pages.xray.save')}
                   saveDisabled={saveDisabled}
                   saving={spinning}

@@ -168,6 +168,16 @@
   display: none;
 }
 
+.vela-panel-pull-slot {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  flex: 0 0 0;
+  justify-items: center;
+  min-block-size: 0;
+  pointer-events: none;
+}
+
 .vela-mobile-panel-scroll {
   flex: auto;
   min-block-size: 0;
@@ -175,6 +185,7 @@
   overflow-y: auto;
   overflow-anchor: none;
   overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
   scroll-padding-block: 12px;
   padding: 12px;
 }
@@ -195,6 +206,53 @@
   white-space: normal;
 }
 
+.vela-mobile-panel-layer[data-panel-chrome] {
+  --vela-screen-title-height: 56px;
+  padding-block-start: calc(var(--vela-overlay-safe-top, 0px) + 58px);
+}
+
+html:is([data-vela-telegram-title], [data-vela-keyboard]) .vela-mobile-panel-layer[data-panel-chrome] {
+  padding-block-start: var(--vela-overlay-safe-top, 0px);
+}
+
+html:not([data-vela-keyboard]) body:has(.vela-mobile-panel-layer[data-panel-chrome]:not([inert], [hidden]))
+  .vela-brand-header[data-panel] {
+  z-index: 1160;
+}
+
+[data-panel-chrome] .vela-mobile-panel-heading {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-block-size: var(--vela-screen-title-height);
+  padding-inline: 16px;
+  border: 0;
+}
+
+[data-panel-chrome] .vela-mobile-panel-heading h1 {
+  grid-column: 1;
+  overflow: hidden;
+  color: var(--vi-text);
+  font: 650 22px/1.25 var(--vela-list-font-family);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-panel-chrome] .vela-mobile-panel-scroll {
+  padding-block-end: calc(12px + var(--vela-nav-clearance, 64px));
+  scroll-padding-block-end: calc(12px + var(--vela-nav-clearance, 64px));
+  scrollbar-width: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+[data-panel-chrome]:not([data-panel-navigation]) .vela-mobile-panel-scroll {
+  margin-block-start: calc(-1 * var(--vela-screen-title-height));
+  padding-block-start: calc(12px + var(--vela-screen-title-height));
+  scroll-padding-block-start: calc(12px + var(--vela-screen-title-height));
+}
+
+[data-panel-chrome] .vela-management-footer-bar > button {
+  min-inline-size: 44px;
+}
+
 html[data-vela-keyboard] .vela-mobile-panel-layer[data-vela-keyboard-target] {
   inset-block: var(--vela-keyboard-top) auto;
   block-size: var(--vela-keyboard-content-height);
@@ -207,6 +265,23 @@ html[data-vela-keyboard] .vela-mobile-panel-layer[data-vela-keyboard-target] .ve
 
 html[data-vela-keyboard] .vela-mobile-panel-layer[data-vela-keyboard-target] .vela-mobile-panel-footer {
   padding-block-end: 8px;
+}
+
+html[data-vela-keyboard] .vela-mobile-panel-layer[data-panel-chrome][data-vela-keyboard-target] {
+  padding-block-start: 0;
+}
+
+html[data-vela-keyboard] [data-panel-chrome][data-vela-keyboard-target] .vela-mobile-panel-scroll {
+  padding-block-end: 12px;
+  scroll-padding-block-end: 12px;
+}
+
+html[data-vela-keyboard] [data-panel-chrome][data-vela-keyboard-target] .vela-mobile-panel-footer {
+  position: static;
+}
+
+html[data-vela-keyboard] .vela-keyboard-stable-editor[data-vela-keyboard-target] .vela-mobile-panel-footer {
+  display: none;
 }
 .vela-mobile-panel-layer[hidden],
 .vela-mobile-panel-page[hidden] {

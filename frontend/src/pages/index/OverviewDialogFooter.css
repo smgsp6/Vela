@@ -1,0 +1,18 @@
+@media (max-width: 768px) {
+  .vela-mobile-bottom-bar.ov-dialog-rail {
+    --vela-nav-surface: var(--vi-surface);
+    position: static;
+    width: 100%;
+    height: auto;
+    min-block-size: 54px;
+    margin: 0;
+  }
+
+  .ov-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    min-inline-size: 0;
+  }
+}

@@ -58,3 +58,7 @@ iPhone 14 尺寸使用 390 × 844 CSS px 深浅 Chromium 和合成数据。导�
 本地候选使用已发布 App 34 的 Go 源码和当前 Vela 手机端工作树构建。390 × 844 CSS px Chromium 深浅模拟验证了同宽、图标、实时读取、已读和保存失败重试。独立 HTTPS 验证了签名、管理员名单、CSRF、SQLite 迁移、保留入站、旧版 App 34 回退启动和完整性检查。Go 回归使用合成事件与模拟 Telegram API 验证限流重试、未知投递结果和备份权限。锁定前端依赖审查未报漏洞，Go 模块校验通过。API 文档与 App 34 快照逐字节一致。
 
 候选未发布。真实 Telegram 富消息投递、iPhone 真机、生产 SSH 日志权限和实际服务器升级待验。命名 Mini App 可通过服务器端 `VELA_TELEGRAM_MINIAPP_NAME` 指定短名，默认使用主 Mini App。单机只能在 VPS 恢复运行后报告重启，离线期间的整机掉线需要外部观察端。
+
+## 服务器列表和单机详情
+
+运行 `node tests/telegram/servers.browser.mjs`。390 × 844 CSS px 的深浅主题与桌面使用合成的本机、直连节点、离线节点和只读子节点。检查卡片状态、实时 CPU 采样、单机返回、入站开关只请求选中节点的入站 ID、证书请求带选中节点 ID，以及本机总流量入口。截图只含合成数据。

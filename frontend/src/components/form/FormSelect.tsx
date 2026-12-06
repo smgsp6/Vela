@@ -17,12 +17,14 @@ import { useTranslation } from 'react-i18next';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { dismissMobileKeyboard, findMobileFormScroll } from '@/utils/mobileKeyboardViewport';
 import { registerTelegramBackAction, requestTelegramHideKeyboard } from '@/utils/telegramViewport';
+import MobilePanelSurface from '@/components/MobilePanelSurface';
 import './FormSelect.css';
 
 type ChoiceValue = string | number;
 export const MobileChoiceContext = createContext(false);
 type Props<Value, Option extends DefaultOptionType> = SelectProps<Value, Option> & {
   ref?: Ref<RefSelectProps>;
+  presentation?: 'inline' | 'sheet';
 };
 
 // Selections with grouped values or externally managed search use their original
@@ -58,11 +60,13 @@ function canUsePicker<Value, Option extends DefaultOptionType>(props: Props<Valu
 
 function MobilePicker<Value, Option extends DefaultOptionType>({
   ref,
+  presentation = 'inline',
   ...props
 }: Props<Value, Option>) {
   const { t } = useTranslation();
   const { componentDisabled } = ConfigProvider.useConfig();
   const trigger = useRef<HTMLButtonElement>(null);
+  const inlinePicker = useRef<HTMLDivElement>(null);
   const returnScroll = useRef<{ element: HTMLElement; top: number } | null>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -121,19 +125,39 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
 
   const onOpenChange = props.onOpenChange;
   useLayoutEffect(() => {
-    if (open) return;
     const previous = returnScroll.current;
+    if (open) {
+      if (!previous || !trigger.current || !inlinePicker.current) return;
+      const scroll = previous.element;
+      const viewport = scroll.getBoundingClientRect();
+      const scrollStyle = getComputedStyle(scroll);
+      const topInset = Math.max(8, Number.parseFloat(scrollStyle.scrollPaddingTop) || 0);
+      const bottomInset = Math.max(8, Number.parseFloat(scrollStyle.scrollPaddingBottom) || 0);
+      const footer = scroll.parentElement?.querySelector(':scope > .vela-mobile-bottom-bar');
+      const footerTop = footer?.getClientRects().length ? footer.getBoundingClientRect().top : viewport.bottom;
+      const control = trigger.current.getBoundingClientRect();
+      const options = inlinePicker.current.querySelector('.vela-form-picker-options');
+      const firstChoice = options?.querySelector('button:not(:disabled):not([aria-pressed="true"])')
+        ?? options?.firstElementChild ?? inlinePicker.current;
+      const choiceBottom = Math.min(firstChoice.getBoundingClientRect().bottom,
+        options?.getBoundingClientRect().bottom ?? Infinity);
+      const visibleBottom = Math.min(viewport.bottom - bottomInset, footerTop - 8);
+      // Reveal the choices without pushing their trigger above the scroll area.
+      const shift = Math.min(choiceBottom - visibleBottom, control.top - viewport.top - topInset);
+      if (shift > 0) scroll.scrollTop += shift;
+      return;
+    }
     returnScroll.current = null;
     if (previous?.element.isConnected) previous.element.scrollTop = previous.top;
   }, [open]);
   useEffect(() => {
-    if (!open) return;
+    if (!open || presentation === 'sheet') return;
     return registerTelegramBackAction(() => {
       setOpen(false);
       onOpenChange?.(false);
       trigger.current?.focus({ preventScroll: true });
     }, 3);
-  }, [open, onOpenChange]);
+  }, [open, onOpenChange, presentation]);
   useImperativeHandle(ref, () => ({
     focus: (options) => trigger.current?.focus(options),
     blur: () => trigger.current?.blur(),
@@ -173,10 +197,11 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
     return <span key={index}>{option?.label ?? key}</span>;
   });
   const optionsList = (
-    <div className="vela-form-picker-options" aria-busy={props.loading || undefined}
+    <div className="vela-form-picker-options" data-multiple={multiple || undefined} aria-busy={props.loading || undefined}
       onPointerDown={(event) => {
-        if (document.documentElement.hasAttribute('data-vela-keyboard') &&
-            event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+        if (!(event.target instanceof Element) || !event.target.closest('button')) return;
+        if ((multiple && event.pointerType === 'touch') ||
+            document.documentElement.hasAttribute('data-vela-keyboard')) event.preventDefault();
       }}>
       {props.allowClear && values.length > 0 && (
         <button type="button" onClick={clear}>
@@ -202,7 +227,11 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
               label: item.label,
               data: item,
             }, { index }) ?? item.label ?? item.value}</span>
-            {selected && <CheckOutlined aria-hidden />}
+            {multiple ? (
+              <span className="vela-form-picker-check" aria-hidden="true">
+                {selected && <CheckOutlined />}
+              </span>
+            ) : selected && <CheckOutlined aria-hidden />}
           </button>
         );
       })}
@@ -230,13 +259,13 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
   return (
     <div className="vela-form-choice-field"
       onBlur={(event) => {
-        if (!open || !event.relatedTarget || event.currentTarget.contains(event.relatedTarget)) return;
+        if (!open || presentation === 'sheet' || !event.relatedTarget || event.currentTarget.contains(event.relatedTarget)) return;
         returnScroll.current = null;
         setOpen(false);
         props.onOpenChange?.(false);
       }}
       onKeyDown={(event) => {
-        if (open && event.key === 'Escape') {
+        if (open && presentation === 'inline' && event.key === 'Escape') {
           event.preventDefault();
           event.stopPropagation();
           if (dismissMobileKeyboard()) requestTelegramHideKeyboard();
@@ -270,8 +299,15 @@ function MobilePicker<Value, Option extends DefaultOptionType>({
         </span>
         <DownOutlined aria-hidden />
       </button>
-      {open && (
-        <div className="vela-form-picker" id={popupId} role="group" aria-label={title}>
+      {open && presentation === 'sheet' && (
+        <MobilePanelSurface mode="sheet" className="vela-form-choice-sheet" title={title}
+          id={popupId} onClose={close} backPriority={3} bottomBack
+          footer={multiple && <button type="button" className="vela-form-picker-done" onClick={close}>{t('done')}</button>}>
+          <div className="vela-form-picker">{pickerOptions}</div>
+        </MobilePanelSurface>
+      )}
+      {open && presentation === 'inline' && (
+        <div ref={inlinePicker} className="vela-form-picker" id={popupId} role="group" aria-label={title}>
           {pickerOptions}
           {multiple && (
             <button type="button" className="vela-form-picker-done" onPointerDown={(event) => {
@@ -434,12 +470,12 @@ function MobileTags<Value, Option extends DefaultOptionType>({
 export default function Select<
   Value = unknown,
   Option extends DefaultOptionType = DefaultOptionType,
->(props: Props<Value, Option>) {
+>({ presentation, ...props }: Props<Value, Option>) {
   const { isMobile } = useMediaQuery();
   if (isMobile && props.mode === 'tags' && typeof props.tokenSeparators !== 'function')
     return <MobileTags {...props} />;
   return isMobile && canUsePicker(props) ? (
-    <MobilePicker {...props} />
+    <MobilePicker {...props} presentation={presentation} />
   ) : (
     <DesktopSelect {...props} />
   );

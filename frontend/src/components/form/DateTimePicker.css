@@ -77,34 +77,53 @@
 }
 
 .vela-native-date {
-  display: flex;
-  gap: 8px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
-}
-
-.vela-native-date input {
-  flex: 1;
-  min-width: 0;
   min-height: 48px;
-  padding: 8px 12px;
   border: 1px solid var(--vi-input-border);
   border-radius: var(--vela-field-radius);
   background: var(--vi-raised);
   color: var(--vi-text);
-  font: inherit;
+}
+
+.vela-native-date-value {
+  padding: 8px 12px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.vela-native-date-value[data-empty] {
+  color: var(--vi-muted);
+}
+
+.vela-native-date > input {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
   font-size: 16px;
 }
 
-.vela-native-date input:focus-visible {
+.vela-native-date:has(input:focus-visible) {
   outline: 2px solid var(--vi-focus);
   outline-offset: -2px;
 }
 
-.vela-native-date button {
+.vela-native-date > button {
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 44px;
   min-height: 44px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--vi-muted);

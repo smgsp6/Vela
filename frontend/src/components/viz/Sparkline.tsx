@@ -47,6 +47,7 @@ interface SparklineProps {
   showAxes?: boolean;
   yTickStep?: number;
   tickCountX?: number;
+  xAxisEndPadding?: number;
   showTooltip?: boolean;
   showLegend?: boolean;
   valueMin?: number;
@@ -149,6 +150,7 @@ export default function Sparkline(props: SparklineProps) {
     showAxes = false,
     yTickStep = 25,
     tickCountX = 4,
+    xAxisEndPadding = 8,
     showTooltip = false,
     showLegend = true,
     valueMin = 0,
@@ -500,7 +502,7 @@ export default function Sparkline(props: SparklineProps) {
     const opts: uPlot.Options = {
       width: container.clientWidth || 600,
       height,
-      padding: [8, 8, showAxes ? 0 : 2, showAxes ? 0 : 2],
+      padding: [8, xAxisEndPadding, showAxes ? 0 : 2, showAxes ? 0 : 2],
       legend: { show: false },
       cursor: {
         show: showTooltip,
@@ -560,7 +562,7 @@ export default function Sparkline(props: SparklineProps) {
       plotRef.current = null;
       tooltipEl = null;
     };
-  }, [hasSeries2, hasSeries3, showAxes, showTooltip, showMarker, height]);
+  }, [hasSeries2, hasSeries3, showAxes, showTooltip, showMarker, height, xAxisEndPadding]);
 
   useEffect(() => {
     plotRef.current?.setData(

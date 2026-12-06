@@ -10,11 +10,11 @@ import {
   Space,
   Table,
   Tag,
-  Tooltip,
   type MenuProps,
 } from 'antd';
 import Select from '@/components/form/FormSelect';
 import { MobileDirectorySearch } from '@/components/MobileDirectory';
+import InboundMobileIdentity from '../InboundMobileIdentity';
 import {
   PlusOutlined,
   CloseOutlined,
@@ -31,21 +31,11 @@ import {
 } from '@ant-design/icons';
 
 import { useInboundColumns } from './useInboundColumns';
-import { buildHostRemarksByInboundId, formatHostRemarksLabel } from './helpers';
+import { buildHostRemarksByInboundId } from './helpers';
 import type { DBInboundRecord, GeneralAction, InboundListProps } from './types';
 import { dismissMobileKeyboard } from '@/utils/mobileKeyboardViewport';
 import { requestTelegramHideKeyboard } from '@/utils/telegramViewport';
 import './InboundList.css';
-
-function HostRemarksSuffix({ remarks }: { remarks: string[] }) {
-  if (remarks.length === 0) return null;
-  const { display, full } = formatHostRemarksLabel(remarks);
-  return (
-    <Tooltip title={full}>
-      <span className="inbound-host-remarks"> ({display})</span>
-    </Tooltip>
-  );
-}
 
 export default function InboundList({
   dbInbounds,
@@ -64,6 +54,8 @@ export default function InboundList({
   nodeFilterOptions,
   hasActiveNode,
   hosts,
+  scoped,
+  canAdd,
   onAddInbound,
   onGeneralAction,
   onOpenActions,
@@ -261,7 +253,8 @@ export default function InboundList({
             </div>
           </header>
           <button type="button" className="vela-inbound-phone-actions"
-            aria-label={t('pages.inbounds.inboundActions')} onClick={onOpenActions}>
+            aria-label={t('pages.inbounds.inboundActions')}
+            disabled={scoped && dbInbounds.length === 0} onClick={onOpenActions}>
             <ControlOutlined aria-hidden />
             <span>{t('pages.inbounds.mobile.toolbarActions', { defaultValue: 'Actions' })}</span>
           </button>
@@ -299,20 +292,8 @@ export default function InboundList({
           )}
           {visibleInbounds.map((record) => {
             const checked = selectedRowKeys.includes(record.id);
-            const name = record.remark || `#${record.id}`;
-            const remarks = hostRemarksByInboundId.get(record.id) ?? [];
-            const copy = (
-              <span className="vela-inbound-phone-name-copy">
-                <strong title={name}>{name}<HostRemarksSuffix remarks={remarks} /></strong>
-                <small>
-                  {record.remark && <span>#{record.id} ·</span>}
-                  <span className="vela-inbound-phone-protocol" title={record.protocol}>
-                    {String(record.protocol).toUpperCase()}
-                  </span>
-                  <span>· {record.port}</span>
-                </small>
-              </span>
-            );
+            const name = record.remark || String(record.id);
+            const copy = <InboundMobileIdentity name={name} protocol={record.protocol} port={record.port} />;
             return (
               <li key={record.id} className="vela-inbound-phone-row" data-inbound-id={record.id}>
                 {selecting ? (
@@ -357,14 +338,14 @@ export default function InboundList({
       hoverable
       title={
         <Space className="inbound-list-toolbar">
-          <Button type="primary" onClick={onAddInbound} icon={<PlusOutlined aria-hidden />}>
+          {canAdd && <Button type="primary" onClick={onAddInbound} icon={<PlusOutlined aria-hidden />}>
             {t('pages.inbounds.addInbound')}
-          </Button>
-          <Dropdown trigger={['click']} menu={generalActionsMenu}>
+          </Button>}
+          {!scoped && <Dropdown trigger={['click']} menu={generalActionsMenu}>
             <Button type="primary" icon={<MenuOutlined aria-hidden />}>
               {t('pages.inbounds.generalActions')}
             </Button>
-          </Dropdown>
+          </Dropdown>}
           {desktopFilter}
           <Input
             value={searchKey}

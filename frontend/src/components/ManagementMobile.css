@@ -14,40 +14,6 @@
   color: var(--vi-disabled);
 }
 
-.vela-mobile-panel-layer.vela-management-task[data-mode='screen'] {
-  padding-block-start: calc(var(--vela-overlay-safe-top, 0px) + 58px);
-}
-
-html:is([data-vela-telegram-title], [data-vela-keyboard]) .vela-management-task[data-mode='screen'] {
-  padding-block-start: var(--vela-overlay-safe-top, 0px);
-}
-
-html[data-vela-keyboard] .vela-management-task[data-mode='screen'][data-vela-keyboard-target] {
-  padding-block-start: 0;
-}
-
-html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen']:not([inert]))
-  .vela-brand-header[data-panel] {
-  z-index: 1160;
-}
-
-.vela-management-task .vela-mobile-panel-footer {
-  padding-inline: 16px;
-  background: linear-gradient(to bottom,
-    color-mix(in srgb, var(--vela-bar-edge-color) var(--vela-bar-edge-opacity), transparent),
-    var(--vi-page));
-  -webkit-backdrop-filter: var(--vela-bar-bottom-filter);
-  backdrop-filter: var(--vela-bar-bottom-filter);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .vela-management-task .vela-mobile-panel-footer {
-    background: var(--vi-page);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
 .vela-management-resource {
   display: grid;
   gap: var(--vela-list-spacing);
@@ -154,28 +120,12 @@ html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen'
   font-weight: 650;
 }
 
-.vela-management-task[data-bottom-back] .vela-mobile-panel-footer {
-  padding-inline: 20px;
-  border-block-start: 0;
-}
-
 .vela-management-footer-bar {
   display: flex;
-  flex: 1;
   align-items: center;
   justify-content: space-between;
-  min-block-size: 64px;
   gap: 8px;
   padding: 4px 6px;
-  border: 1px solid var(--vi-border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--vi-surface) var(--vela-bar-bottom-opacity), transparent);
-}
-
-@media (max-width: 350px) {
-  .vela-management-task[data-bottom-back] .vela-mobile-panel-footer {
-    padding-inline: 12px;
-  }
 }
 
 .vela-management-task .vela-management-footer-bar button {
@@ -195,10 +145,8 @@ html:not([data-vela-keyboard]) body:has(.vela-management-task[data-mode='screen'
   outline-offset: -2px;
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .vela-management-footer-bar {
-    background: var(--vi-surface);
-  }
+.vela-management-task .vela-management-footer-bar > button:disabled {
+  color: var(--vi-muted);
 }
 
 html body .vela-management-task .ant-input-affix-wrapper .ant-input:focus {

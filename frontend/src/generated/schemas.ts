@@ -549,9 +549,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "tgBotAPIServer": {
         "type": "string"
       },
-      "tgBotBackup": {
-        "type": "boolean"
-      },
       "tgBotChatId": {
         "type": "string"
       },
@@ -828,7 +825,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "subURI",
       "subUpdates",
       "tgBotAPIServer",
-      "tgBotBackup",
       "tgBotChatId",
       "tgBotEnable",
       "tgBotProxy",
@@ -1442,9 +1438,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "tgBotAPIServer": {
         "type": "string"
       },
-      "tgBotBackup": {
-        "type": "boolean"
-      },
       "tgBotChatId": {
         "type": "string"
       },
@@ -1731,7 +1724,6 @@ export const SCHEMAS: Record<string, unknown> = {
       "subURI",
       "subUpdates",
       "tgBotAPIServer",
-      "tgBotBackup",
       "tgBotChatId",
       "tgBotEnable",
       "tgBotProxy",

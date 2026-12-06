@@ -1,20 +1,22 @@
 .node-history-panel {
-  padding: 8px 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--vela-list-spacing);
+}
+
+.vela-node-history-series {
+  min-inline-size: 0;
+  padding: 12px 14px;
+}
+
+.vela-node-history-series h2 {
+  margin: 0 0 8px;
+  color: var(--vi-text);
+  font: 600 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
 }
 
 @media (max-width: 768px) {
   .node-history-panel {
-    grid-template-columns: 1fr;
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.node-history-panel .series-title {
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.75;
-  margin-bottom: 4px;
 }

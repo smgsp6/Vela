@@ -1,22 +1,152 @@
-.test-row .hint {
-  font-size: 12px;
-  opacity: 0.6;
-  margin-top: 4px;
-}
-
-.ant-form .hint {
-  font-size: 12px;
-  opacity: 0.6;
-  margin-top: 4px;
-}
-
-.test-row {
-  display: flex;
-  flex-direction: column;
+.vela-node-form-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  margin-top: 8px;
 }
 
-.test-result {
-  width: 100%;
+.vela-node-form-pair .ant-input-number {
+  inline-size: 100%;
+}
+
+.vela-node-form-action,
+.vela-node-form-note,
+.vela-node-form-advanced > summary {
+  padding: 8px 14px;
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-node-form-action {
+  padding-block: 3px;
+}
+
+.vela-node-form-action .ant-btn {
+  min-block-size: 44px;
+  padding-inline: 0;
+  color: var(--vi-link);
+  font-size: 15px;
+}
+
+.vela-node-form-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--vi-text);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.vela-node-form-note > .anticon {
+  flex: none;
+  margin-block-start: 3px;
+  color: var(--vi-info);
+}
+
+.vela-node-form-note[data-tone='warning'] > .anticon {
+  color: var(--vi-icon-report);
+}
+
+.vela-node-form-note[data-tone='success'] > .anticon {
+  color: var(--vi-online-indicator);
+}
+
+.vela-node-form-note small {
+  display: block;
+  color: var(--vi-muted);
+  font-size: 13px;
+}
+
+.vela-node-form-advanced > summary {
+  min-block-size: var(--vela-list-row, 52px);
+  align-content: center;
+  color: var(--vi-text);
+  font-size: var(--vela-list-font, 17px);
+  cursor: pointer;
+}
+
+.vela-node-form-advanced > summary::marker {
+  color: var(--vi-muted);
+}
+
+.vela-node-desktop-editor h3 {
+  margin-block: 10px 12px;
+  color: var(--vi-text);
+}
+
+.vela-node-connect-card > details {
+  border-block-start: 1px solid var(--vi-border);
+}
+
+.vela-node-connect-card .ant-form-item:has(.ant-switch) {
+  align-content: center;
+}
+
+.vela-node-connect-card > .vela-node-form-action {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--vela-list-row);
+  border-block-start: 0;
+}
+
+.vela-node-connect-card summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--vela-list-row, 52px);
+  padding: 8px 14px;
+  color: var(--vi-text);
+  font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
+  list-style: none;
+  cursor: pointer;
+}
+
+.vela-node-connect-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.vela-node-connect-card summary > :first-child {
+  flex: 0 1 auto;
+}
+
+.vela-node-connect-card summary > bdi {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  color: var(--vi-muted);
+  font-size: 14px;
+  text-align: end;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vela-node-connect-card summary > .anticon {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--vi-muted);
+  font-size: 13px;
+}
+
+.vela-node-connect-card details[open] > summary > .anticon {
+  rotate: 180deg;
+}
+
+.vela-node-connect-card summary:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -3px;
+}
+
+.vela-node-connect-parameters .vela-node-form-pair {
+  gap: 0;
+}
+
+.vela-node-connect-result {
+  margin-block-start: var(--vela-list-spacing);
+}
+
+.vela-node-connect-result > .vela-node-form-note {
+  border: 1px solid var(--vi-border);
+  border-radius: 14px;
+  background: var(--vi-surface);
 }

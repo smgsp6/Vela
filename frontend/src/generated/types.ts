@@ -174,7 +174,6 @@ export interface AllSetting {
   subURI: string;
   subUpdates: number;
   tgBotAPIServer: string;
-  tgBotBackup: boolean;
   tgBotChatId: string;
   tgBotEnable: boolean;
   tgBotProxy: string;
@@ -387,7 +386,6 @@ export interface AllSettingView {
   subURI: string;
   subUpdates: number;
   tgBotAPIServer: string;
-  tgBotBackup: boolean;
   tgBotChatId: string;
   tgBotEnable: boolean;
   tgBotProxy: string;

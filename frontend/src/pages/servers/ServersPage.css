@@ -1,0 +1,291 @@
+.vela-servers-page .vela-managed-body {
+  display: grid;
+  gap: var(--vela-list-spacing, 12px);
+}
+
+.vela-servers-page .vela-slide-add {
+  min-block-size: 83px;
+  gap: 10px;
+  margin-block-end: 0;
+  border-radius: 23px;
+}
+
+.vela-servers-page .vela-slide-add-thumb {
+  inline-size: 60px;
+  block-size: 60px;
+}
+
+.vela-servers-page .vela-slide-add-face {
+  inline-size: 49px;
+  block-size: 40px;
+}
+
+.vela-server-card {
+  --server-cpu: var(--vi-download);
+  --server-memory: var(--vi-upload);
+  --server-disk: var(--vi-icon-report);
+  --server-throughput: var(--vela-nav-inactive-ink, var(--vi-muted));
+  --server-throughput-cell: #56a9bf;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 8px 16px;
+  min-block-size: 83px;
+  min-inline-size: 0;
+  border: 1px solid var(--vi-border);
+  border-radius: 23px;
+  background: var(--vi-surface);
+  color: var(--vi-text);
+  text-decoration: none;
+}
+
+:root[data-vi-theme='light'] .vela-server-card { --server-throughput-cell: #0083a7; }
+
+.vela-server-card-heading,
+.vela-server-identity,
+.vela-server-state {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.vela-server-card-heading {
+  justify-content: space-between;
+  gap: 8px;
+  min-block-size: 23px;
+}
+
+.vela-server-identity,
+.vela-server-state {
+  gap: 5px;
+}
+
+.vela-server-state {
+  flex: none;
+  white-space: nowrap;
+}
+
+.vela-server-card-heading strong {
+  overflow: hidden;
+  color: var(--vi-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 650 var(--vela-list-font, 17px)/1.25 var(--vela-list-font-family, system-ui);
+}
+
+.vela-server-card-heading small {
+  flex: none;
+  color: var(--vi-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.vela-server-icon {
+  flex: none;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--vi-info);
+}
+
+.vela-server-card-metrics {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 0;
+  min-inline-size: 0;
+  font: 400 12px/1.35 var(--vela-list-font-family, system-ui);
+}
+
+.vela-server-card-metrics > div {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+
+.vela-server-card-metrics dt {
+  color: var(--vi-muted);
+}
+
+.vela-server-card-metrics > div::before {
+  align-self: center;
+  inline-size: 4px;
+  block-size: 8px;
+  border-radius: 4px;
+  background: var(--server-metric-color);
+  content: '';
+}
+
+.vela-server-card-metrics dd {
+  margin: 0;
+  color: var(--vi-text);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.vela-server-card-strip {
+  display: grid;
+  grid-template-columns: repeat(var(--server-track-cells), minmax(0, 1fr));
+  gap: 4px;
+  margin-block-start: 2px;
+}
+
+.vela-server-card-strip i {
+  block-size: 11px;
+  border-radius: 8px;
+  background: var(--server-metric-color, var(--vi-meter-track));
+}
+
+.vela-server-card [data-metric='cpu'] { --server-metric-color: var(--server-cpu); }
+.vela-server-card [data-metric='memory'] { --server-metric-color: var(--server-memory); }
+.vela-server-card [data-metric='disk'] { --server-metric-color: var(--server-disk); }
+.vela-server-card [data-metric='throughput'] { --server-metric-color: var(--server-throughput); }
+.vela-server-card-strip i[data-metric='throughput'] {
+  --server-metric-color: var(--server-throughput-cell);
+}
+
+@media (max-width: 768px) {
+  .vela-panel-surface .vela-servers-page .content-area:has(.vela-managed-page) {
+    padding-inline: 12px;
+  }
+}
+
+@media (max-width: 359px) {
+  .vela-panel-surface .vela-servers-page .content-area:has(.vela-managed-page) {
+    padding-inline: 13px;
+  }
+
+  .vela-server-card {
+    padding-inline: 12px;
+  }
+
+  .vela-server-card-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.vela-server-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vi-muted);
+  font-size: 14px;
+}
+
+.vela-server-health-dot {
+  flex: 0 0 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  color: var(--vi-unknown);
+  background: currentColor;
+}
+
+.vela-server-health[data-state='online'] .vela-server-health-dot { color: var(--vi-online-indicator); }
+.vela-server-health[data-state='offline'] .vela-server-health-dot { color: var(--vi-offline-indicator); }
+.vela-server-health[data-state='warning'] .vela-server-health-dot { color: var(--vi-warning); }
+
+.vela-server-resources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vela-client-mobile-card > .vela-server-resources {
+  padding: 12px 14px;
+}
+
+.vela-server-meter {
+  display: grid;
+  gap: 6px;
+}
+
+.vela-server-meter > div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  color: var(--vi-muted);
+  font-size: 13px;
+}
+
+.vela-server-meter strong {
+  color: var(--vi-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.vela-server-meter-track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--vi-border);
+}
+
+.vela-server-meter-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--vi-info);
+}
+
+.vela-server-action {
+  text-decoration: none;
+}
+
+.vela-server-card:focus-visible, .vela-server-action:focus-visible {
+  outline: 2px solid var(--vi-focus);
+  outline-offset: -2px;
+}
+
+@media (min-width: 769px) {
+  .vela-servers-page .vela-managed-page { max-width: 720px; }
+  .vela-servers-page .vela-managed-footer { display: none; }
+}
+
+.vela-server-card:hover {
+  color: var(--vi-text);
+  border-color: var(--vi-info-border);
+}
+
+.vela-server-action:hover {
+  color: var(--vi-text);
+}
+
+.vela-server-counts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+
+.vela-server-counts div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-block-size: var(--vela-list-row, 52px);
+  min-inline-size: 0;
+  padding: 8px 14px;
+}
+
+.vela-server-counts div + div {
+  border-inline-start: 1px solid var(--vi-border);
+}
+
+.vela-server-counts dt {
+  color: var(--vi-muted);
+  overflow-wrap: anywhere;
+}
+
+.vela-server-counts dd {
+  margin: 0;
+  color: var(--vi-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vela-server-card-strip i {
+    transition: background-color 260ms ease;
+  }
+}

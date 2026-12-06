@@ -39,7 +39,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 
-import TrafficAmount from '@/components/utility/TrafficAmount';
+import TrafficAmount, { TrafficInlinePair } from '@/components/utility/TrafficAmount';
+import TrafficBreakdown from '@/components/utility/TrafficBreakdown';
 
 import { useTheme } from '@/hooks/useTheme';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
@@ -558,18 +559,18 @@ export default function GroupsPage() {
       ),
     },
     {
-      title: t('pages.groups.upload'),
-      dataIndex: 'up',
-      key: 'up',
-      width: 140,
-      render: (bytes: number) => <span>{SizeFormatter.sizeFormat(bytes || 0)}</span>,
-    },
-    {
       title: t('pages.groups.download'),
       dataIndex: 'down',
       key: 'down',
       width: 140,
-      render: (bytes: number) => <span>{SizeFormatter.sizeFormat(bytes || 0)}</span>,
+      render: (bytes: number) => <TrafficAmount direction="download">{SizeFormatter.sizeFormat(bytes || 0)}</TrafficAmount>,
+    },
+    {
+      title: t('pages.groups.upload'),
+      dataIndex: 'up',
+      key: 'up',
+      width: 140,
+      render: (bytes: number) => <TrafficAmount direction="upload">{SizeFormatter.sizeFormat(bytes || 0)}</TrafficAmount>,
     },
     {
       title: t('pages.groups.trafficUsed'),
@@ -648,13 +649,8 @@ export default function GroupsPage() {
                             value={0}
                             formatter={() => (
                               <span>
-                                <TrafficAmount direction="download">
-                                  {SizeFormatter.sizeFormat(totalDownload)}
-                                </TrafficAmount>
-                                {' / '}
-                                <TrafficAmount direction="upload">
-                                  {SizeFormatter.sizeFormat(totalUpload)}
-                                </TrafficAmount>
+                                <TrafficInlinePair download={SizeFormatter.sizeFormat(totalDownload)}
+                                  upload={SizeFormatter.sizeFormat(totalUpload)} />
                               </span>
                             )}
                           />
@@ -718,6 +714,9 @@ export default function GroupsPage() {
           <>
             {mobileRecord && (
               <GroupMobileScreen title={mobileRecord.name} onClose={() => setMobileRecordName(null)}>
+                <ClientMobileGroup>
+                  <TrafficBreakdown download={mobileRecord.down} upload={mobileRecord.up} />
+                </ClientMobileGroup>
                 <ClientMobileGroup>
                   {groupActions(mobileRecord).filter((item) => !item.type && !item.danger).map((item) => (
                     <ClientMobileEntry key={item.key} icon={item.icon} disabled={item.disabled}

@@ -575,9 +575,6 @@
           "tgBotAPIServer": {
             "type": "string"
           },
-          "tgBotBackup": {
-            "type": "boolean"
-          },
           "tgBotChatId": {
             "type": "string"
           },
@@ -854,7 +851,6 @@
           "subURI",
           "subUpdates",
           "tgBotAPIServer",
-          "tgBotBackup",
           "tgBotChatId",
           "tgBotEnable",
           "tgBotProxy",
@@ -1468,9 +1464,6 @@
           "tgBotAPIServer": {
             "type": "string"
           },
-          "tgBotBackup": {
-            "type": "boolean"
-          },
           "tgBotChatId": {
             "type": "string"
           },
@@ -1757,7 +1750,6 @@
           "subURI",
           "subUpdates",
           "tgBotAPIServer",
-          "tgBotBackup",
           "tgBotChatId",
           "tgBotEnable",
           "tgBotProxy",
@@ -5875,7 +5867,11 @@
   "tags": [
     {
       "name": "Authentication",
-      "description": "Two authentication modes are supported. UI sessions use a cookie issued after Telegram administrator verification. Programmatic clients (bots, scripts, remote panels) authenticate with a Bearer token taken from Settings → Security → API Token. Both work for every endpoint under /panel/api/*."
+      "description": "UI sessions use a cookie issued after Telegram administrator verification. Programmatic clients use a Bearer token from Settings → Security → API Token. Session-only endpoints reject Bearer tokens."
+    },
+    {
+      "name": "Vela notifications",
+      "description": "Notification preferences and inbox for the signed-in administrator. Session authentication is required."
     },
     {
       "name": "Inbounds",
@@ -5900,10 +5896,6 @@
     {
       "name": "REALITY watch",
       "description": "Spare targets per REALITY inbound. Every 10 minutes the panel checks each watched target from this server; after 3 failed checks in a row, an inbound with auto switch on moves to the first spare that passes the same check and a real REALITY connection through a throwaway Xray server and client. Inbounds on nodes, and targets on this machine or the LAN (a bare port, a unix socket, a private address), are not checked."
-    },
-    {
-      "name": "Backup",
-      "description": "Operations that interact with the configured Telegram bot."
     },
     {
       "name": "MCP",
@@ -6049,6 +6041,339 @@
             }
           }
         }
+      }
+    },
+    "/panel/api/vela-notifications/preferences": {
+      "get": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "Read inbox and Telegram notification preferences.",
+        "operationId": "get_panel_api_vela_notifications_preferences",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "Save inbox and Telegram notification preferences.",
+        "operationId": "post_panel_api_vela_notifications_preferences",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/vela-notifications/inbox": {
+      "get": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "List visible notifications and their unread count.",
+        "operationId": "get_panel_api_vela_notifications_inbox",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/vela-notifications/inbox/{id}": {
+      "get": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "Read a notification by ID.",
+        "operationId": "get_panel_api_vela_notifications_inbox_id",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/vela-notifications/inbox/{id}/read": {
+      "post": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "Mark one notification as read.",
+        "operationId": "post_panel_api_vela_notifications_inbox_id_read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/vela-notifications/inbox/read-all": {
+      "post": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "Mark inbox items through the supplied ID as read.",
+        "operationId": "post_panel_api_vela_notifications_inbox_read_all",
+        "parameters": [
+          {
+            "name": "through",
+            "in": "query",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/vela-notifications/inbox/{id}/delete": {
+      "post": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "Remove one item from the current inbox.",
+        "operationId": "post_panel_api_vela_notifications_inbox_id_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/vela-notifications/inbox/delete-all": {
+      "post": {
+        "tags": [
+          "Vela notifications"
+        ],
+        "summary": "Remove inbox items through the supplied ID from the current inbox.",
+        "operationId": "post_panel_api_vela_notifications_inbox_delete_all",
+        "parameters": [
+          {
+            "name": "through",
+            "in": "query",
+            "required": true,
+            "description": "",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/panel/api/inbounds/list": {
@@ -6304,6 +6629,17 @@
         ],
         "summary": "Return every protocol URL (vless://, vmess://, trojan://, ss://, hysteria://, mtproto) across all inbounds and all of their clients. Links are rendered through the subscription engine, so the configured remark template (name-only display part) is applied per client — the same output the client info/QR pages use. Protocols without a URL form (socks, http, mixed, wireguard, dokodemo, tunnel) contribute nothing. Used by the panel’s \"Export all inbound links\" action.",
         "operationId": "get_panel_api_inbounds_allLinks",
+        "parameters": [
+          {
+            "name": "server",
+            "in": "query",
+            "required": false,
+            "description": "Server ID. Use 0 for the local server, or omit it for all servers.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
@@ -7234,6 +7570,271 @@
             }
           }
         }
+      }
+    },
+    "/panel/api/server/velaClock": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Read VPS time, timezone, NTP and Vela startup status.",
+        "operationId": "get_panel_api_server_velaClock",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Enable automatic time synchronization or change the system time zone.",
+        "operationId": "post_panel_api_server_velaClock",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "action": "set_timezone",
+                "timezone": "Asia/Shanghai"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/server/velaNetworkQuota": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Read the network traffic ledger, quota and inbound pause state for this VPS or a registered node.",
+        "operationId": "get_panel_api_server_velaNetworkQuota",
+        "parameters": [
+          {
+            "name": "nodeId",
+            "in": "query",
+            "required": false,
+            "description": "Registered node ID. Forwarding requires a panel session. A node-admin token can access the receiving VPS directly over TLS.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Configure the selected VPS quota, reset its usage, or resume its inbounds.",
+        "operationId": "post_panel_api_server_velaNetworkQuota",
+        "parameters": [
+          {
+            "name": "nodeId",
+            "in": "query",
+            "required": false,
+            "description": "Registered node ID. Forwarding requires a panel session. A node-admin token can access the receiving VPS directly over TLS.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "action": "configure",
+                "settings": {
+                  "enabled": true,
+                  "limit": 1000000000000,
+                  "resetDay": 1,
+                  "resetTime": "00:00"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/panel/api/server/velaBbr": {
+      "get": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Read the local BBR setting.",
+        "operationId": "get_panel_api_server_velaBbr",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Server"
+        ],
+        "summary": "Enable BBR on this VPS.",
+        "operationId": "post_panel_api_server_velaBbr",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "obj": {}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
       }
     },
     "/panel/api/server/overviewResources": {
@@ -15495,36 +16096,6 @@
                     "tls13": true,
                     "tlsVersion": "1.3",
                     "x25519": true
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/panel/api/backuptotgbot": {
-      "post": {
-        "tags": [
-          "Backup"
-        ],
-        "summary": "Send a fresh DB backup to every Telegram chat configured as an admin recipient. No body, no params.",
-        "operationId": "post_panel_api_backuptotgbot",
-        "responses": {
-          "200": {
-            "description": "Successful response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    },
-                    "msg": {
-                      "type": "string"
-                    },
-                    "obj": {}
                   }
                 }
               }

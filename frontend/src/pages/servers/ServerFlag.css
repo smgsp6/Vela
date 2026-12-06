@@ -1,0 +1,26 @@
+.vela-server-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.vela-server-title > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vela-server-flag {
+  display: block;
+  flex: none;
+  inline-size: 22.5px;
+  block-size: 15px;
+}
+
+.vela-server-flag-fallback {
+  flex: none;
+  font-size: 18px;
+  line-height: 1;
+}

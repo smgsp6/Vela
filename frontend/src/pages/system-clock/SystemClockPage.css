@@ -1,0 +1,22 @@
+.vela-clock-rows { margin: 0; }
+.vela-clock-rows > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-block-size: 52px; padding: 8px 14px; }
+.vela-clock-rows > div + div { border-top: 1px solid var(--vi-border); }
+.vela-clock-rows .anticon { color: var(--vi-icon-usage); margin-inline-end: 8px; }
+.vela-clock-rows dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+.vela-clock-controls {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  padding: 12px 14px;
+  font: 400 var(--vela-list-font)/var(--vela-list-line-height) var(--vela-list-font-family);
+}
+.vela-clock-controls button, .vela-clock-controls .ant-select { inline-size: 100%; min-block-size: 44px; }
+.vela-clock-layout .vela-client-mobile-entry + .vela-clock-controls { border-top: 1px solid var(--vi-border); }
+.vela-clock-status { margin: 12px; color: var(--vi-danger); }
+
+@media (min-width: 769px) {
+  .vela-clock-layout .vela-managed-page { max-inline-size: 700px; margin: 16px auto; }
+  .vela-clock-layout .vela-managed-body { display: grid; gap: 12px; }
+  .vela-clock-layout .vela-managed-footer { display: flex; justify-content: space-between; margin-block: 14px; }
+  .vela-clock-layout .vela-managed-footer button { min-block-size: 44px; }
+}

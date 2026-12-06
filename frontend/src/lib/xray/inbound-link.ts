@@ -1,6 +1,7 @@
 import { Base64, Wireguard } from '@/utils';
 import { effectiveMtu } from '@/lib/xray/amneziawg-obfuscation';
 import { AmneziaWGKeepAliveRangeSchema } from '@/schemas/primitives/keepalive';
+import { COUNTRY_FLAG_RE } from '@/lib/inbounds/label';
 
 import type { Inbound } from '@/schemas/api/inbound';
 import type { AmneziawgInboundSettings } from '@/schemas/protocols/inbound/amneziawg';
@@ -634,7 +635,8 @@ function writeTlsParams(
   if (tls.settings.fingerprint.length > 0) params.set('fp', tls.settings.fingerprint);
   params.set('alpn', tls.alpn.join(','));
   if (tls.settings.echConfigList.length > 0) params.set('ech', tls.settings.echConfigList);
-  if (tls.serverName.length > 0) params.set('sni', tls.serverName);
+  const sni = tls.serverName.trim();
+  if (sni) params.set('sni', sni);
   if (tls.settings.verifyPeerCertByName.length > 0) {
     params.set('vcn', tls.settings.verifyPeerCertByName);
   }
@@ -1377,6 +1379,7 @@ export interface ShareHostFields {
   listen?: string;
   shareAddr?: string;
   shareAddrStrategy?: string;
+  certificateShareHost?: string;
 }
 
 // resolveShareHost picks the host that goes into share/QR links, the browser-side
@@ -1389,11 +1392,16 @@ export function resolveShareHost(
   fields: ShareHostFields,
   hostOverride: string,
   fallbackHostname: string,
+  certificateHost = fields.certificateShareHost ?? '',
 ): string {
   const nodeAddr = normalizeShareHost(hostOverride);
   const listenAddr = shareableListenFrom(fields.listen ?? '');
   const customAddr = normalizeShareHost(fields.shareAddr ?? '');
-  const fallbackAddr = normalizeShareHost(fallbackHostname) || fallbackHostname.trim();
+  const managedHost = normalizeShareHost(certificateHost);
+  if (isManagedIPHost(managedHost) && (fields.shareAddrStrategy !== 'custom' || !customAddr)) {
+    return managedHost;
+  }
+  const fallbackAddr = managedHost || normalizeShareHost(fallbackHostname) || fallbackHostname.trim();
   switch (normalizeShareAddrStrategy(fields.shareAddrStrategy)) {
     case 'listen':
       return listenAddr || nodeAddr || fallbackAddr;
@@ -1414,7 +1422,66 @@ export function resolveAddr(
   hostOverride: string,
   fallbackHostname: string,
 ): string {
-  return resolveShareHost(inbound, hostOverride, fallbackHostname);
+  const address = resolveShareHost(inbound, hostOverride, fallbackHostname, managedTlsShareHost(inbound));
+  const stream = inbound.streamSettings;
+  const hasCustomAddress = inbound.shareAddrStrategy === 'custom' && normalizeShareHost(inbound.shareAddr ?? '');
+  if (inbound.protocol === 'trojan' && stream?.security === 'tls' && !hasCustomAddress &&
+    ['', 'tcp', 'raw'].includes(stream.network ?? '') && isPrivateShareAddress(address)) {
+    const sni = stream.tlsSettings?.serverName?.trim() ?? '';
+    if (sni.includes('.') && SHARE_HOSTNAME_RE.test(sni) && !/^[0-9.]+$/.test(sni)) return sni;
+  }
+  return address;
+}
+
+function isPrivateShareAddress(address: string): boolean {
+  const host = address.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host === '::1' || /^(?:f[cd][0-9a-f]|fe[89ab])[0-9a-f]:/.test(host)) return true;
+  const mapped = /^::ffff:([0-9a-f]+):([0-9a-f]+)$/.exec(host);
+  const octets = mapped
+    ? [parseInt(mapped[1], 16) >> 8, parseInt(mapped[1], 16) & 255]
+    : /^\d+\.\d+\.\d+\.\d+$/.test(host) ? host.split('.').map(Number) : [];
+  const [first, second] = octets;
+  return first === 10 || first === 127 || (first === 172 && second >= 16 && second <= 31) ||
+    (first === 192 && second === 168) || (first === 169 && second === 254) ||
+    (first === 100 && second >= 64 && second <= 127);
+}
+
+// A direct TLS listener can use Vela's managed certificate hostname after
+// explicit endpoints and before the panel hostname. HTTP transports can have
+// a separate CDN endpoint, so a certificate alone cannot identify their address.
+function managedTlsShareHost(inbound: Inbound): string {
+  if (!['', '0.0.0.0', '::', '::0', '[::]', '[::0]'].includes((inbound.listen ?? '').trim())) return '';
+  if (inbound.protocol === 'tuic') {
+    const server = resolveTuicServerSettings(inbound.settings as Record<string, unknown>);
+    return managedCertificateHostname(server.certificate, server.private_key, server.sni);
+  }
+  const stream = inbound.streamSettings;
+  if (stream?.security !== 'tls') return '';
+  const network: string = stream.network ?? '';
+  const direct = inbound.protocol === 'hysteria' || inbound.protocol === 'masque'
+    ? ['', 'tcp', inbound.protocol].includes(network)
+    : ['trojan', 'vless', 'vmess', 'shadowsocks'].includes(inbound.protocol) &&
+      ['', 'tcp', 'raw'].includes(network);
+  if (!direct) return '';
+  const tls = stream.tlsSettings;
+  if (tls?.certificates?.length !== 1) return '';
+  const [cert] = tls.certificates;
+  if (!('certificateFile' in cert) || (cert.usage && cert.usage !== 'encipherment')) return '';
+  return managedCertificateHostname(cert.certificateFile, cert.keyFile, tls.serverName);
+}
+
+function managedCertificateHostname(certFile: unknown, keyFile: unknown, serverName: unknown): string {
+  if (typeof certFile !== 'string' || certFile !== keyFile) return '';
+  const match = /^\/(?:[^/]+\/)*node-certificates\/([^/]+)\/tls\.pem$/.exec(certFile);
+  const domain = match?.[1] ?? '';
+  const sni = typeof serverName === 'string' ? serverName.trim() : '';
+  return (isManagedIPHost(domain) || (domain.includes('.') && SHARE_HOSTNAME_RE.test(domain))) &&
+    (!sni || sni.toLowerCase() === domain.toLowerCase()) ? domain : '';
+}
+
+function isManagedIPHost(host: string): boolean {
+  return (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) &&
+    isShareableHost(host) && !isPrivateShareAddress(host);
 }
 
 // A loopback browser host means the panel was reached through a tunnel (e.g.
@@ -1601,8 +1668,12 @@ export function genAllLinks(input: GenAllLinksInput): GenAllLinksEntry[] {
   const addr = resolveAddr(inbound, hostOverride, fallbackHostname);
   const port = inbound.port;
 
-  const composeRemark = (proxyRemark: string): string =>
-    [remark, proxyRemark].filter((x) => x.length > 0).join('-');
+  const composeRemark = (proxyRemark: string): string => {
+    const name = [remark, proxyRemark].filter((x) => x.length > 0).join('-');
+    if (inbound.protocol !== 'trojan') return name;
+    const flag = name.match(COUNTRY_FLAG_RE)?.[0] ?? inbound.remark.match(COUNTRY_FLAG_RE)?.[0];
+    return flag && !name.startsWith(flag) ? `${flag} ${name.replace(flag, '').trim()}`.trim() : name;
+  };
 
   const externals = inbound.streamSettings?.externalProxy;
   if (!externals || externals.length === 0) {

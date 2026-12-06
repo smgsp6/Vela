@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dropdown, Modal, Tag, Tooltip } from 'antd';
+import { Button, Modal, Tag, Tooltip } from 'antd';
 import {
   ApiOutlined,
   ArrowUpOutlined,
@@ -20,7 +20,9 @@ import {
 import { formatPanelVersion } from '@/lib/panel-version';
 import MobileSlideAdd from '@/components/MobileSlideAdd';
 import { activateOnKey } from '@/utils/a11y';
+import { playPanelChime } from '@/utils/panelChime';
 import type { Status } from '@/models/status';
+import OverviewDialogFooter from './OverviewDialogFooter';
 
 interface OverviewActionBarProps {
   status: Status;
@@ -61,39 +63,6 @@ const XRAY_STATE_KEYS: Record<string, string> = {
 
 const XRAY_FLASH_DURATION_MS = { running: 900, stop: 450 };
 
-let slideAudio: AudioContext | undefined;
-
-function playXrayStartSound() {
-  try {
-    const audio = (slideAudio ??= new AudioContext());
-    const duration = 0.042;
-    const secondTapStart = 0.052;
-    const sound = audio.createBuffer(
-      1,
-      Math.ceil(audio.sampleRate * (secondTapStart + duration)),
-      audio.sampleRate,
-    );
-    const samples = sound.getChannelData(0);
-    for (const [start, frequency, volume] of [[0, 670, 0.13], [secondTapStart, 440, 0.16]]) {
-      const offset = Math.round(start * audio.sampleRate);
-      for (let i = 0; i < Math.floor(duration * audio.sampleRate); i++) {
-        const time = i / audio.sampleRate;
-        const envelope = Math.min(time / 0.003, 1) * Math.exp(-time * 105) * (1 - time / duration);
-        const phase = 2 * Math.PI * (frequency * time - 550 * time * time);
-        samples[offset + i] = volume * envelope * (Math.sin(phase) + 0.22 * Math.sin(2 * phase));
-      }
-    }
-
-    const source = audio.createBufferSource();
-    source.buffer = sound;
-    source.connect(audio.destination);
-    source.start();
-    if (audio.state === 'suspended') void audio.resume().catch(() => {});
-  } catch {
-    // Audio can be unavailable in an embedded browser.
-  }
-}
-
 interface XrayTransition {
   from: string;
   to: 'running' | 'stop';
@@ -129,6 +98,8 @@ export default function OverviewActionBar({
 }: OverviewActionBarProps) {
   const { t } = useTranslation();
   const [modal, modalContextHolder] = Modal.useModal();
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const nextAction = useRef<BarAction['onClick']>(undefined);
   const [transition, setTransition] = useState<XrayTransition | null>(null);
   const [flash, setFlash] = useState<{ to: XrayTransition['to']; sequence: number } | null>(null);
   const [failedTransition, setFailedTransition] = useState<XrayTransition | null>(null);
@@ -143,7 +114,7 @@ export default function OverviewActionBar({
     if (!layer || !flash) return;
     layer.style.setProperty('--ov-page-flash-duration', `${XRAY_FLASH_DURATION_MS[flash.to]}ms`);
     if (flash.to === 'running') {
-      playXrayStartSound();
+      playPanelChime({ allowResume: true });
       return;
     }
     const thumb = layer.parentElement?.querySelector('.vela-slide-add-thumb');
@@ -288,6 +259,7 @@ export default function OverviewActionBar({
 
   if (isMobile) {
     const statusLabel = `${t('pages.index.xrayStatus')} · ${stateText}`;
+    const actionsLabel = t('pages.index.actions', { defaultValue: 'Actions' });
     const sliderState = transition?.to ?? status.xray.state;
     const sliderRunning = sliderState === 'running';
     const failureCaption = failedTransition
@@ -309,6 +281,12 @@ export default function OverviewActionBar({
         onClick: onOpenPanelUpdate,
       },
     ];
+    const mobileGroups = [
+      ...(isRunning ? [actionGroups[0].filter((action) => action.key === 'restart')] : []),
+      ...actionGroups.slice(1),
+      extraActions,
+    ];
+    const closeActions = () => setActionsOpen(false);
     return (
       <div
         className="ov-mobile-slider-anchor"
@@ -341,50 +319,62 @@ export default function OverviewActionBar({
           onAdd={isRunning || isStopped || status.xray.state === 'error' ? toggleXray : undefined}
         />
         {flash && <span key={flash.sequence} ref={pageFlash} className="ov-page-power-flash" aria-hidden="true" />}
-        <Dropdown
-          trigger={['click']}
-          placement={isRunning ? 'bottomLeft' : 'bottomRight'}
-          autoFocus
-          popupRender={(menu) => (
-            <div className="ov-system-actions">
-              <div className="ov-system-actions-status" role="status">
-                <span className="ov-state" data-state={status.xray.state}>
-                  <span className="ov-state-dot" data-status-pulse={isRunning || undefined} aria-hidden />
-                  <span>{statusLabel}</span>
-                  {hasVersion && <span className="ov-mobile-version">{`v${status.xray.version}`}</span>}
-                </span>
-                {status.xray.errorMsg && <span className="ov-system-actions-error">{status.xray.errorMsg}</span>}
-              </div>
-              {menu}
-            </div>
-          )}
-          menu={{
-            items: [
-              ...(isRunning ? [actionGroups[0].filter((action) => action.key === 'restart')] : []),
-              ...actionGroups.slice(1),
-              extraActions,
-            ].flatMap((group, index) => [
-              ...(index > 0 ? [{ type: 'divider' as const, key: `divider-${index}` }] : []),
-              ...group.map((action) => ({
-                key: action.key,
-                label: action.text,
-                icon: action.icon,
-                danger: action.danger,
-                disabled: action.disabled,
-                onClick: action.onClick,
-              })),
-            ]),
+        <Button
+          className="ov-mobile-power-actions"
+          type="text"
+          shape="circle"
+          icon={<EllipsisOutlined aria-hidden />}
+          aria-label={actionsLabel}
+          aria-haspopup="dialog"
+          aria-expanded={actionsOpen}
+          disabled={transition !== null}
+          onClick={() => {
+            nextAction.current = undefined;
+            setActionsOpen(true);
           }}
+        />
+        <Modal
+          open={actionsOpen}
+          className="ov-system-actions"
+          width="95vw"
+          closable={false}
+          footer={<OverviewDialogFooter onBack={closeActions} />}
+          onCancel={closeActions}
+          afterClose={() => {
+            const action = nextAction.current;
+            nextAction.current = undefined;
+            action?.();
+          }}
+          title={
+            <span className="ov-state" data-state={status.xray.state}>
+              <span className="ov-state-dot" data-status-pulse={isRunning || undefined} aria-hidden />
+              <span>{statusLabel}</span>
+              {hasVersion && <span className="ov-mobile-version">{`v${status.xray.version}`}</span>}
+            </span>
+          }
         >
-          <Button
-            className="ov-mobile-power-actions"
-            type="text"
-            shape="circle"
-            icon={<EllipsisOutlined aria-hidden />}
-            aria-label={t('pages.index.actions', { defaultValue: 'Actions' })}
-            disabled={transition !== null}
-          />
-        </Dropdown>
+          {status.xray.errorMsg && <p className="ov-system-actions-error">{status.xray.errorMsg}</p>}
+          {mobileGroups.map((group) => (
+            <ul className="ov-system-actions-group" key={group[0].key}>
+              {group.map((action) => (
+                <li key={action.key}>
+                  <button
+                    type="button"
+                    className="ov-system-action"
+                    disabled={action.disabled}
+                    onClick={() => {
+                      nextAction.current = action.onClick;
+                      closeActions();
+                    }}
+                  >
+                    {action.icon}
+                    <span>{action.text}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+        </Modal>
       </div>
     );
   }

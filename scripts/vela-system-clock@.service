@@ -1,0 +1,19 @@
+[Unit]
+Description=Apply a validated Vela system clock operation
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/x-ui/x-ui vela-system-clock-control
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_SYS_TIME
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=-/var/lib/vela -/etc/vela-install
+RestrictAddressFamilies=AF_UNIX
+TimeoutStartSec=8

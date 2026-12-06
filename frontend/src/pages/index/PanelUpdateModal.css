@@ -24,3 +24,9 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+.ov-fixed-upgrade-note {
+  margin: 0 2px;
+  color: var(--vi-muted);
+  font-size: 15px;
+}

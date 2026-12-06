@@ -22,6 +22,7 @@ import { FormField } from '@/components/form/rhf';
 import { HttpUtil } from '@/utils';
 import { Protocols } from '@/schemas/primitives';
 import InboundSubsectionLinks from '@/pages/inbounds/InboundSubsectionLinks';
+import { useNodeCertificates } from '@/api/queries/useNodeCertificates';
 
 export function useTuicCertificate() {
   const { t } = useTranslation();
@@ -33,6 +34,17 @@ export function useTuicCertificate() {
   const certificate = (useWatch({ control, name: 'settings.server.certificate' }) ?? '') as string;
   const privateKey = (useWatch({ control, name: 'settings.server.private_key' }) ?? '') as string;
   const nodeId = useWatch({ control, name: 'nodeId' }) as number | null | undefined;
+  const managed = useNodeCertificates(nodeId);
+  const managedOptions = (managed.data ?? []).flatMap(({ domain, path, ip }) => path
+    ? [{ value: domain, label: ip ? `${domain} · ${t('velaCertificates.ip')}` : domain, path }] : []);
+  const selectedManaged = managedOptions.find(({ path }) => path === certificate && path === privateKey)?.value;
+  const useManaged = (value: string) => {
+    const chosen = managedOptions.find((entry) => entry.value === value);
+    if (!chosen) return;
+    setValue('settings.server.sni', chosen.value, { shouldDirty: true });
+    setValue('settings.server.certificate', chosen.path, { shouldDirty: true });
+    setValue('settings.server.private_key', chosen.path, { shouldDirty: true });
+  };
 
   const autofillFromSni = () => {
     const cleanSni = (sni || '').trim();
@@ -98,7 +110,7 @@ export function useTuicCertificate() {
 
   return {
     messageContextHolder, loadingPanelCert, sni, certificate, privateKey, certOptions, keyOptions,
-    autofillFromSni, setCertFromPanel, clearCertificate,
+    autofillFromSni, setCertFromPanel, clearCertificate, managedOptions, selectedManaged, useManaged,
   };
 }
 
@@ -109,7 +121,7 @@ export default function TuicFields() {
   const { setValue } = useFormContext();
   const {
     messageContextHolder, loadingPanelCert, sni, certificate, privateKey, certOptions, keyOptions,
-    autofillFromSni, setCertFromPanel, clearCertificate,
+    autofillFromSni, setCertFromPanel, clearCertificate, managedOptions, selectedManaged, useManaged,
   } = useTuicCertificate();
 
   const advancedItems = [
@@ -169,6 +181,10 @@ export default function TuicFields() {
   return (
     <>
       {messageContextHolder}
+      {managedOptions.length > 0 && <Form.Item label={t('pages.certificates.select')}>
+        <NativeSelect aria-label={t('pages.certificates.select')} options={managedOptions}
+          value={selectedManaged} placeholder={t('pages.certificates.select')} onChange={useManaged} />
+      </Form.Item>}
       <Form.Item htmlFor={`${uid}-certificate`} label={t('pages.inbounds.publicKey')}>
         <AutoComplete
           id={`${uid}-certificate`}
